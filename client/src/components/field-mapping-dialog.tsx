@@ -1,0 +1,296 @@
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Loader2, Sparkles } from "lucide-react";
+
+interface FieldMappingDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  userId: string;
+  spreadsheetId: string;
+}
+
+const CANONICAL_FIELDS = [
+  { value: "address", label: "Адрес объекта" },
+  { value: "tenant", label: "Арендатор" },
+  { value: "contractDate", label: "Дата договора" },
+  { value: "rentAmount", label: "Сумма аренды" },
+  { value: "paymentDueDate", label: "Срок оплаты" },
+  { value: "paymentStatus", label: "Статус оплаты" },
+  { value: "lastPaymentDate", label: "Последняя оплата" },
+  { value: "notes", label: "Примечания" },
+  { value: "", label: "Не использовать" },
+];
+
+export function FieldMappingDialog({
+  open,
+  onOpenChange,
+  userId,
+  spreadsheetId,
+}: FieldMappingDialogProps) {
+  const { toast } = useToast();
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [isGeneratingMapping, setIsGeneratingMapping] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
+  const mappingSourceRef = useRef<"none" | "existing" | "ai" | "manual">("none");
+  const openRef = useRef(open);
+
+  // Fetch user settings to get existing field mapping
+  const { 
+    data: userSettings, 
+    isLoading: isLoadingSettings,
+    isSuccess: isSettingsSuccess,
+  } = useQuery({
+    queryKey: ["/api/user-settings", userId],
+    enabled: open,
+  });
+
+  // Fetch headers from spreadsheet
+  const { 
+    data: headersData, 
+    isLoading: isLoadingHeaders,
+    isSuccess: isHeadersSuccess,
+  } = useQuery({
+    queryKey: ["/api/google-sheets/headers", userId, spreadsheetId],
+    queryFn: async () => {
+      const response = await fetch(
+        `/api/google-sheets/headers/${userId}/${spreadsheetId}`
+      );
+      if (!response.ok) throw new Error("Failed to fetch headers");
+      return response.json() as Promise<{ headers: string[] }>;
+    },
+    enabled: open && !!spreadsheetId,
+  });
+
+  const headers = headersData?.headers || [];
+  const existingMapping = (userSettings as any)?.fieldMapping || {};
+  const isLoading = isLoadingHeaders || isLoadingSettings;
+  const bothLoaded = isSettingsSuccess && isHeadersSuccess;
+
+  // Track open state in ref for async checks
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+
+  // Generate AI mapping suggestion
+  const generateAIMapping = async () => {
+    if (headers.length === 0) return;
+
+    setIsGeneratingMapping(true);
+    try {
+      const response = await apiRequest(
+        "POST",
+        "/api/field-mapping/suggest",
+        { headers }
+      );
+      const data = await response.json();
+      
+      // CRITICAL: Check if dialog is still open before applying AI result
+      if (!openRef.current) {
+        console.log("[Field Mapping] AI response ignored - dialog was closed");
+        return;
+      }
+      
+      // Only update mapping if it hasn't been set from existing data or manually edited
+      // Check ref value (current) instead of closure-captured value
+      if (mappingSourceRef.current !== "existing" && mappingSourceRef.current !== "manual") {
+        setMapping(data?.mapping || {});
+        mappingSourceRef.current = "ai";
+        console.log("[Field Mapping] AI mapping generated:", data?.mapping);
+        
+        toast({
+          title: "AI маппинг создан",
+          description: "Проверьте предложенное соответствие полей",
+        });
+      } else {
+        console.log("[Field Mapping] AI response ignored - mapping already set from:", mappingSourceRef.current);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось создать маппинг",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGeneratingMapping(false);
+    }
+  };
+
+  // Initialize mapping when both headers and settings are loaded
+  useEffect(() => {
+    // Reset state when dialog closes
+    if (!open) {
+      setHasInitialized(false);
+      setMapping({});
+      mappingSourceRef.current = "none";
+      return;
+    }
+
+    // CRITICAL: Wait for BOTH queries to succeed, not just !isLoading
+    // This ensures existingMapping has fully resolved before deciding
+    if (!bothLoaded || headers.length === 0 || hasInitialized) return;
+
+    // If we have an existing mapping, use it (priority over AI)
+    if (Object.keys(existingMapping).length > 0) {
+      console.log("[Field Mapping] Loading existing mapping:", existingMapping);
+      setMapping(existingMapping);
+      mappingSourceRef.current = "existing";
+      setHasInitialized(true);
+    } else {
+      // Only auto-generate if no existing mapping
+      console.log("[Field Mapping] No existing mapping, generating AI suggestion");
+      setHasInitialized(true);
+      generateAIMapping();
+    }
+  }, [open, bothLoaded, headers, existingMapping, hasInitialized]);
+
+  // Save mapping mutation
+  const saveMappingMutation = useMutation({
+    mutationFn: async (fieldMapping: Record<string, string>) => {
+      return apiRequest(
+        "POST",
+        `/api/user-settings/${userId}/field-mapping`,
+        { fieldMapping }
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", userId] });
+      toast({
+        title: "Сохранено",
+        description: "Маппинг полей успешно настроен",
+      });
+      onOpenChange(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось сохранить маппинг",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSave = () => {
+    saveMappingMutation.mutate(mapping);
+  };
+
+  const handleMappingChange = (header: string, canonicalField: string) => {
+    setMapping((prev) => ({
+      ...prev,
+      [header]: canonicalField,
+    }));
+    // Mark as manually edited to protect from AI overwrites
+    mappingSourceRef.current = "manual";
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Настройка соответствия полей</DialogTitle>
+          <DialogDescription>
+            Укажите, какие колонки вашей таблицы соответствуют полям системы
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin" />
+              <span className="ml-2 text-sm text-muted-foreground">
+                Загрузка данных...
+              </span>
+            </div>
+          ) : headers.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              Заголовки не найдены в таблице
+            </p>
+          ) : (
+            <>
+              <div className="flex justify-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    mappingSourceRef.current = "none"; // Allow AI to override
+                    generateAIMapping();
+                  }}
+                  disabled={isGeneratingMapping}
+                  data-testid="button-regenerate-mapping"
+                >
+                  {isGeneratingMapping ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4 mr-2" />
+                  )}
+                  Переопределить с AI
+                </Button>
+              </div>
+
+              <div className="space-y-3">
+                {headers.map((header) => (
+                  <div key={header} className="grid grid-cols-2 gap-4 items-center">
+                    <Label className="text-sm font-medium">{header}</Label>
+                    <Select
+                      value={mapping[header] || ""}
+                      onValueChange={(value) => handleMappingChange(header, value)}
+                    >
+                      <SelectTrigger data-testid={`select-mapping-${header}`}>
+                        <SelectValue placeholder="Выберите поле" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CANONICAL_FIELDS.map((field) => (
+                          <SelectItem key={field.value} value={field.value}>
+                            {field.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            data-testid="button-cancel-mapping"
+          >
+            Отмена
+          </Button>
+          <Button
+            onClick={handleSave}
+            disabled={saveMappingMutation.isPending || headers.length === 0}
+            data-testid="button-save-mapping"
+          >
+            {saveMappingMutation.isPending && (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            )}
+            Сохранить
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -16,9 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react";
+import { FileSpreadsheet, CheckCircle2, AlertCircle, Settings } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { FieldMappingDialog } from "@/components/field-mapping-dialog";
 import type { UserSettingsDB, SpreadsheetInfo } from "@shared/schema";
 
 const DEMO_USER_ID = "demo-user";
@@ -27,6 +28,7 @@ export function GoogleSheetsConnect() {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [selectedSpreadsheetId, setSelectedSpreadsheetId] = useState<string>("");
+  const [isMappingDialogOpen, setIsMappingDialogOpen] = useState(false);
 
   const { data: userSettings, isLoading: isLoadingSettings } = useQuery<UserSettingsDB>({
     queryKey: ["/api/user-settings", DEMO_USER_ID],
@@ -75,9 +77,11 @@ export function GoogleSheetsConnect() {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       toast({
         title: "Таблица подключена",
-        description: "Google Sheets успешно подключена к приложению",
+        description: "Теперь настройте соответствие полей",
       });
       setIsOpen(false);
+      // Open field mapping dialog after selecting spreadsheet
+      setIsMappingDialogOpen(true);
     },
     onError: (error: any) => {
       toast({
@@ -92,7 +96,8 @@ export function GoogleSheetsConnect() {
   const hasSpreadsheet = !!userSettings?.spreadsheetId;
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
         <Button
           variant={isConnected ? "outline" : "default"}
@@ -193,17 +198,39 @@ export function GoogleSheetsConnect() {
               )}
             </div>
 
-            <Button
-              className="w-full"
-              onClick={() => selectSpreadsheetMutation.mutate(selectedSpreadsheetId)}
-              disabled={!selectedSpreadsheetId || selectSpreadsheetMutation.isPending}
-              data-testid="button-select-spreadsheet"
-            >
-              Выбрать таблицу
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                className="flex-1"
+                onClick={() => selectSpreadsheetMutation.mutate(selectedSpreadsheetId)}
+                disabled={!selectedSpreadsheetId || selectSpreadsheetMutation.isPending}
+                data-testid="button-select-spreadsheet"
+              >
+                Выбрать таблицу
+              </Button>
+
+              {hasSpreadsheet && (
+                <Button
+                  variant="outline"
+                  onClick={() => setIsMappingDialogOpen(true)}
+                  data-testid="button-configure-fields"
+                >
+                  <Settings className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
           </div>
         )}
       </DialogContent>
     </Dialog>
+
+    {hasSpreadsheet && (
+      <FieldMappingDialog
+        open={isMappingDialogOpen}
+        onOpenChange={setIsMappingDialogOpen}
+        userId={DEMO_USER_ID}
+        spreadsheetId={userSettings?.spreadsheetId || ""}
+      />
+    )}
+  </>
   );
 }

@@ -96,3 +96,16 @@ export async function getSheetsClient(accessToken: string, refreshToken?: string
 
   return google.sheets({ version: "v4", auth: oauth2Client });
 }
+
+export async function getSheetHeaders(accessToken: string, spreadsheetId: string): Promise<string[]> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Try to get the first sheet's headers (first row, up to column Z)
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: "A1:Z1",
+  });
+
+  const headers = response.data.values?.[0] || [];
+  return headers.filter((h: string) => h && h.trim().length > 0);
+}

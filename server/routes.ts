@@ -17,6 +17,7 @@ import {
   getAuthUrl,
   getTokensFromCode,
   listSpreadsheets,
+  refreshAccessToken,
 } from "./google-oauth";
 import { 
   type Property, 
@@ -590,6 +591,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error listing spreadsheets:", error);
       res.status(500).json({ error: error.message || "Failed to list spreadsheets" });
+    }
+  });
+
+  // Get spreadsheet headers
+  app.get("/api/google-sheets/headers/:userId/:spreadsheetId", async (req, res) => {
+    try {
+      const { userId, spreadsheetId } = req.params;
+      const settings = await userSettingsStorage.getUserSettings(userId);
+
+      if (!settings?.oauthTokens?.access_token) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Check if token is expired and refresh if needed
+      let accessToken = settings.oauthTokens.access_token;
+      if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
+        if (settings.oauthTokens.refresh_token) {
+          const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
+          accessToken = newTokens.access_token!;
+          
+          await userSettingsStorage.updateOAuthTokens(userId, {
+            access_token: accessToken,
+            refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
+            expiry_date: newTokens.expiry_date || undefined,
+          });
+        } else {
+          return res.status(401).json({ error: "Token expired and no refresh token available" });
+        }
+      }
+
+      const { getSheetHeaders } = await import("./google-oauth");
+      const headers = await getSheetHeaders(accessToken, spreadsheetId);
+      
+      console.log(`[Headers] Found ${headers.length} headers for spreadsheet ${spreadsheetId}`);
+      res.json({ headers });
+    } catch (error: any) {
+      console.error("Error getting spreadsheet headers:", error);
+      res.status(500).json({ error: error.message || "Failed to get spreadsheet headers" });
+    }
+  });
+
+  // AI-powered field mapping suggestion
+  app.post("/api/field-mapping/suggest", async (req, res) => {
+    try {
+      const { headers } = req.body;
+
+      if (!Array.isArray(headers) || headers.length === 0) {
+        return res.status(400).json({ error: "Headers array is required" });
+      }
+
+      const { suggestFieldMapping } = await import("./openai-client");
+      const mapping = await suggestFieldMapping(headers);
+
+      console.log(`[AI Mapping] Generated mapping for ${headers.length} headers`);
+      res.json({ mapping });
+    } catch (error: any) {
+      console.error("Error suggesting field mapping:", error);
+      res.status(500).json({ error: error.message || "Failed to suggest field mapping" });
     }
   });
 
