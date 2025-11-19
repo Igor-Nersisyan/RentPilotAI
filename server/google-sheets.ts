@@ -1,0 +1,156 @@
+// Google Sheets integration using Replit connector
+import { google } from 'googleapis';
+
+let connectionSettings: any;
+
+async function getAccessToken() {
+  if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
+    return connectionSettings.settings.access_token;
+  }
+  
+  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+  const xReplitToken = process.env.REPL_IDENTITY 
+    ? 'repl ' + process.env.REPL_IDENTITY 
+    : process.env.WEB_REPL_RENEWAL 
+    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
+    : null;
+
+  if (!xReplitToken) {
+    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+  }
+
+  connectionSettings = await fetch(
+    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=google-sheet',
+    {
+      headers: {
+        'Accept': 'application/json',
+        'X_REPLIT_TOKEN': xReplitToken
+      }
+    }
+  ).then(res => res.json()).then(data => data.items?.[0]);
+
+  const accessToken = connectionSettings?.settings?.access_token || connectionSettings.settings?.oauth?.credentials?.access_token;
+
+  if (!connectionSettings || !accessToken) {
+    throw new Error('Google Sheet not connected');
+  }
+  return accessToken;
+}
+
+// WARNING: Never cache this client.
+// Access tokens expire, so a new client must be created each time.
+// Always call this function again to get a fresh client.
+export async function getUncachableGoogleSheetClient() {
+  const accessToken = await getAccessToken();
+
+  const oauth2Client = new google.auth.OAuth2();
+  oauth2Client.setCredentials({
+    access_token: accessToken
+  });
+
+  return google.sheets({ version: 'v4', auth: oauth2Client });
+}
+
+// Default spreadsheet ID - can be overridden via environment variable
+const SPREADSHEET_ID = process.env.GOOGLE_SHEET_ID || '';
+
+export interface SheetProperty {
+  id: string;
+  address: string;
+  tenant: string;
+  contractDate: string;
+  rentAmount: number;
+  paymentDueDate: string;
+  paymentStatus: string;
+  lastPaymentDate?: string;
+  notes?: string;
+}
+
+export async function readPropertiesFromSheet(spreadsheetId: string = SPREADSHEET_ID): Promise<SheetProperty[]> {
+  const sheets = await getUncachableGoogleSheetClient();
+  
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: 'Объекты!A2:I', // Reading from row 2 onwards (skipping headers)
+  });
+
+  const rows = response.data.values || [];
+  
+  return rows.map((row, index) => ({
+    id: row[0] || String(index + 1),
+    address: row[1] || '',
+    tenant: row[2] || '',
+    contractDate: row[3] || '',
+    rentAmount: parseFloat(row[4]) || 0,
+    paymentDueDate: row[5] || '',
+    paymentStatus: row[6] || 'pending',
+    lastPaymentDate: row[7] || undefined,
+    notes: row[8] || undefined,
+  }));
+}
+
+export async function writePropertyToSheet(
+  property: Omit<SheetProperty, 'id'>,
+  spreadsheetId: string = SPREADSHEET_ID
+): Promise<void> {
+  const sheets = await getUncachableGoogleSheetClient();
+  
+  // Get current data to find next ID
+  const properties = await readPropertiesFromSheet(spreadsheetId);
+  const nextId = String(properties.length + 1);
+  
+  const values = [[
+    nextId,
+    property.address,
+    property.tenant,
+    property.contractDate,
+    property.rentAmount,
+    property.paymentDueDate,
+    property.paymentStatus,
+    property.lastPaymentDate || '',
+    property.notes || '',
+  ]];
+
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range: 'Объекты!A:I',
+    valueInputOption: 'RAW',
+    requestBody: { values },
+  });
+}
+
+export async function updatePropertyInSheet(
+  rowIndex: number,
+  property: Partial<SheetProperty>,
+  spreadsheetId: string = SPREADSHEET_ID
+): Promise<void> {
+  const sheets = await getUncachableGoogleSheetClient();
+  
+  // Read current row
+  const currentData = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `Объекты!A${rowIndex + 2}:I${rowIndex + 2}`,
+  });
+
+  const currentRow = currentData.data.values?.[0] || [];
+  
+  // Merge with updates
+  const updatedRow = [
+    property.id !== undefined ? property.id : currentRow[0],
+    property.address !== undefined ? property.address : currentRow[1],
+    property.tenant !== undefined ? property.tenant : currentRow[2],
+    property.contractDate !== undefined ? property.contractDate : currentRow[3],
+    property.rentAmount !== undefined ? property.rentAmount : currentRow[4],
+    property.paymentDueDate !== undefined ? property.paymentDueDate : currentRow[5],
+    property.paymentStatus !== undefined ? property.paymentStatus : currentRow[6],
+    property.lastPaymentDate !== undefined ? property.lastPaymentDate : currentRow[7],
+    property.notes !== undefined ? property.notes : currentRow[8],
+  ];
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `Объекты!A${rowIndex + 2}:I${rowIndex + 2}`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [updatedRow] },
+  });
+}
