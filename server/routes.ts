@@ -1,12 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
-import { 
-  readPropertiesFromSheet, 
-  writePropertyToSheet, 
-  updatePropertyInSheet,
-  type SheetProperty 
-} from "./google-sheets";
+// Legacy static-column sheet functions (deprecated - use google-oauth.ts functions instead)
 import { 
   processTextWithAI, 
   processDocumentWithAI
@@ -18,6 +13,11 @@ import {
   getTokensFromCode,
   listSpreadsheets,
   refreshAccessToken,
+  getSheetHeaders,
+  readPropertiesWithMapping,
+  writePropertyWithMapping,
+  updatePropertyWithMapping,
+  type SheetProperty,
 } from "./google-oauth";
 import { 
   type Property, 
@@ -33,9 +33,6 @@ import {
 } from "@shared/schema";
 
 const upload = multer({ storage: multer.memoryStorage() });
-
-// Get spreadsheet ID from environment or default empty
-const SPREADSHEET_ID = process.env.GOOGLE_SHEET_ID || '';
 
 function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
   const paymentDue = new Date(sheetProp.paymentDueDate);
@@ -67,18 +64,105 @@ function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
   };
 }
 
+/**
+ * Required canonical fields for proper system operation
+ * Note: "id" is optional - readPropertiesWithMapping uses row index as fallback
+ */
+const REQUIRED_FIELDS = ["address", "tenant", "rentAmount", "paymentDueDate", "paymentStatus"];
+
+/**
+ * Validates that fieldMapping contains all required canonical fields
+ * fieldMapping format: { "Sheet Header": "canonicalField" }
+ */
+function validateFieldMapping(fieldMapping: Record<string, string> | undefined): string | null {
+  if (!fieldMapping) {
+    return "Маппинг полей не настроен";
+  }
+  
+  const mappedFields = Object.values(fieldMapping);
+  const missingFields = REQUIRED_FIELDS.filter(field => !mappedFields.includes(field));
+  if (missingFields.length > 0) {
+    return `Не настроены обязательные поля: ${missingFields.join(", ")}. Пожалуйста, настройте соответствие полей`;
+  }
+  
+  return null;
+}
+
+/**
+ * Helper function to get user settings with token refresh
+ * Normalizes empty fieldMapping to null for consistent validation
+ */
+async function getUserSettingsWithToken(userId: string) {
+  const settings = await userSettingsStorage.getUserSettings(userId);
+
+  if (!settings?.oauthTokens?.access_token) {
+    return null;
+  }
+
+  // Check if token is expired and refresh if needed
+  let accessToken = settings.oauthTokens.access_token;
+  if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
+    if (settings.oauthTokens.refresh_token) {
+      console.log(`[OAuth] Refreshing expired token for user ${userId}`);
+      const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
+      
+      await userSettingsStorage.updateOAuthTokens(userId, {
+        access_token: newTokens.access_token!,
+        refresh_token: newTokens.refresh_token,
+        expiry_date: newTokens.expiry_date,
+      });
+      
+      accessToken = newTokens.access_token!;
+      console.log(`[OAuth] Token refreshed for user ${userId}`);
+    } else {
+      return null;
+    }
+  }
+
+  // Normalize empty fieldMapping to undefined for consistent validation
+  const normalizedSettings = {
+    ...settings,
+    fieldMapping: settings.fieldMapping && Object.keys(settings.fieldMapping).length > 0 
+      ? settings.fieldMapping 
+      : undefined,
+  };
+
+  return { settings: normalizedSettings, accessToken };
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   
-  // Get all properties
+  // Get all properties (with dynamic field mapping)
   app.get("/api/properties", async (req, res) => {
     try {
-      if (!SPREADSHEET_ID) {
-        return res.status(400).json({ 
-          error: "Google Sheets не настроен. Установите GOOGLE_SHEET_ID в переменных окружения." 
+      const userId = (req.query.userId as string) || "demo-user";
+      
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
       
-      const sheetProperties = await readPropertiesFromSheet(SPREADSHEET_ID);
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+      
+      const validationError = validateFieldMapping(settings.fieldMapping);
+      if (validationError) {
+        return res.status(400).json({ error: validationError });
+      }
+      
+      const sheetProperties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        settings.fieldMapping
+      );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       res.json(properties);
     } catch (error: any) {
@@ -87,19 +171,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get dashboard statistics
+  // Get dashboard statistics (with dynamic field mapping)
   app.get("/api/dashboard-stats", async (req, res) => {
     try {
-      if (!SPREADSHEET_ID) {
-        return res.json({
-          totalProperties: 0,
-          totalRevenue: 0,
-          occupancyRate: 0,
-          pendingPayments: 0,
+      const userId = (req.query.userId as string) || "demo-user";
+      
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
       
-      const sheetProperties = await readPropertiesFromSheet(SPREADSHEET_ID);
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+      
+      const validationError = validateFieldMapping(settings.fieldMapping);
+      if (validationError) {
+        return res.status(400).json({ error: validationError });
+      }
+      
+      const sheetProperties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        settings.fieldMapping
+      );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       
       const stats: DashboardStats = {
@@ -116,14 +218,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get upcoming events
+  // Get upcoming events (with dynamic field mapping)
   app.get("/api/upcoming-events", async (req, res) => {
     try {
-      if (!SPREADSHEET_ID) {
-        return res.json([]);
+      const userId = (req.query.userId as string) || "demo-user";
+      
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
       }
       
-      const sheetProperties = await readPropertiesFromSheet(SPREADSHEET_ID);
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+      
+      const validationError = validateFieldMapping(settings.fieldMapping);
+      if (validationError) {
+        return res.status(400).json({ error: validationError });
+      }
+      
+      const sheetProperties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        settings.fieldMapping
+      );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       
       const events: UpcomingEvent[] = [];
@@ -170,14 +295,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get debtors
+  // Get debtors (with dynamic field mapping)
   app.get("/api/debtors", async (req, res) => {
     try {
-      if (!SPREADSHEET_ID) {
-        return res.json([]);
+      const userId = (req.query.userId as string) || "demo-user";
+      
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
       }
       
-      const sheetProperties = await readPropertiesFromSheet(SPREADSHEET_ID);
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+      
+      const validationError = validateFieldMapping(settings.fieldMapping);
+      if (validationError) {
+        return res.status(400).json({ error: validationError });
+      }
+      
+      const sheetProperties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        settings.fieldMapping
+      );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       
       const debtors: Debtor[] = properties
@@ -198,10 +346,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Process text input with AI
+  // Process text input with AI (with dynamic field mapping)
   app.post("/api/process-text", async (req, res) => {
     try {
       const { message } = req.body;
+      const userId = (req.body.userId as string) || "demo-user";
       
       if (!message) {
         return res.status(400).json({ 
@@ -210,11 +359,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      if (!SPREADSHEET_ID) {
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          success: false, 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
+      }
+      
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           success: false, 
-          error: "Google Sheets не настроен. Установите GOOGLE_SHEET_ID в переменных окружения." 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
+      }
+      
+      const validationError = validateFieldMapping(settings.fieldMapping);
+      if (validationError) {
+        return res.status(400).json({ success: false, error: validationError });
       }
       
       // Process with AI
@@ -222,15 +387,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Handle different actions
       if (aiResult.action === "add_property" && aiResult.data) {
-        await writePropertyToSheet({
-          address: aiResult.data.address || "",
-          tenant: aiResult.data.tenant || "",
-          contractDate: aiResult.data.contractDate || new Date().toISOString().split('T')[0],
-          rentAmount: aiResult.data.rentAmount || 0,
-          paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
-          paymentStatus: aiResult.data.paymentStatus || "ожидается",
-          notes: aiResult.data.notes,
-        }, SPREADSHEET_ID);
+        await writePropertyWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          settings.fieldMapping,
+          {
+            address: aiResult.data.address || "",
+            tenant: aiResult.data.tenant || "",
+            contractDate: aiResult.data.contractDate || new Date().toISOString().split('T')[0],
+            rentAmount: aiResult.data.rentAmount || 0,
+            paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
+            paymentStatus: aiResult.data.paymentStatus || "ожидается",
+            notes: aiResult.data.notes,
+          }
+        );
         
         const result: AIProcessingResult = {
           success: true,
@@ -238,7 +408,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         res.json(result);
       } else if (aiResult.action === "update_payment" && aiResult.data) {
-        const properties = await readPropertiesFromSheet(SPREADSHEET_ID);
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          settings.fieldMapping
+        );
         const propertyIndex = properties.findIndex(p => 
           p.id === aiResult.data.propertyId || 
           p.address.includes(aiResult.data.address) ||
@@ -246,10 +420,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
         
         if (propertyIndex >= 0) {
-          await updatePropertyInSheet(propertyIndex, {
-            paymentStatus: aiResult.data.paymentStatus || "оплачено",
-            lastPaymentDate: new Date().toISOString().split('T')[0],
-          }, SPREADSHEET_ID);
+          await updatePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            settings.fieldMapping,
+            propertyIndex,
+            {
+              paymentStatus: aiResult.data.paymentStatus || "оплачено",
+              lastPaymentDate: new Date().toISOString().split('T')[0],
+            }
+          );
           
           const result: AIProcessingResult = {
             success: true,
@@ -289,9 +469,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Process voice input
+  // Process voice input (with dynamic field mapping)
   app.post("/api/process-voice", upload.single("audio"), async (req, res) => {
     try {
+      const userId = (req.body.userId as string) || "demo-user";
+
       if (!req.file) {
         return res.status(400).json({ 
           success: false, 
@@ -306,6 +488,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          success: false, 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
+      }
+      
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+      
+      const validationError = validateFieldMapping(settings.fieldMapping);
+      if (validationError) {
+        return res.status(400).json({ success: false, error: validationError });
+      }
+
       // 1. Транскрибируем аудио в текст через AssemblyAI
       console.log("🎤 Транскрипция аудио...");
       const transcribedText = await transcribeAudio(req.file.buffer, "ru");
@@ -313,48 +518,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // 2. Обрабатываем текст через OpenAI как обычный текстовый ввод
       const aiResponse = await processTextWithAI(transcribedText);
-      
-      // 3. Обрабатываем результат так же как в /api/process-text
-      if (!SPREADSHEET_ID) {
-        return res.json({
-          success: true,
-          message: `Распознано: "${transcribedText}". Google Sheets не настроен.`,
-        });
-      }
 
       if (aiResponse.action === "add_property") {
-        await writePropertyToSheet({
-          address: aiResponse.data.address || '',
-          tenant: aiResponse.data.tenant || '',
-          contractDate: aiResponse.data.contractDate || new Date().toISOString().split('T')[0],
-          rentAmount: aiResponse.data.rentAmount || 0,
-          paymentDueDate: aiResponse.data.paymentDueDate || new Date().toISOString().split('T')[0],
-          paymentStatus: aiResponse.data.paymentStatus || 'ожидается',
-          lastPaymentDate: aiResponse.data.lastPaymentDate,
-          notes: aiResponse.data.notes || '',
-        }, SPREADSHEET_ID);
+        await writePropertyWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          settings.fieldMapping,
+          {
+            address: aiResponse.data.address || '',
+            tenant: aiResponse.data.tenant || '',
+            contractDate: aiResponse.data.contractDate || new Date().toISOString().split('T')[0],
+            rentAmount: aiResponse.data.rentAmount || 0,
+            paymentDueDate: aiResponse.data.paymentDueDate || new Date().toISOString().split('T')[0],
+            paymentStatus: aiResponse.data.paymentStatus || 'ожидается',
+            lastPaymentDate: aiResponse.data.lastPaymentDate,
+            notes: aiResponse.data.notes || '',
+          }
+        );
         
         res.json({
           success: true,
           message: `Новый объект добавлен: ${aiResponse.data.address}`,
         });
       } else if (aiResponse.action === "update_payment") {
-        const properties = await readPropertiesFromSheet(SPREADSHEET_ID);
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          settings.fieldMapping
+        );
         const propertyToUpdate = properties.find(p => 
           p.tenant.toLowerCase().includes((aiResponse.data.tenant || '').toLowerCase()) ||
           p.address.toLowerCase().includes((aiResponse.data.address || '').toLowerCase())
         );
         
         if (propertyToUpdate) {
-          // Find the row index in the sheet
-          const properties = await readPropertiesFromSheet(SPREADSHEET_ID);
           const rowIndex = properties.findIndex(p => p.id === propertyToUpdate.id);
           
           if (rowIndex >= 0) {
-            await updatePropertyInSheet(rowIndex, {
-              paymentStatus: 'оплачено',
-              lastPaymentDate: new Date().toISOString().split('T')[0],
-            }, SPREADSHEET_ID);
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              settings.fieldMapping,
+              rowIndex,
+              {
+                paymentStatus: 'оплачено',
+                lastPaymentDate: new Date().toISOString().split('T')[0],
+              }
+            );
           }
           
           res.json({
@@ -384,9 +594,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Process document upload
+  // Process document upload (with dynamic field mapping)
   app.post("/api/process-document", upload.single("file"), async (req, res) => {
     try {
+      const userId = (req.body.userId as string) || "demo-user";
+
       if (!req.file) {
         return res.status(400).json({ 
           success: false, 
@@ -394,11 +606,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      if (!SPREADSHEET_ID) {
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          success: false, 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
+      }
+      
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           success: false, 
-          error: "Google Sheets не настроен. Установите GOOGLE_SHEET_ID в переменных окружения." 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
+      }
+      
+      const validationError = validateFieldMapping(settings.fieldMapping);
+      if (validationError) {
+        return res.status(400).json({ success: false, error: validationError });
       }
       
       // Process with AI vision
@@ -406,17 +634,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (aiResult.documentType === "payment_receipt" && aiResult.data) {
         // Find property and update payment status
-        const properties = await readPropertiesFromSheet(SPREADSHEET_ID);
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          settings.fieldMapping
+        );
         const propertyIndex = properties.findIndex(p => 
           (aiResult.data.propertyAddress && p.address.includes(aiResult.data.propertyAddress)) ||
           (aiResult.data.payer && p.tenant.includes(aiResult.data.payer))
         );
         
         if (propertyIndex >= 0) {
-          await updatePropertyInSheet(propertyIndex, {
-            paymentStatus: "оплачено",
-            lastPaymentDate: aiResult.data.date || new Date().toISOString().split('T')[0],
-          }, SPREADSHEET_ID);
+          await updatePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            settings.fieldMapping,
+            propertyIndex,
+            {
+              paymentStatus: "оплачено",
+              lastPaymentDate: aiResult.data.date || new Date().toISOString().split('T')[0],
+            }
+          );
           
           const result: DocumentProcessingResult = {
             success: true,
@@ -434,14 +672,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } else if (aiResult.documentType === "contract" && aiResult.data) {
         // Add new property from contract
-        await writePropertyToSheet({
-          address: aiResult.data.address || "",
-          tenant: aiResult.data.tenant || "",
-          contractDate: aiResult.data.contractDate || new Date().toISOString().split('T')[0],
-          rentAmount: aiResult.data.rentAmount || 0,
-          paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
-          paymentStatus: "ожидается",
-        }, SPREADSHEET_ID);
+        await writePropertyWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          settings.fieldMapping,
+          {
+            address: aiResult.data.address || "",
+            tenant: aiResult.data.tenant || "",
+            contractDate: aiResult.data.contractDate || new Date().toISOString().split('T')[0],
+            rentAmount: aiResult.data.rentAmount || 0,
+            paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
+            paymentStatus: "ожидается",
+          }
+        );
         
         const result: DocumentProcessingResult = {
           success: true,

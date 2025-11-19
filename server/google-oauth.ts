@@ -109,3 +109,201 @@ export async function getSheetHeaders(accessToken: string, spreadsheetId: string
   const headers = response.data.values?.[0] || [];
   return headers.filter((h: string) => h && h.trim().length > 0);
 }
+
+export interface SheetProperty {
+  id: string;
+  address: string;
+  tenant: string;
+  contractDate: string;
+  rentAmount: number;
+  paymentDueDate: string;
+  paymentStatus: string;
+  lastPaymentDate?: string;
+  notes?: string;
+}
+
+export type FieldMapping = Record<string, string>;
+
+/**
+ * Read properties from Google Sheets with dynamic field mapping
+ * @param accessToken - OAuth access token
+ * @param spreadsheetId - ID of the spreadsheet
+ * @param fieldMapping - Mapping from sheet headers to canonical field names
+ */
+export async function readPropertiesWithMapping(
+  accessToken: string,
+  spreadsheetId: string,
+  fieldMapping: FieldMapping
+): Promise<SheetProperty[]> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Read headers from first row
+  const headersResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: "A1:Z1",
+  });
+
+  const headers: string[] = headersResponse.data.values?.[0] || [];
+
+  // Create reverse mapping: canonical field -> column index
+  const canonicalToIndex: Record<string, number> = {};
+  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
+    const index = headers.findIndex((h) => h === sheetHeader);
+    if (index !== -1) {
+      canonicalToIndex[canonicalField] = index;
+    }
+  });
+
+  // Read data rows (from row 2 onwards)
+  const dataResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: "A2:Z",
+  });
+
+  const rows = dataResponse.data.values || [];
+
+  return rows.map((row, index) => {
+    // Helper function to get value by canonical field name
+    const getValue = (field: string, defaultValue: any = "") => {
+      const colIndex = canonicalToIndex[field];
+      return colIndex !== undefined ? (row[colIndex] || defaultValue) : defaultValue;
+    };
+
+    return {
+      id: getValue("id", String(index + 1)),
+      address: getValue("address", ""),
+      tenant: getValue("tenant", ""),
+      contractDate: getValue("contractDate", ""),
+      rentAmount: parseFloat(getValue("rentAmount", "0")) || 0,
+      paymentDueDate: getValue("paymentDueDate", ""),
+      paymentStatus: getValue("paymentStatus", "pending"),
+      lastPaymentDate: getValue("lastPaymentDate") || undefined,
+      notes: getValue("notes") || undefined,
+    };
+  });
+}
+
+/**
+ * Write a new property to Google Sheets with dynamic field mapping
+ */
+export async function writePropertyWithMapping(
+  accessToken: string,
+  spreadsheetId: string,
+  fieldMapping: FieldMapping,
+  property: Omit<SheetProperty, "id">
+): Promise<void> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Read headers to determine column order
+  const headersResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: "A1:Z1",
+  });
+
+  const headers: string[] = headersResponse.data.values?.[0] || [];
+
+  // Create reverse mapping: canonical field -> column index
+  const canonicalToIndex: Record<string, number> = {};
+  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
+    const index = headers.findIndex((h) => h === sheetHeader);
+    if (index !== -1) {
+      canonicalToIndex[canonicalField] = index;
+    }
+  });
+
+  // Get current data to find next ID
+  const properties = await readPropertiesWithMapping(accessToken, spreadsheetId, fieldMapping);
+  const nextId = String(properties.length + 1);
+
+  // Create row array matching column order
+  const row: any[] = new Array(headers.length).fill("");
+
+  // Set values based on mapping
+  const setValueAt = (field: string, value: any) => {
+    const colIndex = canonicalToIndex[field];
+    if (colIndex !== undefined) {
+      row[colIndex] = value;
+    }
+  };
+
+  setValueAt("id", nextId);
+  setValueAt("address", property.address || "");
+  setValueAt("tenant", property.tenant || "");
+  setValueAt("contractDate", property.contractDate || "");
+  setValueAt("rentAmount", property.rentAmount || 0);
+  setValueAt("paymentDueDate", property.paymentDueDate || "");
+  setValueAt("paymentStatus", property.paymentStatus || "pending");
+  setValueAt("lastPaymentDate", property.lastPaymentDate || "");
+  setValueAt("notes", property.notes || "");
+
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range: "A:Z",
+    valueInputOption: "RAW",
+    requestBody: { values: [row] },
+  });
+}
+
+/**
+ * Update an existing property in Google Sheets with dynamic field mapping
+ */
+export async function updatePropertyWithMapping(
+  accessToken: string,
+  spreadsheetId: string,
+  fieldMapping: FieldMapping,
+  rowIndex: number,
+  property: Partial<SheetProperty>
+): Promise<void> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Read headers to determine column order
+  const headersResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: "A1:Z1",
+  });
+
+  const headers: string[] = headersResponse.data.values?.[0] || [];
+
+  // Create reverse mapping: canonical field -> column index
+  const canonicalToIndex: Record<string, number> = {};
+  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
+    const index = headers.findIndex((h) => h === sheetHeader);
+    if (index !== -1) {
+      canonicalToIndex[canonicalField] = index;
+    }
+  });
+
+  // Read current row
+  const currentData = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `A${rowIndex + 2}:Z${rowIndex + 2}`,
+  });
+
+  const currentRow = currentData.data.values?.[0] || [];
+  const updatedRow = [...currentRow];
+
+  // Update values based on mapping
+  const updateValueAt = (field: string, value: any) => {
+    const colIndex = canonicalToIndex[field];
+    if (colIndex !== undefined && value !== undefined) {
+      updatedRow[colIndex] = value;
+    }
+  };
+
+  updateValueAt("id", property.id);
+  updateValueAt("address", property.address);
+  updateValueAt("tenant", property.tenant);
+  updateValueAt("contractDate", property.contractDate);
+  updateValueAt("rentAmount", property.rentAmount);
+  updateValueAt("paymentDueDate", property.paymentDueDate);
+  updateValueAt("paymentStatus", property.paymentStatus);
+  updateValueAt("lastPaymentDate", property.lastPaymentDate);
+  updateValueAt("notes", property.notes);
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `A${rowIndex + 2}:Z${rowIndex + 2}`,
+    valueInputOption: "RAW",
+    requestBody: { values: [updatedRow] },
+  });
+}
