@@ -9,9 +9,9 @@ import {
 } from "./google-sheets";
 import { 
   processTextWithAI, 
-  processDocumentWithAI,
-  transcribeAudio 
+  processDocumentWithAI
 } from "./openai-client";
+import { transcribeAudio } from "./assemblyai-client";
 import type { 
   Property, 
   DashboardStats, 
@@ -248,6 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } else {
           const result: AIProcessingResult = {
             success: false,
+            message: "",
             error: "Объект не найден",
           };
           res.json(result);
@@ -261,6 +262,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         const result: AIProcessingResult = {
           success: false,
+          message: "",
           error: "Не удалось распознать действие",
         };
         res.json(result);
@@ -269,6 +271,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error processing text:", error);
       const result: AIProcessingResult = {
         success: false,
+        message: "",
         error: error.message || "Failed to process text",
       };
       res.status(500).json(result);
@@ -281,20 +284,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!req.file) {
         return res.status(400).json({ 
           success: false, 
-          error: "Audio file is required" 
+          error: "Аудиофайл обязателен" 
         });
       }
 
-      const result: AIProcessingResult = {
-        success: false,
-        error: "Голосовой ввод временно недоступен. Пожалуйста, используйте текстовый ввод.",
-      };
-      res.status(501).json(result);
+      if (!process.env.ASSEMBLYAI_API_KEY) {
+        return res.status(400).json({
+          success: false,
+          error: "ASSEMBLYAI_API_KEY не настроен. Добавьте ключ в Secrets для использования голосового ввода.",
+        });
+      }
+
+      // 1. Транскрибируем аудио в текст через AssemblyAI
+      console.log("🎤 Транскрипция аудио...");
+      const transcribedText = await transcribeAudio(req.file.buffer, "ru");
+      console.log("✅ Транскрипция завершена:", transcribedText);
+
+      // 2. Обрабатываем текст через OpenAI как обычный текстовый ввод
+      const aiResponse = await processTextWithAI(transcribedText);
+      
+      // 3. Обрабатываем результат так же как в /api/process-text
+      if (!SPREADSHEET_ID) {
+        return res.json({
+          success: true,
+          message: `Распознано: "${transcribedText}". Google Sheets не настроен.`,
+        });
+      }
+
+      if (aiResponse.action === "add_property") {
+        await writePropertyToSheet({
+          address: aiResponse.data.address || '',
+          tenant: aiResponse.data.tenant || '',
+          contractDate: aiResponse.data.contractDate || new Date().toISOString().split('T')[0],
+          rentAmount: aiResponse.data.rentAmount || 0,
+          paymentDueDate: aiResponse.data.paymentDueDate || new Date().toISOString().split('T')[0],
+          paymentStatus: aiResponse.data.paymentStatus || 'ожидается',
+          lastPaymentDate: aiResponse.data.lastPaymentDate,
+          notes: aiResponse.data.notes || '',
+        }, SPREADSHEET_ID);
+        
+        res.json({
+          success: true,
+          message: `Новый объект добавлен: ${aiResponse.data.address}`,
+        });
+      } else if (aiResponse.action === "update_payment") {
+        const properties = await readPropertiesFromSheet(SPREADSHEET_ID);
+        const propertyToUpdate = properties.find(p => 
+          p.tenant.toLowerCase().includes((aiResponse.data.tenant || '').toLowerCase()) ||
+          p.address.toLowerCase().includes((aiResponse.data.address || '').toLowerCase())
+        );
+        
+        if (propertyToUpdate) {
+          // Find the row index in the sheet
+          const properties = await readPropertiesFromSheet(SPREADSHEET_ID);
+          const rowIndex = properties.findIndex(p => p.id === propertyToUpdate.id);
+          
+          if (rowIndex >= 0) {
+            await updatePropertyInSheet(rowIndex, {
+              paymentStatus: 'оплачено',
+              lastPaymentDate: new Date().toISOString().split('T')[0],
+            }, SPREADSHEET_ID);
+          }
+          
+          res.json({
+            success: true,
+            message: `Статус оплаты обновлен для ${propertyToUpdate.address}`,
+          });
+        } else {
+          res.json({
+            success: false,
+            error: "Объект не найден",
+          });
+        }
+      } else {
+        res.json({
+          success: true,
+          message: `Запрос обработан. Распознано: "${transcribedText}"`,
+        });
+      }
     } catch (error: any) {
       console.error("Error processing voice:", error);
       const result: AIProcessingResult = {
         success: false,
-        error: error.message || "Failed to process voice input",
+        message: "",
+        error: error.message || "Не удалось обработать голосовой ввод",
       };
       res.status(500).json(result);
     }
@@ -368,6 +441,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         const result: DocumentProcessingResult = {
           success: false,
+          message: "",
           error: "Не удалось распознать тип документа",
         };
         res.json(result);
@@ -376,6 +450,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error processing document:", error);
       const result: DocumentProcessingResult = {
         success: false,
+        message: "",
         error: error.message || "Failed to process document",
       };
       res.status(500).json(result);
