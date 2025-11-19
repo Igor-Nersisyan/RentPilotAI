@@ -1,0 +1,209 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { UserSettingsDB, SpreadsheetInfo } from "@shared/schema";
+
+const DEMO_USER_ID = "demo-user";
+
+export function GoogleSheetsConnect() {
+  const { toast } = useToast();
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedSpreadsheetId, setSelectedSpreadsheetId] = useState<string>("");
+
+  const { data: userSettings, isLoading: isLoadingSettings } = useQuery<UserSettingsDB>({
+    queryKey: ["/api/user-settings", DEMO_USER_ID],
+    queryFn: async () => {
+      const response = await fetch(`/api/user-settings/${DEMO_USER_ID}`);
+      if (!response.ok) throw new Error("Failed to load settings");
+      return response.json();
+    },
+  });
+
+  const { data: spreadsheets, isLoading: isLoadingSpreadsheets } = useQuery<SpreadsheetInfo[]>({
+    queryKey: ["/api/google-sheets/list", DEMO_USER_ID],
+    queryFn: async () => {
+      const response = await fetch(`/api/google-sheets/list/${DEMO_USER_ID}`);
+      if (!response.ok) {
+        if (response.status === 401) return [];
+        throw new Error("Failed to load spreadsheets");
+      }
+      return response.json();
+    },
+    enabled: !!userSettings?.oauthTokens,
+  });
+
+  const connectMutation = useMutation({
+    mutationFn: async () => {
+      window.location.href = `/api/google-sheets/auth/${DEMO_USER_ID}`;
+    },
+  });
+
+  const selectSpreadsheetMutation = useMutation({
+    mutationFn: async (spreadsheetId: string) => {
+      const spreadsheet = spreadsheets?.find((s) => s.id === spreadsheetId);
+      const response = await fetch(`/api/user-settings/${DEMO_USER_ID}/spreadsheet`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          spreadsheetId,
+          spreadsheetName: spreadsheet?.name,
+        }),
+      });
+      if (!response.ok) throw new Error("Failed to update spreadsheet");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Таблица подключена",
+        description: "Google Sheets успешно подключена к приложению",
+      });
+      setIsOpen(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось подключить таблицу",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const isConnected = !!userSettings?.oauthTokens;
+  const hasSpreadsheet = !!userSettings?.spreadsheetId;
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button
+          variant={isConnected ? "outline" : "default"}
+          data-testid="button-google-sheets-connect"
+        >
+          <FileSpreadsheet className="w-4 h-4 mr-2" />
+          {hasSpreadsheet ? "Сменить таблицу" : "Подключить Google Sheets"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent data-testid="dialog-google-sheets-connect">
+        <DialogHeader>
+          <DialogTitle>Подключение Google Sheets</DialogTitle>
+          <DialogDescription>
+            {!isConnected
+              ? "Предоставьте доступ к вашим Google Sheets для управления объектами недвижимости"
+              : "Выберите таблицу для работы с приложением"}
+          </DialogDescription>
+        </DialogHeader>
+
+        {isLoadingSettings ? (
+          <div className="py-8 text-center text-muted-foreground">
+            Загрузка настроек...
+          </div>
+        ) : !isConnected ? (
+          <div className="space-y-4">
+            <div className="p-4 border rounded-md bg-muted/50">
+              <div className="flex items-start space-x-3">
+                <AlertCircle className="w-5 h-5 text-primary mt-0.5" />
+                <div className="text-sm space-y-2">
+                  <p className="font-medium">Что нужно сделать:</p>
+                  <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+                    <li>Нажмите кнопку "Войти через Google"</li>
+                    <li>Выберите аккаунт Google</li>
+                    <li>Предоставьте доступ к Google Sheets</li>
+                    <li>Выберите вашу таблицу из списка</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            <Button
+              className="w-full"
+              onClick={() => connectMutation.mutate()}
+              disabled={connectMutation.isPending}
+              data-testid="button-oauth-start"
+            >
+              <FileSpreadsheet className="w-4 h-4 mr-2" />
+              Войти через Google
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {hasSpreadsheet && (
+              <div className="p-4 border rounded-md bg-muted/50">
+                <div className="flex items-start space-x-3">
+                  <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5" />
+                  <div className="text-sm">
+                    <p className="font-medium">Текущая таблица</p>
+                    <p className="text-muted-foreground mt-1">
+                      {userSettings.spreadsheetName || userSettings.spreadsheetId}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Выберите таблицу</label>
+              {isLoadingSpreadsheets ? (
+                <div className="py-4 text-center text-muted-foreground text-sm">
+                  Загрузка таблиц...
+                </div>
+              ) : !spreadsheets || spreadsheets.length === 0 ? (
+                <div className="py-4 text-center text-muted-foreground text-sm">
+                  Таблицы не найдены. Создайте таблицу в Google Sheets.
+                </div>
+              ) : (
+                <Select
+                  value={selectedSpreadsheetId}
+                  onValueChange={setSelectedSpreadsheetId}
+                  disabled={selectSpreadsheetMutation.isPending}
+                >
+                  <SelectTrigger data-testid="select-spreadsheet">
+                    <SelectValue placeholder="Выберите таблицу..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {spreadsheets.map((sheet) => (
+                      <SelectItem
+                        key={sheet.id}
+                        value={sheet.id}
+                        data-testid={`option-spreadsheet-${sheet.id}`}
+                      >
+                        {sheet.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <Button
+              className="w-full"
+              onClick={() => selectSpreadsheetMutation.mutate(selectedSpreadsheetId)}
+              disabled={!selectedSpreadsheetId || selectSpreadsheetMutation.isPending}
+              data-testid="button-select-spreadsheet"
+            >
+              Выбрать таблицу
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
