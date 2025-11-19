@@ -1,279 +1,54 @@
 # AI-Управляющий арендой помещений
 
-**Версия**: 1.1.0  
-**Дата**: 19 ноября 2025 (обновлено)
+## Overview
 
-## Обзор проекта
+The AI-powered Property Rental Management system automates property rental management using AI for document processing, payment tracking, and analytics. Its main purpose is to streamline operations for landlords and property managers by providing a comprehensive dashboard, AI-driven data processing, and seamless integration with essential third-party services. The project aims to reduce manual effort, improve accuracy in record-keeping, and provide actionable insights into property performance.
 
-Интеллектуальная система управления арендой недвижимости с использованием AI для автоматизации обработки документов, отслеживания платежей и аналитики.
+### Key Capabilities
 
-### Основные возможности
+- **Dashboard**: Provides an overview of property statistics, upcoming events, and debtor alerts.
+- **AI-driven Data Processing**: Handles natural language input (text and voice), document recognition (receipts, contracts), and automatically updates Google Sheets.
+- **Google Sheets OAuth Integration**: Securely connects to user-specific Google Sheets, allowing selection from available spreadsheets and automatic token management.
 
-✅ **Панель управления**
-- Общая статистика (объекты, доход, заполняемость, платежи)
-- Предстоящие события (платежи, продления договоров)
-- Оповещения о должниках
+## User Preferences
 
-✅ **AI-обработка данных**
-- Текстовый ввод на естественном языке (русский/английский)
-- Голосовой ввод через AssemblyAI (высокая точность для русского языка)
-- Распознавание документов (квитанции об оплате, договоры)
-- Автоматическое обновление Google Sheets
+- I prefer simple language.
+- I want iterative development.
+- Ask before making major changes.
+- I prefer detailed explanations.
+- Do not make changes to the folder Z.
+- Do not make changes to the file Y.
 
-✅ **Интеграции**
-- Google Sheets - хранение данных
-- OpenAI GPT-5 - обработка текста и изображений (прямой API)
-- AssemblyAI - профессиональная транскрипция голоса
+## System Architecture
 
-## Архитектура
+The system is built on a modern full-stack architecture with a clear separation between frontend and backend.
 
-### Технологический стек
+### UI/UX Decisions
 
-**Frontend:**
-- React + TypeScript
-- Wouter (маршрутизация)
-- TanStack Query (управление данными)
-- Shadcn UI + Tailwind CSS (дизайн)
-- Тёмная/светлая тема
+- **Design System**: Shadcn UI with Tailwind CSS for a consistent and modern look.
+- **Theming**: Supports both dark and light themes.
+- **User Flow**: Emphasizes intuitive interaction for adding properties, processing payments, and managing documents via text, voice, and file uploads.
 
-**Backend:**
-- Node.js + Express
-- Google Sheets API (через Replit Connector)
-- OpenAI API (через Replit AI Integrations)
-- Multer (загрузка файлов)
+### Technical Implementations
 
-### Структура данных
+-   **Frontend**: Developed with React and TypeScript, using Wouter for routing and TanStack Query for data management.
+-   **Backend**: Powered by Node.js and Express, handling API requests, Google Sheets integration, and AI service orchestration.
+-   **Data Storage**: PostgreSQL with Drizzle ORM for storing user settings and OAuth tokens. Google Sheets serves as the primary data store for rental property information.
+-   **AI Integration**: Direct API calls to OpenAI GPT-5 for text and image processing, and AssemblyAI for high-accuracy voice transcription, particularly for the Russian language.
+-   **File Management**: Multer is used for handling file uploads (e.g., receipts, contracts).
 
-Google Sheets таблица "Объекты" со следующими колонками:
+### Feature Specifications
 
-| Колонка | Описание | Тип |
-|---------|----------|-----|
-| ID | Уникальный идентификатор | Строка |
-| Адрес | Адрес объекта | Строка |
-| Арендатор | Имя арендатора | Строка |
-| Дата договора | Дата заключения договора | YYYY-MM-DD |
-| Сумма аренды | Ежемесячная сумма аренды | Число |
-| Дата оплаты | Следующий срок оплаты | YYYY-MM-DD |
-| Статус оплаты | оплачено/просрочено/ожидается | Строка |
-| Последняя оплата | Дата последнего платежа | YYYY-MM-DD |
-| Примечания | Дополнительная информация | Строка |
+-   **Google Sheets Data Structure**: The system expects a "Properties" Google Sheet with specific columns: `ID`, `Address`, `Tenant`, `Contract Date`, `Rent Amount`, `Payment Due Date`, `Payment Status`, `Last Payment`, `Notes`.
+-   **AI Processing Flows**:
+    -   **Text Input**: Natural language commands processed by GPT-5 to update Google Sheets.
+    -   **Voice Input**: Audio transcribed by AssemblyAI, then processed by GPT-5 to execute commands.
+    -   **Document Upload**: Images of receipts or contracts analyzed by GPT-5 Vision OCR to extract data and update records.
+-   **OAuth Management**: Secure handling of Google OAuth 2.0 for user authentication and authorization to access their Google Sheets, including automatic token refresh and secure storage in PostgreSQL.
 
-## Настройка
+## External Dependencies
 
-### 1. Создание Google Sheets таблицы
-
-1. Откройте [Google Sheets](https://sheets.google.com)
-2. Создайте новую таблицу
-3. Назовите первый лист "Объекты"
-4. Добавьте заголовки в первую строку:
-   ```
-   ID | Адрес | Арендатор | Дата договора | Сумма аренды | Дата оплаты | Статус оплаты | Последняя оплата | Примечания
-   ```
-5. Добавьте примеры данных (опционально):
-   ```
-   1 | Москва, ул. Ленина 15, кв. 23 | Иванов Иван | 2024-01-15 | 50000 | 2024-12-05 | оплачено | 2024-11-05 | Хороший арендатор
-   ```
-6. Скопируйте URL таблицы (он выглядит как: `https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit`)
-7. Извлеките ID таблицы из URL (часть между `/d/` и `/edit`)
-
-### 2. Настройка API ключей
-
-В Replit Secrets добавьте необходимые ключи:
-```
-GOOGLE_SHEET_ID = ваш_id_таблицы
-OPENAI_API_KEY = ваш_openai_api_ключ
-ASSEMBLYAI_API_KEY = ваш_assemblyai_api_ключ (для голосового ввода)
-```
-
-**Получение API ключей:**
-- OpenAI API Key: [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
-- AssemblyAI API Key: [assemblyai.com/app/account](https://www.assemblyai.com/app/account)
-
-### 3. Перезапуск приложения
-
-После добавления всех необходимых ключей перезапустите приложение.
-
-## Использование
-
-### Добавление нового объекта (текстом)
-
-1. Нажмите "Текстовый ввод"
-2. Введите, например:
-   ```
-   Добавить новый объект по адресу Москва, Тверская 10, арендатор Петрова Мария, 
-   аренда 75000 рублей, договор от 2024-11-01, оплата до 5 числа каждого месяца
-   ```
-3. AI автоматически распознает информацию и добавит в Google Sheets
-
-### Голосовой ввод (новое!)
-
-1. Нажмите "Голосовой ввод"
-2. Запишите сообщение (например: "Иванов оплатил за декабрь")
-3. AssemblyAI транскрибирует речь в текст
-4. GPT-5 обрабатывает команду и обновляет Google Sheets
-
-### Загрузка квитанции об оплате
-
-1. Нажмите "Загрузить файл"
-2. Выберите скриншот или фото квитанции
-3. AI распознает плательщика, сумму и дату
-4. Автоматически обновит статус оплаты в таблице
-
-### Загрузка договора
-
-1. Нажмите "Загрузить файл"
-2. Загрузите скан или фото договора аренды
-3. AI извлечёт данные (адрес, арендатор, сумма, даты)
-4. Создаст новую запись в Google Sheets
-
-### Обновление статуса оплаты
-
-Текстовый ввод:
-```
-Иванов оплатил за ноябрь
-```
-или
-```
-Обновить статус по адресу Ленина 15 на оплачено
-```
-
-## Разработка
-
-### Структура проекта
-
-```
-client/
-├── src/
-│   ├── components/      # React компоненты
-│   │   ├── ui/          # Базовые UI компоненты (Shadcn)
-│   │   ├── app-sidebar.tsx
-│   │   ├── stats-cards.tsx
-│   │   ├── upcoming-events.tsx
-│   │   ├── debtors-list.tsx
-│   │   ├── action-buttons.tsx
-│   │   ├── text-input-dialog.tsx
-│   │   ├── voice-input-dialog.tsx
-│   │   └── file-upload-dialog.tsx
-│   ├── pages/           # Страницы приложения
-│   │   ├── dashboard.tsx
-│   │   └── not-found.tsx
-│   ├── lib/             # Утилиты
-│   │   ├── queryClient.ts
-│   │   └── utils.ts
-│   ├── App.tsx          # Главный компонент
-│   └── index.css        # Глобальные стили
-server/
-├── assemblyai-client.ts # AssemblyAI голосовая транскрипция (новое!)
-├── google-sheets.ts     # Google Sheets интеграция
-├── openai-client.ts     # OpenAI GPT-5 обработка (прямой API)
-├── routes.ts            # API маршруты
-└── index.ts             # Express сервер
-shared/
-└── schema.ts            # Общие типы и Zod схемы
-```
-
-### API Endpoints
-
-- `GET /api/properties` - Получить все объекты
-- `GET /api/dashboard-stats` - Статистика для панели
-- `GET /api/upcoming-events` - Предстоящие события
-- `GET /api/debtors` - Список должников
-- `POST /api/process-text` - Обработка текстового ввода с GPT-5
-- `POST /api/process-voice` - Обработка голосового ввода (AssemblyAI + GPT-5) ✅ РАБОТАЕТ
-- `POST /api/process-document` - Обработка документов с GPT-5 Vision OCR
-
-### Запуск в разработке
-
-```bash
-npm run dev
-```
-
-Сервер запустится на порту 5000.
-
-## Ограничения
-
-⚠️ **API ключи обязательны** - для работы AI функций необходимы OPENAI_API_KEY и ASSEMBLYAI_API_KEY.
-
-⚠️ **Google Sheet ID обязателен** - приложение не будет показывать данные без настроенной таблицы.
-
-## План развития (roadmap)
-
-**Завершено:**
-- [x] Миграция на прямые API ключи (OPENAI_API_KEY, ASSEMBLYAI_API_KEY)
-- [x] Полноценный голосовой ввод через AssemblyAI
-- [x] AI-помощник для маппинга полей (функция готова)
-
-**В разработке:**
-- [ ] Google OAuth flow в UI для подключения таблиц пользователей
-- [ ] Динамическая схема: поддержка пользовательских названий колонок
-- [ ] Живой просмотр Google Sheets внутри приложения
-- [ ] Карта объектов с геокодированием адресов
-
-**Будущие улучшения:**
-- [ ] Автоматические напоминания об оплате (email/SMS)
-- [ ] Расширенная аналитика с графиками
-- [ ] Интеграция календаря для сроков аренды
-- [ ] Экспорт отчётов в PDF/Excel
-- [ ] Многопользовательский доступ с ролями
-
-## Технические детали
-
-### Интеграции
-
-**Google Sheets Connector**
-- ID: `conn_google-sheet_01KAE8JVVZDFCNF4EBCM42P7W6`
-- Автоматическое обновление токенов
-- Чтение и запись данных
-
-**OpenAI Direct API** (обновлено в v1.1.0)
-- Прямое подключение через OPENAI_API_KEY
-- Модель: GPT-5 (последняя версия от 7 августа 2025)
-- Обработка текста и изображений
-- JSON ответы для структурированных данных
-- Автоматические повторы при rate limits (p-retry)
-- Функция AI-помощника по маппингу полей (готова к использованию)
-
-**AssemblyAI** (новое в v1.1.0)
-- Прямое подключение через ASSEMBLYAI_API_KEY
-- Транскрипция аудио в текст
-- Поддержка русского языка (язык по умолчанию: "ru")
-- Экспоненциальные повторы с backoff
-- Более точная транскрипция чем OpenAI Whisper для русского языка
-
-### Безопасность
-
-- Все секреты хранятся в Replit Secrets
-- OAuth токены обновляются автоматически
-- Валидация входящих данных с Zod схемами
-- Защита от rate limiting с p-retry
-
-## Поддержка
-
-При возникновении проблем проверьте:
-1. Установлен ли `GOOGLE_SHEET_ID` в Secrets
-2. Правильно ли настроена структура Google Sheets таблицы
-3. Есть ли доступ к Google Sheets (Replit Connector настроен)
-4. Перезапущено ли приложение после изменений
-
-## История изменений
-
-### v1.1.0 (19.11.2025)
-- ✅ Миграция с Replit AI Integrations на прямое использование API ключей
-- ✅ Добавлен AssemblyAI клиент для голосовой транскрипции
-- ✅ Переделан OpenAI клиент на прямой OPENAI_API_KEY
-- ✅ Полностью рабочий голосовой ввод: audio → AssemblyAI → GPT-5 → Google Sheets
-- ✅ Добавлена функция AI-помощника по маппингу полей (suggestFieldMapping)
-- ✅ Все AI функции используют модель GPT-5
-
-### v1.0.0 (19.11.2025)
-- Первая версия системы управления арендой
-- Панель управления с статистикой
-- Текстовый ввод через AI
-- Обработка документов через AI Vision
-- Интеграция с Google Sheets
-
----
-
-**Лицензия**: MIT  
-**Автор**: Replit Agent  
-**Последнее обновление**: 19.11.2025 (v1.1.0)
+-   **Google Sheets API**: Used for reading and writing rental property data, integrated via OAuth 2.0.
+-   **OpenAI API**: Utilizes GPT-5 for natural language processing, document understanding (OCR), and intelligent data extraction.
+-   **AssemblyAI API**: Provides high-accuracy voice-to-text transcription services, especially for Russian language input.
+-   **PostgreSQL**: A relational database used for storing application-specific data, such as user settings, OAuth tokens, and field mappings.

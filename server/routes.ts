@@ -496,11 +496,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).send("Failed to obtain access token");
       }
 
+      // Save OAuth tokens to database
       await userSettingsStorage.updateOAuthTokens(userId, {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || undefined,
         expiry_date: tokens.expiry_date || undefined,
       });
+
+      console.log(`[OAuth] Tokens saved for user ${userId}`);
 
       res.send(`
         <html>
@@ -555,10 +558,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const settings = await userSettingsStorage.getUserSettings(userId);
 
       if (!settings?.oauthTokens?.access_token) {
+        console.log(`[OAuth] User ${userId} not authenticated`);
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const spreadsheets = await listSpreadsheets(settings.oauthTokens.access_token);
+      // Check if token is expired and refresh if needed
+      let accessToken = settings.oauthTokens.access_token;
+      if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
+        if (settings.oauthTokens.refresh_token) {
+          console.log(`[OAuth] Refreshing expired token for user ${userId}`);
+          const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
+          
+          accessToken = newTokens.access_token!;
+          
+          // Update stored tokens
+          await userSettingsStorage.updateOAuthTokens(userId, {
+            access_token: accessToken,
+            refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
+            expiry_date: newTokens.expiry_date || undefined,
+          });
+          
+          console.log(`[OAuth] Token refreshed for user ${userId}`);
+        } else {
+          return res.status(401).json({ error: "Token expired and no refresh token available" });
+        }
+      }
+
+      const spreadsheets = await listSpreadsheets(accessToken);
+      console.log(`[OAuth] Found ${spreadsheets.length} spreadsheets for user ${userId}`);
       res.json(spreadsheets);
     } catch (error: any) {
       console.error("Error listing spreadsheets:", error);
