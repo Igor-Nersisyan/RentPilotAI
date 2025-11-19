@@ -12,13 +12,17 @@ import {
   processDocumentWithAI
 } from "./openai-client";
 import { transcribeAudio } from "./assemblyai-client";
-import type { 
-  Property, 
-  DashboardStats, 
-  UpcomingEvent, 
-  Debtor,
-  AIProcessingResult,
-  DocumentProcessingResult 
+import { userSettingsStorage } from "./storage";
+import { 
+  type Property, 
+  type DashboardStats, 
+  type UpcomingEvent, 
+  type Debtor,
+  type AIProcessingResult,
+  type DocumentProcessingResult,
+  updateSpreadsheetRequestSchema,
+  updateFieldMappingRequestSchema,
+  updateOAuthTokensRequestSchema,
 } from "@shared/schema";
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -454,6 +458,123 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: error.message || "Failed to process document",
       };
       res.status(500).json(result);
+    }
+  });
+
+  // User Settings API endpoints
+  
+  // Get user settings
+  app.get("/api/user-settings/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const settings = await userSettingsStorage.getOrCreateUserSettings(userId);
+      res.json(settings);
+    } catch (error: any) {
+      console.error("Error getting user settings:", error);
+      res.status(500).json({ error: error.message || "Failed to get user settings" });
+    }
+  });
+
+  // Update spreadsheet
+  app.post("/api/user-settings/:userId/spreadsheet", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      // Validate request body
+      const validation = updateSpreadsheetRequestSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Неверные данные",
+          details: validation.error.errors 
+        });
+      }
+
+      const { spreadsheetId, spreadsheetName } = validation.data;
+
+      const settings = await userSettingsStorage.updateSpreadsheet(
+        userId,
+        spreadsheetId,
+        spreadsheetName
+      );
+
+      res.json(settings);
+    } catch (error: any) {
+      console.error("Error updating spreadsheet:", error);
+      res.status(500).json({ error: error.message || "Failed to update spreadsheet" });
+    }
+  });
+
+  // Update field mapping
+  app.post("/api/user-settings/:userId/field-mapping", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      // Validate request body
+      const validation = updateFieldMappingRequestSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Неверные данные",
+          details: validation.error.errors 
+        });
+      }
+
+      const { fieldMapping } = validation.data;
+
+      const settings = await userSettingsStorage.updateFieldMapping(
+        userId,
+        fieldMapping
+      );
+
+      res.json(settings);
+    } catch (error: any) {
+      console.error("Error updating field mapping:", error);
+      res.status(500).json({ error: error.message || "Failed to update field mapping" });
+    }
+  });
+
+  // Update OAuth tokens
+  app.post("/api/user-settings/:userId/oauth-tokens", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      // Validate request body
+      const validation = updateOAuthTokensRequestSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Неверные данные",
+          details: validation.error.errors 
+        });
+      }
+
+      const { access_token, refresh_token, expiry_date } = validation.data;
+
+      const settings = await userSettingsStorage.updateOAuthTokens(userId, {
+        access_token,
+        refresh_token,
+        expiry_date,
+      });
+
+      res.json(settings);
+    } catch (error: any) {
+      console.error("Error updating OAuth tokens:", error);
+      res.status(500).json({ error: error.message || "Failed to update OAuth tokens" });
+    }
+  });
+
+  // Delete user settings
+  app.delete("/api/user-settings/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const deleted = await userSettingsStorage.deleteUserSettings(userId);
+
+      if (!deleted) {
+        return res.status(404).json({ error: "User settings not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Error deleting user settings:", error);
+      res.status(500).json({ error: error.message || "Failed to delete user settings" });
     }
   });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pgTable, text, jsonb, timestamp } from "drizzle-orm/pg-core";
 
 // Property data models
 export const propertySchema = z.object({
@@ -82,3 +83,70 @@ export const documentProcessingResultSchema = z.object({
 });
 
 export type DocumentProcessingResult = z.infer<typeof documentProcessingResultSchema>;
+
+// User settings and configuration
+export const fieldMappingSchema = z.record(z.string(), z.string());
+
+export type FieldMapping = z.infer<typeof fieldMappingSchema>;
+
+export const userSettingsSchema = z.object({
+  userId: z.string(),
+  spreadsheetId: z.string().optional(),
+  spreadsheetName: z.string().optional(),
+  fieldMapping: fieldMappingSchema.optional(),
+  oauthTokens: z.object({
+    access_token: z.string(),
+    refresh_token: z.string().optional(),
+    expiry_date: z.number().optional(),
+  }).optional(),
+});
+
+export type UserSettings = z.infer<typeof userSettingsSchema>;
+
+export const spreadsheetInfoSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  url: z.string(),
+});
+
+export type SpreadsheetInfo = z.infer<typeof spreadsheetInfoSchema>;
+
+// API request validation schemas
+export const updateSpreadsheetRequestSchema = z.object({
+  spreadsheetId: z.string().min(1, "Spreadsheet ID обязателен"),
+  spreadsheetName: z.string().optional(),
+});
+
+export type UpdateSpreadsheetRequest = z.infer<typeof updateSpreadsheetRequestSchema>;
+
+export const updateFieldMappingRequestSchema = z.object({
+  fieldMapping: fieldMappingSchema,
+});
+
+export type UpdateFieldMappingRequest = z.infer<typeof updateFieldMappingRequestSchema>;
+
+export const updateOAuthTokensRequestSchema = z.object({
+  access_token: z.string().min(1, "Access token обязателен"),
+  refresh_token: z.string().optional(),
+  expiry_date: z.number().optional(),
+});
+
+export type UpdateOAuthTokensRequest = z.infer<typeof updateOAuthTokensRequestSchema>;
+
+// Database tables using Drizzle ORM
+export const userSettings = pgTable("user_settings", {
+  userId: text("user_id").primaryKey(),
+  spreadsheetId: text("spreadsheet_id"),
+  spreadsheetName: text("spreadsheet_name"),
+  fieldMapping: jsonb("field_mapping").$type<FieldMapping>(),
+  oauthTokens: jsonb("oauth_tokens").$type<{
+    access_token: string;
+    refresh_token?: string;
+    expiry_date?: number;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type UserSettingsDB = typeof userSettings.$inferSelect;
+export type UserSettingsInsert = typeof userSettings.$inferInsert;

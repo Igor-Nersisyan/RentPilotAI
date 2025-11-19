@@ -1,38 +1,150 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { eq } from "drizzle-orm";
+import { db } from "./db";
+import { userSettings, type UserSettingsDB, type UserSettingsInsert, type FieldMapping } from "@shared/schema";
 
-// modify the interface with any CRUD methods
-// you might need
+/**
+ * Storage service for user settings using PostgreSQL via Drizzle ORM
+ */
+class UserSettingsStorage {
+  /**
+   * Get user settings by userId
+   */
+  async getUserSettings(userId: string): Promise<UserSettingsDB | undefined> {
+    const result = await db
+      .select()
+      .from(userSettings)
+      .where(eq(userSettings.userId, userId))
+      .limit(1);
 
-export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+    return result[0];
+  }
+
+  /**
+   * Create new user settings
+   */
+  async createUserSettings(userId: string): Promise<UserSettingsDB> {
+    const result = await db
+      .insert(userSettings)
+      .values({
+        userId,
+      })
+      .returning();
+
+    return result[0];
+  }
+
+  /**
+   * Get or create user settings
+   */
+  async getOrCreateUserSettings(userId: string): Promise<UserSettingsDB> {
+    let settings = await this.getUserSettings(userId);
+    if (!settings) {
+      settings = await this.createUserSettings(userId);
+    }
+    return settings;
+  }
+
+  /**
+   * Update specific fields in user settings
+   */
+  async updateUserSettings(
+    userId: string,
+    updates: Partial<Omit<UserSettingsInsert, "userId">>
+  ): Promise<UserSettingsDB | null> {
+    const result = await db
+      .update(userSettings)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(userSettings.userId, userId))
+      .returning();
+
+    return result[0] || null;
+  }
+
+  /**
+   * Update spreadsheet information (creates user settings if not exists)
+   */
+  async updateSpreadsheet(
+    userId: string,
+    spreadsheetId: string,
+    spreadsheetName?: string
+  ): Promise<UserSettingsDB> {
+    await this.getOrCreateUserSettings(userId);
+    const result = await this.updateUserSettings(userId, {
+      spreadsheetId,
+      spreadsheetName,
+    });
+    if (!result) {
+      throw new Error("Failed to update spreadsheet");
+    }
+    return result;
+  }
+
+  /**
+   * Update field mapping (creates user settings if not exists)
+   */
+  async updateFieldMapping(userId: string, fieldMapping: FieldMapping): Promise<UserSettingsDB> {
+    await this.getOrCreateUserSettings(userId);
+    const result = await this.updateUserSettings(userId, {
+      fieldMapping,
+    });
+    if (!result) {
+      throw new Error("Failed to update field mapping");
+    }
+    return result;
+  }
+
+  /**
+   * Update OAuth tokens (creates user settings if not exists)
+   */
+  async updateOAuthTokens(
+    userId: string,
+    tokens: {
+      access_token: string;
+      refresh_token?: string;
+      expiry_date?: number;
+    }
+  ): Promise<UserSettingsDB> {
+    await this.getOrCreateUserSettings(userId);
+    const result = await this.updateUserSettings(userId, {
+      oauthTokens: tokens,
+    });
+    if (!result) {
+      throw new Error("Failed to update OAuth tokens");
+    }
+    return result;
+  }
+
+  /**
+   * Delete user settings
+   */
+  async deleteUserSettings(userId: string): Promise<boolean> {
+    const result = await db
+      .delete(userSettings)
+      .where(eq(userSettings.userId, userId))
+      .returning();
+
+    return result.length > 0;
+  }
+
+  /**
+   * Check if user has configured settings
+   */
+  async hasUserSettings(userId: string): Promise<boolean> {
+    const settings = await this.getUserSettings(userId);
+    return !!settings;
+  }
+
+  /**
+   * Get all user IDs (for debugging/admin)
+   */
+  async getAllUserIds(): Promise<string[]> {
+    const result = await db.select({ userId: userSettings.userId }).from(userSettings);
+    return result.map((row) => row.userId);
+  }
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
-  }
-}
-
-export const storage = new MemStorage();
+// Singleton instance
+export const userSettingsStorage = new UserSettingsStorage();
