@@ -3,6 +3,7 @@ import { StatsCards } from "@/components/stats-cards";
 import { UpcomingEvents } from "@/components/upcoming-events";
 import { DebtorsList } from "@/components/debtors-list";
 import { ActionButtons } from "@/components/action-buttons";
+import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
 import type { DashboardStats, UpcomingEvent, Debtor } from "@shared/schema";
 
 export default function Dashboard() {
@@ -27,6 +28,10 @@ export default function Dashboard() {
         <p className="text-muted-foreground mt-2">
           AI-анализ и аналитика для ваших объектов в аренде
         </p>
+      </div>
+
+      <div className="flex justify-end">
+        <GoogleSheetsConnect />
       </div>
 
       <StatsCards stats={stats} isLoading={statsLoading} />

@@ -13,6 +13,11 @@ import {
 } from "./openai-client";
 import { transcribeAudio } from "./assemblyai-client";
 import { userSettingsStorage } from "./storage";
+import {
+  getAuthUrl,
+  getTokensFromCode,
+  listSpreadsheets,
+} from "./google-oauth";
 import { 
   type Property, 
   type DashboardStats, 
@@ -20,6 +25,7 @@ import {
   type Debtor,
   type AIProcessingResult,
   type DocumentProcessingResult,
+  type SpreadsheetInfo,
   updateSpreadsheetRequestSchema,
   updateFieldMappingRequestSchema,
   updateOAuthTokensRequestSchema,
@@ -458,6 +464,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: error.message || "Failed to process document",
       };
       res.status(500).json(result);
+    }
+  });
+
+  // Google Sheets OAuth flow
+  
+  // Initiate OAuth flow
+  app.get("/api/google-sheets/auth/:userId", (req, res) => {
+    try {
+      const { userId } = req.params;
+      const authUrl = getAuthUrl(userId);
+      res.redirect(authUrl);
+    } catch (error: any) {
+      console.error("Error initiating OAuth:", error);
+      res.status(500).json({ error: error.message || "Failed to initiate OAuth" });
+    }
+  });
+
+  // OAuth callback
+  app.get("/api/google-sheets/callback", async (req, res) => {
+    try {
+      const { code, state: userId } = req.query;
+
+      if (!code || !userId || typeof code !== "string" || typeof userId !== "string") {
+        return res.status(400).send("Invalid OAuth callback parameters");
+      }
+
+      const tokens = await getTokensFromCode(code);
+
+      if (!tokens.access_token) {
+        return res.status(500).send("Failed to obtain access token");
+      }
+
+      await userSettingsStorage.updateOAuthTokens(userId, {
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token || undefined,
+        expiry_date: tokens.expiry_date || undefined,
+      });
+
+      res.send(`
+        <html>
+          <head>
+            <title>Успешно подключено</title>
+            <style>
+              body { font-family: system-ui; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f5f5f5; }
+              .container { text-align: center; background: white; padding: 3rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+              h1 { color: #16a34a; margin: 0 0 1rem; }
+              p { color: #64748b; margin: 0; }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <h1>✓ Google Sheets подключен</h1>
+              <p>Закройте это окно и вернитесь в приложение</p>
+            </div>
+            <script>
+              setTimeout(() => window.close(), 3000);
+            </script>
+          </body>
+        </html>
+      `);
+    } catch (error: any) {
+      console.error("Error in OAuth callback:", error);
+      res.status(500).send(`
+        <html>
+          <head>
+            <title>Ошибка</title>
+            <style>
+              body { font-family: system-ui; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f5f5f5; }
+              .container { text-align: center; background: white; padding: 3rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+              h1 { color: #dc2626; margin: 0 0 1rem; }
+              p { color: #64748b; margin: 0; }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <h1>✗ Ошибка подключения</h1>
+              <p>${error.message || "Не удалось подключить Google Sheets"}</p>
+            </div>
+          </body>
+        </html>
+      `);
+    }
+  });
+
+  // List user's spreadsheets
+  app.get("/api/google-sheets/list/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const settings = await userSettingsStorage.getUserSettings(userId);
+
+      if (!settings?.oauthTokens?.access_token) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const spreadsheets = await listSpreadsheets(settings.oauthTokens.access_token);
+      res.json(spreadsheets);
+    } catch (error: any) {
+      console.error("Error listing spreadsheets:", error);
+      res.status(500).json({ error: error.message || "Failed to list spreadsheets" });
     }
   });
 
