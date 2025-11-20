@@ -845,26 +845,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
           validatedMapping
         );
         
-        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+        // Advanced search with scoring
+        const findBestMatch = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
           
-          return properties.findIndex(p => {
-            const tenantMatch = searchTenant && 
-              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
-               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
-               searchTenant.toLowerCase().split(/\s+/).some(word => 
-                 word.length > 2 && p.tenant.toLowerCase().includes(word)
-               ));
+          let bestScore = 0;
+          let bestIndex = -1;
+          
+          properties.forEach((p, index) => {
+            let score = 0;
             
-            const addressMatch = searchAddress && 
-              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
-               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            if (searchTenant) {
+              const tenant = p.tenant.toLowerCase();
+              const search = searchTenant.toLowerCase();
+              
+              if (tenant === search) {
+                score += 100;
+              } else if (tenant.includes(search) || search.includes(tenant)) {
+                score += 50;
+              } else {
+                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                const matchedWords = searchWords.filter(word => tenant.includes(word));
+                score += matchedWords.length * 20;
+              }
+            }
             
-            return tenantMatch || addressMatch;
+            if (searchAddress) {
+              const address = p.address.toLowerCase();
+              const search = searchAddress.toLowerCase();
+              
+              if (address.includes(search) || search.includes(address)) {
+                score += 30;
+              }
+            }
+            
+            if (score > bestScore) {
+              bestScore = score;
+              bestIndex = index;
+            }
           });
+          
+          return bestScore >= 20 ? bestIndex : -1;
         };
         
-        const propertyIndex = findProperty(aiResponse.data.tenant, aiResponse.data.address);
+        const propertyIndex = findBestMatch(aiResponse.data.tenant, aiResponse.data.address);
         
         if (propertyIndex >= 0) {
           const property = properties[propertyIndex];
@@ -887,9 +911,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             message: `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`,
           });
         } else {
+          const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
           res.json({
             success: false,
-            error: `Объект не найден. Попробуйте указать точнее.${aiResponse.data.tenant ? ` Искали: ${aiResponse.data.tenant}` : ''}${aiResponse.data.address ? ` ${aiResponse.data.address}` : ''}`,
+            error: `Объект не найден. Искали: ${aiResponse.data.tenant || 'не указано'}, адрес: ${aiResponse.data.address || 'не указано'}. Доступные: ${tenantsList}`,
           });
         }
       } else if (aiResponse.action === "delete_property" && aiResponse.data) {
@@ -899,27 +924,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
           validatedMapping
         );
         
-        // Flexible search function with partial matching and typo tolerance
-        const findProperty = (searchTenant?: string, searchAddress?: string) => {
-          if (!searchTenant && !searchAddress) return -1;
+        // Advanced search with scoring: match by tenant, address, and rentAmount
+        const findBestMatch = (searchTenant?: string, searchAddress?: string, searchRentAmount?: number) => {
+          if (!searchTenant && !searchAddress && !searchRentAmount) return -1;
           
-          return properties.findIndex(p => {
-            const tenantMatch = searchTenant && 
-              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
-               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
-               searchTenant.toLowerCase().split(/\s+/).some(word => 
-                 word.length > 2 && p.tenant.toLowerCase().includes(word)
-               ));
+          let bestScore = 0;
+          let bestIndex = -1;
+          
+          properties.forEach((p, index) => {
+            let score = 0;
             
-            const addressMatch = searchAddress && 
-              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
-               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            // Tenant matching (highest priority)
+            if (searchTenant) {
+              const tenant = p.tenant.toLowerCase();
+              const search = searchTenant.toLowerCase();
+              
+              if (tenant === search) {
+                score += 100; // Exact match
+              } else if (tenant.includes(search) || search.includes(tenant)) {
+                score += 50; // Partial match
+              } else {
+                // Word-by-word matching
+                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                const matchedWords = searchWords.filter(word => tenant.includes(word));
+                score += matchedWords.length * 20;
+              }
+            }
             
-            return tenantMatch || addressMatch;
+            // Address matching
+            if (searchAddress) {
+              const address = p.address.toLowerCase();
+              const search = searchAddress.toLowerCase();
+              
+              if (address.includes(search) || search.includes(address)) {
+                score += 30;
+              }
+            }
+            
+            // Rent amount matching (exact match gives bonus)
+            if (searchRentAmount && p.rentAmount === searchRentAmount) {
+              score += 40;
+            }
+            
+            if (score > bestScore) {
+              bestScore = score;
+              bestIndex = index;
+            }
           });
+          
+          // Return match only if score is significant (at least 20 points)
+          return bestScore >= 20 ? bestIndex : -1;
         };
         
-        const propertyIndex = findProperty(aiResponse.data.tenant, aiResponse.data.address);
+        const propertyIndex = findBestMatch(
+          aiResponse.data.tenant, 
+          aiResponse.data.address,
+          aiResponse.data.rentAmount
+        );
         
         if (propertyIndex >= 0) {
           const deletedProperty = properties[propertyIndex];
@@ -934,9 +995,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             message: `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`,
           });
         } else {
+          // Show available tenants for better debugging
+          const tenantsList = properties.map(p => `${p.tenant} (${p.address}, ${p.rentAmount}₽)`).join(', ');
           res.json({
             success: false,
-            error: `Объект не найден. Попробуйте указать точнее.${aiResponse.data.tenant ? ` Искали: ${aiResponse.data.tenant}` : ''}${aiResponse.data.address ? ` ${aiResponse.data.address}` : ''}`,
+            error: `Объект не найден. Искали: ${aiResponse.data.tenant || 'не указано'}, адрес: ${aiResponse.data.address || 'не указано'}, аренда: ${aiResponse.data.rentAmount || 'не указано'}. Доступные объекты: ${tenantsList}`,
           });
         }
       } else if (aiResponse.action === "query") {

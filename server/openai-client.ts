@@ -152,12 +152,13 @@ For field update (any field like rent amount, dates, notes, addresses, tenant na
   }
 }
 
-For delete property (extract tenant name or address from free-form text):
+For delete property (extract tenant name, address, and rent amount from free-form text):
 {
   "action": "delete_property",
   "data": {
     "tenant": "string (extract tenant name if mentioned, even with typos or partial match)",
-    "address": "string (extract address if mentioned, even partial)"
+    "address": "string (extract address if mentioned, even partial)",
+    "rentAmount": number (extract rent amount if mentioned, helps find exact property)
   }
 }
 
@@ -179,6 +180,7 @@ Examples:
 - "Переименуй адрес на Пушкина 10 в Пушкина 12" → action: "update_field" with field: "address"
 - "Удалить квартиру на Пушкина 10" → action: "delete_property" with address: "Пушкина 10"
 - "Удалить Зайцева" / "удали зайцева" / "убери зайцева витора" → action: "delete_property" with tenant: "Зайцев" or "Зайцева"
+- "Удали запись с Иреной, где стоимость аренды 80000" → action: "delete_property" with tenant: "Ирена", rentAmount: 80000
 - "Сколько объектов?" → action: "query"
 
 IMPORTANT for delete_property: Extract the most likely tenant name or address from the user's message, even if it's informal or has typos. Be flexible with partial matches.
