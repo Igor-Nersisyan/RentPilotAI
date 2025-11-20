@@ -30,16 +30,31 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
       const formData = new FormData();
       formData.append("audio", audio, "recording.webm");
       
-      const response = await fetch("/api/process-voice", {
-        method: "POST",
-        body: formData,
-      });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 минуты таймаут
       
-      if (!response.ok) {
-        throw new Error("Не удалось обработать голосовой ввод");
+      try {
+        const response = await fetch("/api/process-voice", {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+        });
+        
+        clearTimeout(timeoutId);
+        
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || "Не удалось обработать голосовой ввод");
+        }
+        
+        return await response.json() as AIProcessingResult;
+      } catch (error: any) {
+        clearTimeout(timeoutId);
+        if (error.name === 'AbortError') {
+          throw new Error("Превышено время ожидания. Попробуйте ещё раз с более коротким сообщением.");
+        }
+        throw error;
       }
-      
-      return await response.json() as AIProcessingResult;
     },
     onSuccess: (data) => {
       if (data.success) {

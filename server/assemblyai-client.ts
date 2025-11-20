@@ -98,15 +98,22 @@ async function getTranscription(transcriptionId: string): Promise<TranscriptionR
 async function waitForTranscription(transcriptionId: string, maxWaitMs = 60000): Promise<string> {
   const startTime = Date.now();
   const pollInterval = 1000; // 1 секунда
+  let attempts = 0;
 
   while (Date.now() - startTime < maxWaitMs) {
+    attempts++;
+    console.log(`[AssemblyAI] Polling attempt ${attempts}, elapsed: ${Date.now() - startTime}ms`);
+    
     const result = await getTranscription(transcriptionId);
+    console.log(`[AssemblyAI] Status: ${result.status}`);
 
     if (result.status === "completed") {
+      console.log(`[AssemblyAI] ✅ Completed after ${attempts} attempts`);
       return result.text || "";
     }
 
     if (result.status === "error") {
+      console.error(`[AssemblyAI] ❌ Error:`, result.error);
       throw new Error(result.error || "Ошибка транскрипции");
     }
 
@@ -114,6 +121,7 @@ async function waitForTranscription(transcriptionId: string, maxWaitMs = 60000):
     await new Promise((resolve) => setTimeout(resolve, pollInterval));
   }
 
+  console.error(`[AssemblyAI] ⏱️ Timeout after ${attempts} attempts`);
   throw new Error("Превышено время ожидания транскрипции");
 }
 

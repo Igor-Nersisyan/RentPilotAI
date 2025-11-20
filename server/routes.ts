@@ -586,17 +586,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Process voice input (with dynamic field mapping)
   app.post("/api/process-voice", upload.single("audio"), async (req, res) => {
+    const requestStartTime = Date.now();
+    console.log(`[Voice] 🎤 Request received at ${new Date().toISOString()}`);
+    
     try {
       const userId = (req.body.userId as string) || "demo-user";
 
       if (!req.file) {
+        console.error(`[Voice] ❌ No audio file provided`);
         return res.status(400).json({ 
           success: false, 
           error: "Аудиофайл обязателен" 
         });
       }
 
+      console.log(`[Voice] 📁 Audio file size: ${req.file.size} bytes`);
+
       if (!process.env.ASSEMBLYAI_API_KEY) {
+        console.error(`[Voice] ❌ ASSEMBLYAI_API_KEY not configured`);
         return res.status(400).json({
           success: false,
           error: "ASSEMBLYAI_API_KEY не настроен. Добавьте ключ в Secrets для использования голосового ввода.",
@@ -628,11 +635,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // 1. Транскрибируем аудио в текст через AssemblyAI
-      console.log("🎤 Транскрипция аудио...");
-      const transcribedText = await transcribeAudio(req.file.buffer, "ru");
-      console.log("✅ Транскрипция завершена:", transcribedText);
+      console.log(`[Voice] 🎤 Starting transcription...`);
+      const transcriptionPromise = transcribeAudio(req.file.buffer, "ru");
+      const timeoutPromise = new Promise<never>((_, reject) => 
+        setTimeout(() => reject(new Error("Превышен таймаут транскрипции (90 сек)")), 90000)
+      );
+      
+      const transcribedText = await Promise.race([transcriptionPromise, timeoutPromise]);
+      console.log(`[Voice] ✅ Transcription completed in ${Date.now() - requestStartTime}ms:`, transcribedText.substring(0, 100));
 
       // 2. Обрабатываем текст через OpenAI как обычный текстовый ввод
+      console.log(`[Voice] 🤖 Processing with AI...`);
       const aiResponse = await processTextWithAI(transcribedText);
 
       console.log(`[Voice AI] Received action: ${aiResponse.action}`, JSON.stringify(aiResponse).slice(0, 200));
@@ -736,13 +749,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     } catch (error: any) {
       if (res.headersSent) return;
-      console.error("Error processing voice:", error);
+      const elapsed = Date.now() - requestStartTime;
+      console.error(`[Voice] ❌ Error after ${elapsed}ms:`, error);
       const result: AIProcessingResult = {
         success: false,
         message: "",
         error: error.message || "Не удалось обработать голосовой ввод",
       };
       res.status(500).json(result);
+    } finally {
+      const totalTime = Date.now() - requestStartTime;
+      console.log(`[Voice] ⏱️ Total request time: ${totalTime}ms`);
     }
   });
 
