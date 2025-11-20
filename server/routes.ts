@@ -949,7 +949,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      if (aiResponse.action === "batch_add_property" && aiResponse.entries && Array.isArray(aiResponse.entries)) {
+      if (aiResponse.action === "add_column" && aiResponse.data) {
+        const { addColumnToSheet } = await import("./google-oauth");
+        await addColumnToSheet(
+          accessToken,
+          settings.spreadsheetId,
+          aiResponse.data.columnName
+        );
+
+        // Добавляем кастомное поле в настройки пользователя
+        const customFields = settings.customFields || [];
+        const fieldType = aiResponse.data.columnType || "text";
+        if (!customFields.some(f => f.name === aiResponse.data.columnName)) {
+          customFields.push({
+            name: aiResponse.data.columnName,
+            type: fieldType as "text" | "number" | "date",
+          });
+          await userSettingsStorage.updateCustomFields(userId, customFields);
+        }
+
+        return res.json({
+          success: true,
+          message: `Колонка "${aiResponse.data.columnName}" добавлена в таблицу`,
+        });
+      } else if (aiResponse.action === "batch_add_property" && aiResponse.entries && Array.isArray(aiResponse.entries)) {
         // Массовое добавление объектов
         let addedCount = 0;
         for (const entry of aiResponse.entries) {
