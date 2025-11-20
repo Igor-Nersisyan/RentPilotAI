@@ -476,6 +476,198 @@ Return in Russian if the document is in Russian.`,
   );
 }
 
+// Process Excel import with full AI control
+export async function processExcelImportWithAI(params: {
+  excelData: any[];
+  excelHeaders: string[];
+  currentTableHeaders: string[];
+  currentFieldMapping: Record<string, string>;
+  spreadsheetId: string;
+  accessToken: string;
+  userId: string;
+}): Promise<{
+  success: boolean;
+  message: string;
+  recordsAdded?: number;
+  columnsCreated?: string[];
+  error?: string;
+}> {
+  if (!OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY не настроен");
+  }
+
+  const { 
+    excelData, 
+    excelHeaders, 
+    currentTableHeaders, 
+    currentFieldMapping,
+    spreadsheetId,
+    accessToken,
+    userId,
+  } = params;
+
+  return await pRetry(
+    async () => {
+      try {
+        // Ask AI to analyze the data and plan the import
+        const response = await openai.chat.completions.create({
+          model: "gpt-4.1",
+          messages: [
+            {
+              role: "system",
+              content: `Вы - эксперт по импорту данных в систему управления недвижимостью.
+
+ВАША ЗАДАЧА:
+1. Проанализировать данные из загруженного файла
+2. Определить, какие колонки нужно создать в таблице
+3. Создать маппинг полей (какая колонка файла → какая колонка таблицы)
+4. Вернуть структурированный план импорта
+
+ТЕКУЩЕЕ СОСТОЯНИЕ ТАБЛИЦЫ:
+Колонки: ${currentTableHeaders.join(", ") || "таблица пустая"}
+Существующий маппинг: ${JSON.stringify(currentFieldMapping)}
+
+ДАННЫЕ ИЗ ФАЙЛА:
+Колонки: ${excelHeaders.join(", ")}
+Пример строки: ${JSON.stringify(excelData[0])}
+
+ПРАВИЛА МАППИНГА:
+1. Стандартные поля системы: address, tenant, rentAmount, contractDate, paymentDueDate, paymentStatus, lastPaymentDate, notes
+2. ВСЕ ОСТАЛЬНЫЕ ПОЛЯ → custom_ИмяПоля (не пытайтесь "подогнать" их под стандартные!)
+3. Если в файле есть "Тариф ЖКУ" - это НЕ rentAmount, это custom_Тариф ЖКУ
+4. Если в файле нет точного поля "Аренда" или "Стоимость аренды" - НЕ используйте rentAmount, создайте custom поле
+
+ОБЯЗАТЕЛЬНЫЕ ПОЛЯ (должны быть заполнены):
+- address, tenant, rentAmount, paymentDueDate, paymentStatus
+- Если в файле нет этих полей → используйте значения по умолчанию (пустая строка, 0, текущая дата)
+
+ФОРМАТ ОТВЕТА (JSON):
+{
+  "columnsToCreate": ["Название колонки 1", "Название колонки 2"],
+  "fieldMapping": {
+    "Колонка из файла": "canonical_field_name"
+  },
+  "defaultValues": {
+    "address": "значение по умолчанию если не указано",
+    "tenant": "...",
+    "rentAmount": 0,
+    "paymentDueDate": "2025-01-20",
+    "paymentStatus": "ожидается"
+  }
+}`,
+            },
+            {
+              role: "user",
+              content: `Проанализируй данные и создай план импорта для ${excelData.length} записей.`,
+            },
+          ],
+          response_format: { type: "json_object" },
+        });
+
+        const plan = JSON.parse(response.choices[0]?.message?.content || "{}");
+        console.log(`[AI Excel Import] Plan created:`, plan);
+
+        // Execute the plan: create columns
+        const { addColumnToSheet, writePropertyWithMapping } = await import("./google-oauth");
+        const { userSettingsStorage } = await import("./storage");
+        
+        const columnsCreated: string[] = [];
+        
+        for (const columnName of plan.columnsToCreate || []) {
+          if (!currentTableHeaders.includes(columnName)) {
+            try {
+              await addColumnToSheet(accessToken, spreadsheetId, columnName);
+              columnsCreated.push(columnName);
+              console.log(`[AI Excel Import] Created column: ${columnName}`);
+            } catch (error: any) {
+              console.error(`[AI Excel Import] Failed to create column ${columnName}:`, error.message);
+            }
+          }
+        }
+
+        // Update field mapping and custom fields
+        const newMapping = plan.fieldMapping || {};
+        const customFields: any[] = [];
+        
+        Object.entries(newMapping).forEach(([fileCol, canonicalField]) => {
+          if (typeof canonicalField === 'string' && canonicalField.startsWith('custom_')) {
+            const fieldName = canonicalField.replace('custom_', '');
+            customFields.push({ name: fieldName, type: 'text' });
+          }
+        });
+
+        if (customFields.length > 0) {
+          const existingCustomFields = (await userSettingsStorage.getUserSettings(userId))?.customFields || [];
+          const updatedCustomFields = [...existingCustomFields];
+          
+          for (const cf of customFields) {
+            if (!updatedCustomFields.some(f => f.name === cf.name)) {
+              updatedCustomFields.push(cf);
+            }
+          }
+          
+          await userSettingsStorage.updateCustomFields(userId, updatedCustomFields);
+        }
+
+        await userSettingsStorage.updateFieldMapping(userId, newMapping);
+
+        // Import data row by row
+        let recordsAdded = 0;
+        const errors: string[] = [];
+
+        for (let i = 0; i < excelData.length; i++) {
+          const row = excelData[i] as any;
+          
+          try {
+            const propertyData: any = {
+              customFields: {},
+              ...(plan.defaultValues || {}),
+            };
+
+            // Map fields from file to table
+            for (const [fileCol, canonicalField] of Object.entries(newMapping)) {
+              const value = row[fileCol];
+              
+              if (typeof canonicalField === 'string' && canonicalField.startsWith('custom_')) {
+                const customFieldName = canonicalField.replace('custom_', '');
+                propertyData.customFields[customFieldName] = value !== undefined ? String(value) : '';
+              } else if (value !== undefined) {
+                propertyData[canonicalField as string] = value;
+              }
+            }
+
+            await writePropertyWithMapping(accessToken, spreadsheetId, newMapping, propertyData);
+            recordsAdded++;
+          } catch (error: any) {
+            errors.push(`Строка ${i + 1}: ${error.message}`);
+          }
+        }
+
+        const successRate = ((recordsAdded / excelData.length) * 100).toFixed(0);
+        
+        return {
+          success: recordsAdded > 0,
+          message: `✓ Импортировано: ${recordsAdded}/${excelData.length} (${successRate}%)${columnsCreated.length > 0 ? `\n✓ Создано колонок: ${columnsCreated.length}` : ''}`,
+          recordsAdded,
+          columnsCreated,
+          error: errors.length > 0 ? errors.slice(0, 3).join('; ') : undefined,
+        };
+      } catch (error: any) {
+        if (isRateLimitError(error)) {
+          throw error;
+        }
+        throw error;
+      }
+    },
+    {
+      retries: 3,
+      minTimeout: 1000,
+      maxTimeout: 10000,
+      factor: 2,
+    },
+  );
+}
+
 // Analyze Google Sheets headers and suggest field mapping
 export async function suggestFieldMapping(headers: string[]): Promise<Record<string, string>> {
   if (!OPENAI_API_KEY) {

@@ -1115,7 +1115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Process document upload (with dynamic field mapping)
+  // Process document upload - FULL AI CONTROL
   app.post("/api/process-document", upload.single("file"), async (req, res) => {
     try {
       const userId = (req.body.userId as string) || "demo-user";
@@ -1150,7 +1150,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                       req.file.mimetype === "application/vnd.ms-excel";
 
       if (isExcel) {
-        // Parse Excel file (NO validation needed - AI will create mapping)
+        // Parse Excel file
         const XLSX = await import('xlsx');
         const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
         
@@ -1173,28 +1173,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return res.json(result);
         }
 
-        // Get Excel headers - ВСЕ колонки, без исключений
+        // Get Excel headers
         const excelHeaders = Object.keys(data[0] as any).filter(h => h && h.trim().length > 0);
-        console.log(`[Excel] Found ${excelHeaders.length} headers:`, excelHeaders);
+        console.log(`[Excel Import] Found ${excelHeaders.length} columns in uploaded file`);
 
-        // Get current Google Sheets headers
+        // Get current table state for AI context
         const currentHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
-        console.log(`[Excel] Current Google Sheets headers (${currentHeaders.length}):`, currentHeaders);
+        const currentFieldMapping = settings.fieldMapping || {};
+        console.log(`[Excel Import] Current table has ${currentHeaders.length} columns`);
 
-        // КРИТИЧНО: AI-маппинг обязателен для Excel импорта
-        let aiMapping: Record<string, string> = {};
-        try {
-          const { suggestFieldMapping } = await import("./openai-client");
-          aiMapping = await suggestFieldMapping(excelHeaders);
-          console.log(`[Excel] AI mapping created:`, aiMapping);
-        } catch (error: any) {
-          console.error(`[Excel] AI mapping FAILED:`, error.message);
-          return res.json({
-            success: false,
-            message: "",
-            error: `Не удалось создать маппинг полей: ${error.message}`,
-          });
-        }
+        // Let AI process the entire import: analyze data, create columns, map fields, insert data
+        const { processExcelImportWithAI } = await import("./openai-client");
+        
+        const importResult = await processExcelImportWithAI({
+          excelData: data,
+          excelHeaders,
+          currentTableHeaders: currentHeaders,
+          currentFieldMapping,
+          spreadsheetId: settings.spreadsheetId,
+          accessToken,
+          userId,
+        });
+
+        console.log(`[Excel Import] AI processing complete:`, importResult);
+
+        const result: DocumentProcessingResult = {
+          success: importResult.success,
+          message: importResult.message,
+          extractedData: {
+            payer: `${importResult.recordsAdded || 0} объектов`,
+            amount: importResult.recordsAdded || 0,
+          },
+          error: importResult.error,
+        };
+
+        res.json(result);
+        return;
 
         // ГАРАНТИРОВАННАЯ ЛОГИКА: создаём маппинг для КАЖДОЙ колонки
         const { addColumnToSheet } = await import("./google-oauth");
