@@ -6,6 +6,32 @@ const SCOPES = [
   "https://www.googleapis.com/auth/drive.readonly",
 ];
 
+// Simple in-memory cache to prevent quota exhaustion
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+}
+
+const cache = new Map<string, CacheEntry<any>>();
+const CACHE_TTL = 5000; // 5 seconds cache
+
+function getCached<T>(key: string): T | null {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  
+  const age = Date.now() - entry.timestamp;
+  if (age > CACHE_TTL) {
+    cache.delete(key);
+    return null;
+  }
+  
+  return entry.data as T;
+}
+
+function setCache<T>(key: string, data: T): void {
+  cache.set(key, { data, timestamp: Date.now() });
+}
+
 export function getOAuth2Client(redirectUri?: string): OAuth2Client {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -98,6 +124,13 @@ export async function getSheetsClient(accessToken: string, refreshToken?: string
 }
 
 export async function getSheetHeaders(accessToken: string, spreadsheetId: string): Promise<string[]> {
+  const cacheKey = `headers:${spreadsheetId}`;
+  const cached = getCached<string[]>(cacheKey);
+  if (cached) {
+    console.log(`[Cache] Using cached headers for ${spreadsheetId}`);
+    return cached;
+  }
+
   const sheets = await getSheetsClient(accessToken);
 
   // Try to get the first sheet's headers (first row, up to column Z)
@@ -107,7 +140,10 @@ export async function getSheetHeaders(accessToken: string, spreadsheetId: string
   });
 
   const headers = response.data.values?.[0] || [];
-  return headers.filter((h: string) => h && h.trim().length > 0);
+  const filtered = headers.filter((h: string) => h && h.trim().length > 0);
+  
+  setCache(cacheKey, filtered);
+  return filtered;
 }
 
 export interface SheetProperty {
@@ -136,6 +172,13 @@ export async function readPropertiesWithMapping(
   spreadsheetId: string,
   fieldMapping: FieldMapping
 ): Promise<SheetProperty[]> {
+  const cacheKey = `properties:${spreadsheetId}:${JSON.stringify(fieldMapping)}`;
+  const cached = getCached<SheetProperty[]>(cacheKey);
+  if (cached) {
+    console.log(`[Cache] Using cached properties for ${spreadsheetId}`);
+    return cached;
+  }
+
   const sheets = await getSheetsClient(accessToken);
 
   // Read headers from first row
@@ -163,7 +206,7 @@ export async function readPropertiesWithMapping(
 
   const rows = dataResponse.data.values || [];
 
-  return rows.map((row, index) => {
+  const result = rows.map((row, index) => {
     // Helper function to get value by canonical field name
     const getValue = (field: string, defaultValue: any = "") => {
       const colIndex = canonicalToIndex[field];
@@ -192,6 +235,9 @@ export async function readPropertiesWithMapping(
       customFields: Object.keys(customFields).length > 0 ? customFields : undefined,
     };
   });
+
+  setCache(cacheKey, result);
+  return result;
 }
 
 /**
@@ -252,6 +298,13 @@ export async function writePropertyWithMapping(
     range: "A:Z",
     valueInputOption: "RAW",
     requestBody: { values: [row] },
+  });
+
+  // Invalidate cache after write
+  cache.forEach((_, key) => {
+    if (key.includes(spreadsheetId)) {
+      cache.delete(key);
+    }
   });
 }
 
@@ -317,6 +370,13 @@ export async function updatePropertyWithMapping(
     valueInputOption: "RAW",
     requestBody: { values: [updatedRow] },
   });
+
+  // Invalidate cache after update
+  cache.forEach((_, key) => {
+    if (key.includes(spreadsheetId)) {
+      cache.delete(key);
+    }
+  });
 }
 
 /**
@@ -358,6 +418,13 @@ export async function deletePropertyWithMapping(
         },
       ],
     },
+  });
+
+  // Invalidate cache after delete
+  cache.forEach((_, key) => {
+    if (key.includes(spreadsheetId)) {
+      cache.delete(key);
+    }
   });
 }
 
