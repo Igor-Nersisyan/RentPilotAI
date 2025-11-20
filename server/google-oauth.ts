@@ -94,7 +94,7 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
     baseUrl = "http://localhost:5000";
   }
 
-  const callbackUri = redirectUri || `${baseUrl}/api/google-sheets/callback`;
+  const callbackUri = "https://a4f71ff0-efee-419f-bd13-4cc41c544dea-00-39tn9a37ocjv0.janeway.replit.dev/api/google-sheets/callback";
 
   console.log(`[OAuth] Using redirect URI: ${callbackUri}`);
 
