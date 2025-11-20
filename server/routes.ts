@@ -562,12 +562,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
           settings.spreadsheetId,
           validatedMapping
         );
-        const propertyIndex = properties.findIndex(p => 
-          (aiResult.data.tenant && p.tenant.toLowerCase().includes(aiResult.data.tenant.toLowerCase())) ||
-          (aiResult.data.address && p.address.toLowerCase().includes(aiResult.data.address.toLowerCase()))
-        );
+        
+        // Flexible search function with partial matching and typo tolerance
+        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+          if (!searchTenant && !searchAddress) return -1;
+          
+          return properties.findIndex(p => {
+            const tenantMatch = searchTenant && 
+              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
+               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
+               // Split and check word-by-word for better matching
+               searchTenant.toLowerCase().split(/\s+/).some(word => 
+                 word.length > 2 && p.tenant.toLowerCase().includes(word)
+               ));
+            
+            const addressMatch = searchAddress && 
+              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
+               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            
+            return tenantMatch || addressMatch;
+          });
+        };
+        
+        const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
         
         if (propertyIndex >= 0) {
+          const deletedProperty = properties[propertyIndex];
           await deletePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
@@ -576,14 +596,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           const result: AIProcessingResult = {
             success: true,
-            message: `Объект удалён: ${properties[propertyIndex].address}`,
+            message: `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`,
           };
           res.json(result);
         } else {
           const result: AIProcessingResult = {
             success: false,
             message: "",
-            error: `Объект не найден${aiResult.data.tenant ? ` (арендатор: ${aiResult.data.tenant})` : ''}${aiResult.data.address ? ` (адрес: ${aiResult.data.address})` : ''}`,
+            error: `Объект не найден. Попробуйте указать точнее: имя арендатора или адрес.${aiResult.data.tenant ? ` Искали: ${aiResult.data.tenant}` : ''}${aiResult.data.address ? ` ${aiResult.data.address}` : ''}`,
           };
           res.json(result);
         }
@@ -766,12 +786,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
           settings.spreadsheetId,
           validatedMapping
         );
-        const propertyIndex = properties.findIndex(p => 
-          (aiResponse.data.tenant && p.tenant.toLowerCase().includes(aiResponse.data.tenant.toLowerCase())) ||
-          (aiResponse.data.address && p.address.toLowerCase().includes(aiResponse.data.address.toLowerCase()))
-        );
+        
+        // Flexible search function with partial matching and typo tolerance
+        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+          if (!searchTenant && !searchAddress) return -1;
+          
+          return properties.findIndex(p => {
+            const tenantMatch = searchTenant && 
+              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
+               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
+               searchTenant.toLowerCase().split(/\s+/).some(word => 
+                 word.length > 2 && p.tenant.toLowerCase().includes(word)
+               ));
+            
+            const addressMatch = searchAddress && 
+              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
+               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            
+            return tenantMatch || addressMatch;
+          });
+        };
+        
+        const propertyIndex = findProperty(aiResponse.data.tenant, aiResponse.data.address);
         
         if (propertyIndex >= 0) {
+          const deletedProperty = properties[propertyIndex];
           await deletePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
@@ -780,12 +819,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           res.json({
             success: true,
-            message: `Объект удалён: ${properties[propertyIndex].address}`,
+            message: `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`,
           });
         } else {
           res.json({
             success: false,
-            error: `Объект не найден${aiResponse.data.tenant ? ` (арендатор: ${aiResponse.data.tenant})` : ''}${aiResponse.data.address ? ` (адрес: ${aiResponse.data.address})` : ''}`,
+            error: `Объект не найден. Попробуйте указать точнее.${aiResponse.data.tenant ? ` Искали: ${aiResponse.data.tenant}` : ''}${aiResponse.data.address ? ` ${aiResponse.data.address}` : ''}`,
           });
         }
       } else if (aiResponse.action === "query") {

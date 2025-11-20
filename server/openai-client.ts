@@ -128,12 +128,12 @@ For payment update:
   }
 }
 
-For delete property:
+For delete property (extract tenant name or address from free-form text):
 {
   "action": "delete_property",
   "data": {
-    "tenant": "string (if specified)",
-    "address": "string (if specified)"
+    "tenant": "string (extract tenant name if mentioned, even with typos or partial match)",
+    "address": "string (extract address if mentioned, even partial)"
   }
 }
 
@@ -149,8 +149,11 @@ Examples:
 - "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
 - "Добавить 10 тестовых записей" / "Вставить несколько объектов" → action: "batch_add_property" with realistic test data
 - "Иванов оплатил" → action: "update_payment"
-- "Удалить квартиру на Пушкина 10" → action: "delete_property"
+- "Удалить квартиру на Пушкина 10" → action: "delete_property" with address: "Пушкина 10"
+- "Удалить Зайцева" / "удали зайцева" / "убери зайцева витора" → action: "delete_property" with tenant: "Зайцев" or "Зайцева"
 - "Сколько объектов?" → action: "query"
+
+IMPORTANT for delete_property: Extract the most likely tenant name or address from the user's message, even if it's informal or has typos. Be flexible with partial matches.
 
 IMPORTANT: When user asks for multiple/test records, use "batch_add_property" and generate realistic Russian addresses, tenant names, and varying rent amounts (30000-150000).`,
             },
