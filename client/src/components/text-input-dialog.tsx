@@ -40,8 +40,7 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
         // Invalidate queries to refetch data after successful mutation
         queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
         queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
-        // Also invalidate user settings if they are relevant to the AI response
-        queryClient.invalidateQueries({ queryKey: ["/api/user-settings/demo-user"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
         setMessage("");
         onOpenChange(false);
       } else {
@@ -130,13 +129,6 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
           </div>
         </div>
       </DialogContent>
-      {/* Button to refresh data on the main dashboard */}
-      <div className="fixed bottom-4 right-4 z-50">
-        <Button onClick={handleRefresh} variant="outline" className="gap-2">
-          <RefreshCcw className="h-4 w-4" />
-          Обновить
-        </Button>
-      </div>
     </Dialog>
   );
 }

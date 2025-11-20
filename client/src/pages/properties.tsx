@@ -76,7 +76,7 @@ export default function PropertiesPage() {
   const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date">("text");
   const { toast } = useToast();
 
-  const { data: properties, isLoading, error, refetch } = useQuery<Property[]>({
+  const { data: properties, isLoading, error } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
     refetchInterval: 30000, // Auto-refresh every 30 seconds
   });
@@ -187,9 +187,17 @@ export default function PropertiesPage() {
     },
   });
 
-  const handleRefresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
-    refetch();
+  const handleRefresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] }),
+    ]);
+    
+    toast({
+      title: "✓ Обновлено",
+      description: "Данные успешно обновлены",
+    });
   };
 
   const handleAddProperty = () => {

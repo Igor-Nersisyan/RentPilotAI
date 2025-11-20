@@ -64,6 +64,7 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
         });
         queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
         queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
         setAudioBlob(null);
         onOpenChange(false);
       } else {
