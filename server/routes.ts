@@ -745,6 +745,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const transcribedText = await transcribeAudio(req.file.buffer, "ru");
       console.log(`[Voice] ✅ Transcription completed in ${Date.now() - requestStartTime}ms:`, transcribedText.substring(0, 100));
 
+      // Validate transcription result
+      if (!transcribedText || transcribedText.trim().length === 0) {
+        console.error(`[Voice] ❌ Empty transcription result`);
+        return res.json({
+          success: false,
+          error: "Не удалось распознать речь. Попробуйте говорить громче и четче.",
+        });
+      }
+
       // 2. Получаем таблицу для контекста
       const properties = await readPropertiesWithMapping(
         accessToken,

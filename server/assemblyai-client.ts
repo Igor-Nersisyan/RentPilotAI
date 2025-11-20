@@ -104,13 +104,21 @@ async function waitForTranscription(transcriptionId: string, maxWaitMs = 90000):
     attempts++;
     const elapsed = Date.now() - startTime;
     console.log(`[AssemblyAI] Попытка ${attempts}, прошло: ${(elapsed / 1000).toFixed(1)}с`);
-    
+
     const result = await getTranscription(transcriptionId);
     console.log(`[AssemblyAI] Статус: ${result.status}`);
 
     if (result.status === "completed") {
       console.log(`[AssemblyAI] ✅ Завершено за ${attempts} попыток (${(elapsed / 1000).toFixed(1)}с)`);
-      return result.text || "";
+      // Обновленный код для обработки пустого результата
+      const transcribedText = result.text || '';
+      console.log('✅ Транскрипция завершена:', transcribedText ? transcribedText.substring(0, 100) : '(пустой результат)');
+
+      if (!transcribedText || transcribedText.trim().length === 0) {
+        console.warn('⚠️ AssemblyAI вернул пустую транскрипцию. Проверьте качество аудио.');
+      }
+
+      return transcribedText;
     }
 
     if (result.status === "error") {
@@ -144,7 +152,8 @@ export async function transcribeAudio(audioBuffer: Buffer, language?: string): P
 
       // 3. Ждем результата
       const transcribedText = await waitForTranscription(transcriptionId);
-      console.log("✅ Транскрипция завершена:", transcribedText.substring(0, 100) + "...");
+      // Этот console.log уже не нужен, так как он продублирован в waitForTranscription
+      // console.log("✅ Транскрипция завершена:", transcribedText.substring(0, 100) + "...");
 
       return transcribedText;
     },
