@@ -1237,7 +1237,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return undefined;
         };
 
-        for (const row of data as any[]) {
+        for (let i = 0; i < data.length; i++) {
+          const row = data[i] as any;
           try {
             const address = getColumnValue(row, ['адрес', 'address', 'объект', 'property']);
             const tenant = getColumnValue(row, ['арендатор', 'tenant', 'имя', 'name', 'фио']);
@@ -1250,22 +1251,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             // Skip if no address or tenant
             if (!address && !tenant) {
+              errors.push(`Строка ${i + 2}: пропущена (нет адреса и арендатора)`);
+              continue;
+            }
+
+            // Validate required fields
+            if (!address || String(address).trim() === '') {
+              errors.push(`Строка ${i + 2}: нет адреса`);
+              continue;
+            }
+
+            if (!tenant || String(tenant).trim() === '') {
+              errors.push(`Строка ${i + 2}: нет арендатора`);
               continue;
             }
 
             // Parse amount - handle various number formats
             let parsedAmount = 0;
-            if (rentAmount !== undefined) {
-              const amountStr = String(rentAmount).replace(/\s/g, '').replace(',', '.');
-              const parsed = parseFloat(amountStr);
-              if (!isNaN(parsed)) {
-                parsedAmount = parsed;
+            if (rentAmount !== undefined && rentAmount !== null && String(rentAmount).trim() !== '') {
+              try {
+                const amountStr = String(rentAmount).replace(/\s/g, '').replace(',', '.');
+                const parsed = parseFloat(amountStr);
+                if (!isNaN(parsed) && parsed > 0) {
+                  parsedAmount = parsed;
+                }
+              } catch (e) {
+                errors.push(`Строка ${i + 2}: неверный формат суммы аренды`);
               }
             }
 
-            // Parse dates
-            const parsedContractDate = parseExcelDate(contractDate);
-            const parsedPaymentDueDate = parseExcelDate(paymentDueDate);
+            // Parse dates with fallback
+            const parsedContractDate = parseExcelDate(contractDate) || new Date().toISOString().split('T')[0];
+            const parsedPaymentDueDate = parseExcelDate(paymentDueDate) || new Date().toISOString().split('T')[0];
             const parsedLastPaymentDate = parseExcelDate(lastPaymentDate);
 
             // Parse status
@@ -1276,6 +1293,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 parsedStatus = 'оплачено';
               } else if (statusStr.includes('просрочен') || statusStr.includes('overdue')) {
                 parsedStatus = 'просрочено';
+              } else if (statusStr.includes('ожидается') || statusStr.includes('pending')) {
+                parsedStatus = 'ожидается';
               }
             }
 
@@ -1284,19 +1303,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
               settings.spreadsheetId,
               validatedMapping,
               {
-                address: address?.toString() || "",
-                tenant: tenant?.toString() || "",
-                contractDate: parsedContractDate || new Date().toISOString().split('T')[0],
+                address: String(address).trim(),
+                tenant: String(tenant).trim(),
+                contractDate: parsedContractDate,
                 rentAmount: parsedAmount,
-                paymentDueDate: parsedPaymentDueDate || new Date().toISOString().split('T')[0],
+                paymentDueDate: parsedPaymentDueDate,
                 paymentStatus: parsedStatus,
                 lastPaymentDate: parsedLastPaymentDate,
-                notes: notes?.toString(),
+                notes: notes ? String(notes).trim() : undefined,
               }
             );
             addedCount++;
           } catch (error: any) {
-            errors.push(`Ошибка добавления строки: ${error.message}`);
+            errors.push(`Строка ${i + 2}: ${error.message}`);
           }
         }
 
