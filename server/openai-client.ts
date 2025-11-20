@@ -575,11 +575,45 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
         console.log(`[AI Excel Import] Final plan:`, plan);
 
         // Execute the plan: create columns
-        const { addColumnToSheet, writePropertyDirectWithMapping } = await import("./google-oauth");
+        const { addColumnToSheet, writePropertyDirectWithMapping, getSheetHeaders } = await import("./google-oauth");
         const { userSettingsStorage } = await import("./storage");
         
         const columnsCreated: string[] = [];
         
+        // Get Russian labels for standard fields to create proper column headers
+        const standardFieldLabels: Record<string, string> = {
+          address: "Адрес",
+          tenant: "Арендатор", 
+          contractDate: "Дата договора",
+          rentAmount: "Сумма аренды",
+          paymentDueDate: "Дата оплаты",
+          paymentStatus: "Статус оплаты",
+          lastPaymentDate: "Последняя оплата",
+          notes: "Примечания",
+        };
+        
+        // Check which standard columns are missing in the sheet
+        const currentHeaders = await getSheetHeaders(accessToken, spreadsheetId);
+        const usedCanonicalFields = Array.from(
+          new Set(
+            Object.values(plan.fieldMapping).filter((v: string) => !v.startsWith('custom_'))
+          )
+        );
+        
+        for (const canonicalField of usedCanonicalFields) {
+          const label = standardFieldLabels[canonicalField as string];
+          if (label && !currentHeaders.includes(label)) {
+            try {
+              await addColumnToSheet(accessToken, spreadsheetId, label);
+              columnsCreated.push(label);
+              console.log(`[AI Excel Import] Created standard column: ${label} for ${canonicalField}`);
+            } catch (error: any) {
+              console.error(`[AI Excel Import] Failed to create column ${label}:`, error.message);
+            }
+          }
+        }
+        
+        // Create custom columns
         for (const columnName of plan.columnsToCreate || []) {
           if (!currentTableHeaders.includes(columnName)) {
             try {
@@ -627,6 +661,23 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
         let nextId = existingProperties.length + 1;
         console.log(`[Excel Import] Starting import with nextId=${nextId} (found ${existingProperties.length} existing records)`);
 
+        // Helper function to convert Excel serial date to YYYY-MM-DD
+        const convertExcelDate = (excelDate: any): string => {
+          if (typeof excelDate !== 'number') return String(excelDate || '');
+          
+          // Excel serial date starts from 1900-01-01
+          const baseDate = new Date(1900, 0, 1);
+          const days = Math.floor(excelDate) - 2; // Excel bug: considers 1900 a leap year
+          const resultDate = new Date(baseDate);
+          resultDate.setDate(baseDate.getDate() + days);
+          
+          const year = resultDate.getFullYear();
+          const month = String(resultDate.getMonth() + 1).padStart(2, '0');
+          const day = String(resultDate.getDate()).padStart(2, '0');
+          
+          return `${year}-${month}-${day}`;
+        };
+
         // Prepare all rows for batch import
         const rowsToInsert: any[] = [];
         const errors: string[] = [];
@@ -649,7 +700,9 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
                 const customFieldName = canonicalField.replace('custom_', '');
                 propertyData.customFields[customFieldName] = value !== undefined ? String(value) : '';
               } else if (value !== undefined) {
-                propertyData[canonicalField as string] = value;
+                // Convert Excel dates to readable format
+                const isDateField = ['contractDate', 'paymentDueDate', 'lastPaymentDate'].includes(canonicalField as string);
+                propertyData[canonicalField as string] = isDateField ? convertExcelDate(value) : value;
               }
             }
 
