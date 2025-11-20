@@ -67,7 +67,7 @@ export async function listSpreadsheets(accessToken: string) {
   const drive = google.drive({ version: "v3", auth: oauth2Client });
 
   const response = await drive.files.list({
-    q: "mimeType='application/vnd.google-apps.spreadsheet'",
+    q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
     fields: "files(id, name, webViewLink)",
     pageSize: 100,
     orderBy: "modifiedTime desc",
