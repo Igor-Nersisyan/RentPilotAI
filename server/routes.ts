@@ -1220,7 +1220,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
               amount: addedCount,
             },
           };
-          queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
           res.json(result);
         } else {
           const result: DocumentProcessingResult = {
