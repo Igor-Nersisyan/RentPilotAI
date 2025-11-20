@@ -390,11 +390,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
 
+      const paidCount = properties.filter(p => p.paymentStatus === "paid").length;
+      const overdueCount = properties.filter(p => p.paymentStatus === "overdue").length;
+      const pendingCount = properties.filter(p => p.paymentStatus === "pending").length;
+
       const stats: DashboardStats = {
         totalProperties: properties.length,
         totalRevenue: properties.reduce((sum, p) => sum + p.rentAmount, 0),
         occupancyRate: properties.length > 0 ? 100 : 0,
         pendingPayments: properties.filter(p => p.paymentStatus !== "paid").length,
+        paidCount,
+        pendingCount,
+        overdueCount,
       };
 
       res.json(stats);

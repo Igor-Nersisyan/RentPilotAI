@@ -31,6 +31,9 @@ export const dashboardStatsSchema = z.object({
   totalRevenue: z.number(),
   occupancyRate: z.number(),
   pendingPayments: z.number(),
+  paidCount: z.number().optional(),
+  pendingCount: z.number().optional(),
+  overdueCount: z.number().optional(),
 });
 
 export type DashboardStats = z.infer<typeof dashboardStatsSchema>;

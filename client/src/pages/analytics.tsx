@@ -30,9 +30,11 @@ interface Property {
 interface DashboardStats {
   totalProperties: number;
   totalRevenue: number;
-  paidCount: number;
-  pendingCount: number;
-  overdueCount: number;
+  occupancyRate?: number;
+  pendingPayments?: number;
+  paidCount?: number;
+  pendingCount?: number;
+  overdueCount?: number;
 }
 
 export default function AnalyticsPage() {
