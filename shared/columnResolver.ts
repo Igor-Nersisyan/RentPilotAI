@@ -91,7 +91,7 @@ export function findCanonicalField(columnName: string): CanonicalField | null {
  * This resolver handles:
  * 1. Exact matches with sheet header labels
  * 2. Canonical field names (e.g., custom_Заметки)
- * 3. Synonyms (e.g., "Примечания" -> "notes")
+ * 3. Synonyms (e.g., "Примечания" -> "notes", "Адрес" -> "address")
  */
 export function buildCanonicalToIndex(
   headers: string[],
@@ -114,12 +114,27 @@ export function buildCanonicalToIndex(
     }
   });
 
-  // Also check for direct canonical field matches (for backward compatibility)
+  // For each canonical field in the registry, try to find it by synonyms
   CANONICAL_FIELDS.forEach((field) => {
-    if (canonicalToIndex[field.canonical] === undefined) {
-      const index = headers.findIndex((h) => normalizeColumnName(h) === field.canonical);
-      if (index !== -1) {
-        canonicalToIndex[field.canonical] = index;
+    // Skip if already mapped
+    if (canonicalToIndex[field.canonical] !== undefined) {
+      return;
+    }
+
+    // Try to find by any synonym
+    for (let i = 0; i < headers.length; i++) {
+      const header = headers[i];
+      if (!header) continue;
+
+      const normalized = normalizeColumnName(header);
+      
+      // Check if this header matches any synonym of this canonical field
+      for (const synonym of field.synonyms) {
+        if (normalizeColumnName(synonym) === normalized) {
+          canonicalToIndex[field.canonical] = i;
+          console.log(`[Column Resolver] Matched "${header}" → ${field.canonical} (via synonym)`);
+          return;
+        }
       }
     }
   });

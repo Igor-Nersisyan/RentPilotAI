@@ -247,9 +247,12 @@ export async function readPropertiesWithMapping(
     });
 
     const headers: string[] = headersResponse.data.values?.[0] || [];
+    console.log(`[Read Properties] Headers from sheet:`, headers);
+    console.log(`[Read Properties] Field mapping:`, fieldMapping);
 
     // Use unified column resolver to handle both sheet labels and canonical names
     const canonicalToIndex = buildCanonicalToIndex(headers, fieldMapping);
+    console.log(`[Read Properties] Canonical to index mapping:`, canonicalToIndex);
 
     // Read data rows (from row 2 onwards)
     const dataResponse = await sheets.spreadsheets.values.get({
@@ -258,6 +261,10 @@ export async function readPropertiesWithMapping(
     });
 
     const rows = dataResponse.data.values || [];
+    console.log(`[Read Properties] Number of rows:`, rows.length);
+    if (rows.length > 0) {
+      console.log(`[Read Properties] First row data:`, rows[0]);
+    }
 
     const result = rows.map((row, index) => {
       // Helper function to get value by canonical field name
