@@ -60,8 +60,8 @@ export function FieldMappingDialog({
   const [newMappings, setNewMappings] = useState<Array<{ id: string; header: string; field: string }>>([]);
 
   // Fetch user settings to get existing field mapping and custom fields
-  const { 
-    data: userSettings, 
+  const {
+    data: userSettings,
     isLoading: isLoadingSettings,
     isSuccess: isSettingsSuccess,
   } = useQuery({
@@ -70,8 +70,8 @@ export function FieldMappingDialog({
   });
 
   // Fetch headers from spreadsheet
-  const { 
-    data: headersData, 
+  const {
+    data: headersData,
     isLoading: isLoadingHeaders,
     isSuccess: isHeadersSuccess,
   } = useQuery<{ headers: string[] }>({
@@ -80,14 +80,14 @@ export function FieldMappingDialog({
   });
 
   const headers = headersData?.headers || [];
-  
+
   interface UserSettings {
     userId: string;
     customFields?: Array<{ name: string; type: string }>;
     spreadsheetId?: string | null;
     fieldMapping?: Record<string, string> | null;
   }
-  
+
   const typedUserSettings = userSettings as UserSettings | undefined;
   const existingMapping = typedUserSettings?.fieldMapping || {};
   const customFields = typedUserSettings?.customFields || [];
@@ -121,20 +121,20 @@ export function FieldMappingDialog({
         { headers }
       );
       const data = await res.json();
-      
+
       // CRITICAL: Check if dialog is still open before applying AI result
       if (!openRef.current) {
         console.log("[Field Mapping] AI response ignored - dialog was closed");
         return;
       }
-      
+
       // Only update mapping if it hasn't been set from existing data or manually edited
       // Check ref value (current) instead of closure-captured value
       if (mappingSourceRef.current !== "existing" && mappingSourceRef.current !== "manual") {
         setMapping(data?.mapping || {});
         mappingSourceRef.current = "ai";
         console.log("[Field Mapping] AI mapping generated:", data?.mapping);
-        
+
         toast({
           title: "AI маппинг создан",
           description: "Проверьте предложенное соответствие полей",
@@ -212,7 +212,7 @@ export function FieldMappingDialog({
   const handleSave = () => {
     // Combine regular mapping with new custom mappings
     const combinedMapping = { ...mapping };
-    
+
     // Add new custom mappings to the combined mapping
     newMappings.forEach((m) => {
       if (m.header && m.field) {
@@ -234,27 +234,6 @@ export function FieldMappingDialog({
     }));
     // Mark as manually edited to protect from AI overwrites
     mappingSourceRef.current = "manual";
-  };
-
-  const handleAddCustomMapping = () => {
-    const id = Math.random().toString(36).substring(7);
-    setNewMappings((prev) => [...prev, { id, header: "", field: "" }]);
-  };
-
-  const handleRemoveCustomMapping = (id: string) => {
-    setNewMappings((prev) => prev.filter((m) => m.id !== id));
-  };
-
-  const handleCustomMappingHeaderChange = (id: string, header: string) => {
-    setNewMappings((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, header } : m))
-    );
-  };
-
-  const handleCustomMappingFieldChange = (id: string, field: string) => {
-    setNewMappings((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, field } : m))
-    );
   };
 
   // Get available headers (not yet mapped and not ID)
@@ -362,95 +341,6 @@ export function FieldMappingDialog({
                     </Select>
                   </div>
                 ))}
-
-                {customFields.length > 0 && (
-                  <>
-                    <div className="relative my-4">
-                      <div className="absolute inset-0 flex items-center">
-                        <span className="w-full border-t" />
-                      </div>
-                      <div className="relative flex justify-center text-xs uppercase">
-                        <span className="bg-background px-2 text-muted-foreground">
-                          Дополнительные поля
-                        </span>
-                      </div>
-                    </div>
-
-                    {newMappings.map((newMapping) => (
-                      <div
-                        key={newMapping.id}
-                        className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end"
-                      >
-                        <div className="space-y-2">
-                          <Label className="text-xs text-muted-foreground">
-                            Колонка таблицы
-                          </Label>
-                          <Select
-                            value={newMapping.header}
-                            onValueChange={(value) =>
-                              handleCustomMappingHeaderChange(newMapping.id, value)
-                            }
-                          >
-                            <SelectTrigger data-testid={`select-custom-header-${newMapping.id}`}>
-                              <SelectValue placeholder="Выберите колонку" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {getAvailableHeaders(newMapping.header).map((header) => (
-                                <SelectItem key={header} value={header}>
-                                  {header}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label className="text-xs text-muted-foreground">
-                            Кастомное поле
-                          </Label>
-                          <Select
-                            value={newMapping.field}
-                            onValueChange={(value) =>
-                              handleCustomMappingFieldChange(newMapping.id, value)
-                            }
-                          >
-                            <SelectTrigger data-testid={`select-custom-field-${newMapping.id}`}>
-                              <SelectValue placeholder="Выберите поле" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {getCustomFieldOptions().map((field) => (
-                                <SelectItem key={field.value} value={field.value}>
-                                  {field.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRemoveCustomMapping(newMapping.id)}
-                          data-testid={`button-remove-custom-${newMapping.id}`}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    ))}
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddCustomMapping}
-                      disabled={getAvailableHeaders().length === 0}
-                      data-testid="button-add-custom-mapping"
-                      className="w-full"
-                    >
-                      <Plus className="h-4 w-4 mr-2" />
-                      Добавить привязку к кастомному полю
-                    </Button>
-                  </>
-                )}
               </div>
             </>
           )}

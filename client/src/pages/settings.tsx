@@ -70,14 +70,15 @@ export default function SettingsPage() {
                   <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
                     <li>Последняя оплата (дата)</li>
                     <li>Примечания</li>
+                    <li>Любые другие колонки добавляйте прямо в таблице Google Sheets</li>
                   </ul>
                 </div>
 
                 <div className="bg-muted p-4 rounded-md">
                   <p className="text-sm font-medium mb-1">💡 Подсказка:</p>
                   <p className="text-sm text-muted-foreground">
-                    После подключения таблицы система автоматически определит соответствие колонок
-                    с помощью AI. Вы сможете скорректировать маппинг вручную, если потребуется.
+                    Добавляйте колонки напрямую в таблице Google Sheets или попросите AI добавить их голосом/текстом.
+                    После этого настройте их соответствие в маппинге колонок.
                   </p>
                 </div>
               </div>
