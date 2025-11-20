@@ -410,6 +410,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Process with AI
       const aiResult = await processTextWithAI(message);
       
+      console.log(`[AI Text] Received action: ${aiResult.action}`, JSON.stringify(aiResult.data || {}).slice(0, 100));
+      
       // Handle different actions
       if (aiResult.action === "add_property" && aiResult.data) {
         await writePropertyWithMapping(
@@ -476,11 +478,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         res.json(result);
       } else {
+        // Неизвестное действие - показываем что AI распознал
         const result: AIProcessingResult = {
           success: false,
           message: "",
-          error: "Не удалось распознать действие",
+          error: `Не удалось распознать действие. AI вернул: "${aiResult.action}". Попробуйте переформулировать запрос, например: "Добавить объект по адресу ... арендатор ... аренда 50000"`,
         };
+        console.log(`[AI Text] Unknown action: ${aiResult.action}`, aiResult);
         res.json(result);
       }
     } catch (error: any) {

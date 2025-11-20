@@ -50,21 +50,32 @@ export async function processTextWithAI(
 
 ${schemaDescription}
 
+Determine the user's intent and return JSON:
+
+ACTIONS:
+- "add_property": when user wants to add/create a new property
+- "update_payment": when user mentions payment was made, or status update for existing property
+- "query": when user asks questions or requests information
+
 Return JSON with this structure:
 {
-  "action": "add_property" | "update_property" | "query" | "update_payment",
+  "action": "add_property" | "update_payment" | "query",
   "data": {
-    "address": "string (if adding/updating property)",
-    "tenant": "string (if adding/updating property)",
-    "contractDate": "YYYY-MM-DD (if adding property)",
-    "rentAmount": number (if adding/updating property),
-    "paymentDueDate": "YYYY-MM-DD (if adding property)",
-    "paymentStatus": "оплачено" | "просрочено" | "ожидается",
+    "address": "string (required for add_property/update_payment)",
+    "tenant": "string (required for add_property/update_payment)",
+    "contractDate": "YYYY-MM-DD (for add_property)",
+    "rentAmount": number (for add_property/update_payment),
+    "paymentDueDate": "YYYY-MM-DD (for add_property)",
+    "paymentStatus": "оплачено" | "просрочено" | "ожидается" (for update_payment/add_property),
     "notes": "string (optional)",
-    "query": "string (if action is query)",
-    "propertyId": "string (if updating specific property)"
+    "query": "string (for query action)"
   }
-}`,
+}
+
+Examples:
+- "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
+- "Иванов оплатил" / "Платеж от Иванова получен" → action: "update_payment"
+- "Сколько объектов?" / "Какие есть должники?" → action: "query"`,
             },
             { role: "user", content: message },
           ],
