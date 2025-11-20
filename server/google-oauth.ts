@@ -120,6 +120,7 @@ export interface SheetProperty {
   paymentStatus: string;
   lastPaymentDate?: string;
   notes?: string;
+  customFields?: Record<string, any>; // Dynamic custom fields
 }
 
 export type FieldMapping = Record<string, string>;
@@ -169,6 +170,15 @@ export async function readPropertiesWithMapping(
       return colIndex !== undefined ? (row[colIndex] || defaultValue) : defaultValue;
     };
 
+    // Collect custom fields (those starting with "custom_")
+    const customFields: Record<string, any> = {};
+    Object.entries(canonicalToIndex).forEach(([canonicalField, colIndex]) => {
+      if (canonicalField.startsWith("custom_")) {
+        const customFieldName = canonicalField.replace("custom_", "");
+        customFields[customFieldName] = row[colIndex] || "";
+      }
+    });
+
     return {
       id: getValue("id", String(index + 1)),
       address: getValue("address", ""),
@@ -179,6 +189,7 @@ export async function readPropertiesWithMapping(
       paymentStatus: getValue("paymentStatus", "pending"),
       lastPaymentDate: getValue("lastPaymentDate") || undefined,
       notes: getValue("notes") || undefined,
+      customFields: Object.keys(customFields).length > 0 ? customFields : undefined,
     };
   });
 }

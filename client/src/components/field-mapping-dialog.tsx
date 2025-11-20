@@ -35,9 +35,9 @@ const CANONICAL_FIELDS = [
   { value: "rentAmount", label: "Сумма аренды" },
   { value: "paymentDueDate", label: "Срок оплаты" },
   { value: "paymentStatus", label: "Статус оплаты" },
-  { value: "lastPaymentDate", label: "Последняя оплата" },
-  { value: "notes", label: "Примечания" },
-  { value: "UNUSED", label: "Не использовать (дополнительная колонка)" },
+  { value: "lastPaymentDate", label: "Последняя оплата (необязательно)" },
+  { value: "notes", label: "Примечания (необязательно)" },
+  { value: "UNUSED", label: "Не использовать" },
 ];
 
 export function FieldMappingDialog({

@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { pgTable, text, jsonb, timestamp } from "drizzle-orm/pg-core";
 
+// Custom field definition
+export const customFieldSchema = z.object({
+  name: z.string(), // e.g., "Количество жильцов"
+  type: z.enum(["text", "number", "date"]),
+});
+
+export type CustomField = z.infer<typeof customFieldSchema>;
+
 // Property data models
 export const propertySchema = z.object({
   id: z.string(),
@@ -13,6 +21,7 @@ export const propertySchema = z.object({
   daysOverdue: z.number().optional(),
   lastPaymentDate: z.string().optional(),
   notes: z.string().optional(),
+  customFields: z.record(z.string(), z.any()).optional(), // Dynamic custom fields
 });
 
 export type Property = z.infer<typeof propertySchema>;
@@ -94,6 +103,7 @@ export const userSettingsSchema = z.object({
   spreadsheetId: z.string().optional(),
   spreadsheetName: z.string().optional(),
   fieldMapping: fieldMappingSchema.optional(),
+  customFields: z.array(customFieldSchema).optional(), // User-defined custom fields
   oauthTokens: z.object({
     access_token: z.string(),
     refresh_token: z.string().optional(),
@@ -139,6 +149,7 @@ export const userSettings = pgTable("user_settings", {
   spreadsheetId: text("spreadsheet_id"),
   spreadsheetName: text("spreadsheet_name"),
   fieldMapping: jsonb("field_mapping").$type<FieldMapping>(),
+  customFields: jsonb("custom_fields").$type<CustomField[]>(),
   oauthTokens: jsonb("oauth_tokens").$type<{
     access_token: string;
     refresh_token?: string;

@@ -61,6 +61,7 @@ function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
     daysOverdue: daysOverdue > 0 ? daysOverdue : undefined,
     lastPaymentDate: sheetProp.lastPaymentDate,
     notes: sheetProp.notes,
+    customFields: sheetProp.customFields, // Pass through custom fields
   };
 }
 
@@ -86,6 +87,22 @@ function validateFieldMapping(fieldMapping: Record<string, string> | undefined):
   }
   
   return null;
+}
+
+/**
+ * Type guard and validator that ensures fieldMapping is valid and not undefined
+ * Throws Express error response if validation fails
+ */
+function getValidatedFieldMapping(
+  fieldMapping: Record<string, string> | undefined,
+  res: express.Response
+): Record<string, string> {
+  const error = validateFieldMapping(fieldMapping);
+  if (error) {
+    res.status(400).json({ error });
+    throw new Error("Field mapping validation failed");
+  }
+  return fieldMapping!; // TypeScript knows it's not undefined after the check above
 }
 
 /**
