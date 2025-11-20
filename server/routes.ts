@@ -1373,8 +1373,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (isPDF) {
         // Extract text from PDF
-        const pdfParse = require("pdf-parse");
-        const pdfData = await pdfParse(req.file.buffer);
+        const pdfParse = await import("pdf-parse");
+        const pdfData = await pdfParse.default(req.file.buffer);
         const documentText = pdfData.text;
         
         console.log(`[PDF Processing] Extracted ${documentText.length} characters from PDF`);
@@ -1437,11 +1437,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[Document Processing] AI result:`, aiResult);
 
       if (aiResult.documentType === "payment_receipt" && aiResult.data) {
-        // Ensure "Последняя оплата" column exists
+        // Check if "Последняя оплата" column exists, create if not
+        const { buildCanonicalToIndex } = await import("@shared/columnResolver");
         const currentHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
-        if (!currentHeaders.includes("Последняя оплата")) {
+        const canonicalToIndex = buildCanonicalToIndex(currentHeaders, validatedMapping);
+        
+        if (canonicalToIndex.lastPaymentDate === undefined) {
           console.log(`[Payment Receipt] Creating "Последняя оплата" column`);
           await addColumnToSheet(accessToken, settings.spreadsheetId, "Последняя оплата");
+          // Clear cache to reload headers
+          clearCacheForSpreadsheet(settings.spreadsheetId);
         }
         
         // Find property and update payment status
