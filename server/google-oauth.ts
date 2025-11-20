@@ -35,6 +35,18 @@ function setCache<T>(key: string, data: T): void {
   cache.set(key, { data, timestamp: Date.now() });
 }
 
+// Clear cache for a specific spreadsheet
+export function clearCacheForSpreadsheet(spreadsheetId: string): void {
+  let cleared = 0;
+  cache.forEach((_, key) => {
+    if (key.includes(spreadsheetId)) {
+      cache.delete(key);
+      cleared++;
+    }
+  });
+  console.log(`[Cache] Cleared ${cleared} cache entries for ${spreadsheetId}`);
+}
+
 // Wrapper to deduplicate simultaneous identical requests
 async function withDeduplication<T>(
   key: string,

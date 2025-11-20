@@ -643,6 +643,11 @@ export async function processExcelImportWithAI(params: {
           }
         }
 
+        // Force cache clear after bulk import to ensure fresh data is read
+        const { clearCacheForSpreadsheet } = await import("./google-oauth");
+        clearCacheForSpreadsheet(spreadsheetId);
+        console.log(`[Excel Import] Cache cleared after importing ${recordsAdded} records`);
+
         const successRate = ((recordsAdded / excelData.length) * 100).toFixed(0);
         
         return {
