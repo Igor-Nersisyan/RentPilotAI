@@ -527,32 +527,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
 
       properties.forEach((property, index) => {
-        const paymentDue = new Date(property.paymentDueDate);
-
-        // Add payment due events within next 30 days
-        if (paymentDue >= today && paymentDue <= thirtyDaysFromNow && property.paymentStatus !== "paid") {
-          events.push({
-            id: `payment-${property.id}`,
-            propertyAddress: property.address,
-            eventType: "payment_due",
-            date: property.paymentDueDate,
-            description: `Платеж ${property.rentAmount.toLocaleString()} ₽ от ${property.tenant}`,
-          });
+        // Only process payment due events if paymentDueDate exists and is valid
+        if (property.paymentDueDate) {
+          const paymentDue = new Date(property.paymentDueDate);
+          if (!isNaN(paymentDue.getTime()) && paymentDue >= today && paymentDue <= thirtyDaysFromNow && property.paymentStatus !== "paid") {
+            events.push({
+              id: `payment-${property.id}`,
+              propertyAddress: property.address,
+              eventType: "payment_due",
+              date: property.paymentDueDate,
+              description: `Платеж ${property.rentAmount.toLocaleString()} ₽ от ${property.tenant}`,
+            });
+          }
         }
 
-        // Add contract renewal events (6 months from contract date)
-        const contractDate = new Date(property.contractDate);
-        const renewalDate = new Date(contractDate);
-        renewalDate.setMonth(renewalDate.getMonth() + 6);
+        // Only process contract renewal events if contractDate exists and is valid
+        if (property.contractDate) {
+          const contractDate = new Date(property.contractDate);
+          if (!isNaN(contractDate.getTime())) {
+            const renewalDate = new Date(contractDate);
+            renewalDate.setMonth(renewalDate.getMonth() + 6);
 
-        if (renewalDate >= today && renewalDate <= thirtyDaysFromNow) {
-          events.push({
-            id: `renewal-${property.id}`,
-            propertyAddress: property.address,
-            eventType: "contract_renewal",
-            date: renewalDate.toISOString().split('T')[0],
-            description: `Продление договора с ${property.tenant}`,
-          });
+            if (renewalDate >= today && renewalDate <= thirtyDaysFromNow) {
+              events.push({
+                id: `renewal-${property.id}`,
+                propertyAddress: property.address,
+                eventType: "contract_renewal",
+                date: renewalDate.toISOString().split('T')[0],
+                description: `Продление договора с ${property.tenant}`,
+              });
+            }
+          }
         }
       });
 
