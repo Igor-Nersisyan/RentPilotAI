@@ -1,9 +1,25 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2 } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,8 +42,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { queryClient } from "@/lib/queryClient";
 import { PropertyDialog } from "@/components/property-dialog";
-import { CustomFieldsManager } from "@/components/custom-fields-manager";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
 interface Property {
   id: string;
@@ -40,19 +56,36 @@ interface Property {
   daysOverdue?: number;
   lastPaymentDate?: string;
   notes?: string;
+  customFields?: Record<string, any>;
 }
+
+interface CustomField {
+  name: string;
+  type: "text" | "number" | "date";
+}
+
+const DEMO_USER_ID = "demo-user";
 
 export default function PropertiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
+  const [columnDialogOpen, setColumnDialogOpen] = useState(false);
+  const [newColumnName, setNewColumnName] = useState("");
+  const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date">("text");
   const { toast } = useToast();
 
   const { data: properties, isLoading, error, refetch } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
     refetchInterval: 30000, // Auto-refresh every 30 seconds
   });
+
+  const { data: userSettings } = useQuery({
+    queryKey: ["/api/user-settings", DEMO_USER_ID],
+  });
+
+  const customFields = (userSettings as any)?.customFields || [];
 
   const deleteMutation = useMutation({
     mutationFn: async (propertyId: string) => {
@@ -74,6 +107,75 @@ export default function PropertiesPage() {
       toast({
         title: "Объект удален",
         description: "Объект успешно удален из таблицы",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const addColumnMutation = useMutation({
+    mutationFn: async (field: CustomField) => {
+      const updatedFields = [...customFields, field];
+      const response = await fetch(`/api/custom-fields/${DEMO_USER_ID}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customFields: updatedFields }),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Не удалось добавить колонку");
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      setNewColumnName("");
+      setNewColumnType("text");
+      setColumnDialogOpen(false);
+      toast({
+        title: "Колонка добавлена",
+        description: "Новая колонка добавлена в таблицу",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const removeColumnMutation = useMutation({
+    mutationFn: async (fieldName: string) => {
+      const updatedFields = customFields.filter((f: CustomField) => f.name !== fieldName);
+      const response = await fetch(`/api/custom-fields/${DEMO_USER_ID}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customFields: updatedFields }),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Не удалось удалить колонку");
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Колонка удалена",
+        description: "Колонка удалена из таблицы",
       });
     },
     onError: (error: Error) => {
@@ -111,6 +213,31 @@ export default function PropertiesPage() {
       setDeleteDialogOpen(false);
       setPropertyToDelete(null);
     }
+  };
+
+  const handleAddColumn = () => {
+    if (!newColumnName.trim()) {
+      toast({
+        title: "Ошибка",
+        description: "Введите название колонки",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (customFields.some((f: CustomField) => f.name === newColumnName)) {
+      toast({
+        title: "Ошибка",
+        description: "Колонка с таким названием уже существует",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    addColumnMutation.mutate({
+      name: newColumnName,
+      type: newColumnType,
+    });
   };
 
   const getPaymentStatusBadge = (status: string) => {
@@ -191,6 +318,14 @@ export default function PropertiesPage() {
         </div>
         <div className="flex gap-2">
           <Button
+            onClick={() => setColumnDialogOpen(true)}
+            variant="outline"
+            data-testid="button-add-column"
+          >
+            <Columns className="h-4 w-4 mr-2" />
+            Добавить колонку
+          </Button>
+          <Button
             onClick={handleAddProperty}
             variant="default"
             data-testid="button-add-property"
@@ -249,6 +384,22 @@ export default function PropertiesPage() {
                     <TableHead>Статус</TableHead>
                     <TableHead>Последний платеж</TableHead>
                     <TableHead>Примечания</TableHead>
+                    {customFields.map((field: CustomField) => (
+                      <TableHead key={field.name}>
+                        <div className="flex items-center gap-1">
+                          {field.name}
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-5 w-5"
+                            onClick={() => removeColumnMutation.mutate(field.name)}
+                            disabled={removeColumnMutation.isPending}
+                          >
+                            <Trash2 className="h-3 w-3 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableHead>
+                    ))}
                     <TableHead className="text-right">Действия</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -284,6 +435,11 @@ export default function PropertiesPage() {
                       <TableCell className="text-muted-foreground max-w-xs truncate" data-testid={`cell-notes-${property.id}`}>
                         {property.notes || "—"}
                       </TableCell>
+                      {customFields.map((field: CustomField) => (
+                        <TableCell key={field.name} data-testid={`cell-custom-${field.name}-${property.id}`}>
+                          {property.customFields?.[field.name] || "—"}
+                        </TableCell>
+                      ))}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
@@ -326,7 +482,63 @@ export default function PropertiesPage() {
         </CardContent>
       </Card>
 
-      <CustomFieldsManager />
+      <Dialog open={columnDialogOpen} onOpenChange={setColumnDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Добавить колонку</DialogTitle>
+            <DialogDescription>
+              Добавьте новую колонку в таблицу. Колонка будет автоматически создана в Google Sheets.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="column-name">Название колонки</Label>
+              <Input
+                id="column-name"
+                placeholder="Например: Количество жильцов"
+                value={newColumnName}
+                onChange={(e) => setNewColumnName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleAddColumn();
+                  }
+                }}
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="column-type">Тип данных</Label>
+              <Select value={newColumnType} onValueChange={(value: any) => setNewColumnType(value)}>
+                <SelectTrigger id="column-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text">Текст</SelectItem>
+                  <SelectItem value="number">Число</SelectItem>
+                  <SelectItem value="date">Дата</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setColumnDialogOpen(false)}
+                disabled={addColumnMutation.isPending}
+              >
+                Отмена
+              </Button>
+              <Button
+                onClick={handleAddColumn}
+                disabled={addColumnMutation.isPending}
+              >
+                {addColumnMutation.isPending ? "Добавление..." : "Добавить"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <PropertyDialog
         open={dialogOpen}
