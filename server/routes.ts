@@ -476,338 +476,289 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[AI Text] Received action: ${aiResult.action || 'multiple'}`, JSON.stringify(aiResult).slice(0, 200));
 
-      // Handle multiple actions
-      if (aiResult.actions && Array.isArray(aiResult.actions)) {
-        const results = [];
-        for (const actionItem of aiResult.actions) {
-          if (actionItem.action === "add_column" && actionItem.data) {
-            const { addColumnToSheet } = await import("./google-oauth");
-            await addColumnToSheet(
-              accessToken,
-              settings.spreadsheetId,
-              actionItem.data.columnName
-            );
+      // Unified action processing function
+      const processAction = async (action: any): Promise<string> => {
+        if (action.action === "add_column" && action.data) {
+          const { addColumnToSheet } = await import("./google-oauth");
+          await addColumnToSheet(
+            accessToken,
+            settings.spreadsheetId,
+            action.data.columnName
+          );
 
-            const customFields = settings.customFields || [];
-            const fieldType = actionItem.data.columnType || "text";
-            if (!customFields.some(f => f.name === actionItem.data.columnName)) {
-              customFields.push({
-                name: actionItem.data.columnName,
-                type: fieldType as "text" | "number" | "date",
-              });
-              await userSettingsStorage.updateCustomFields(userId, customFields);
-            }
-            results.push(`Колонка "${actionItem.data.columnName}" добавлена`);
-          } else if (actionItem.action === "batch_update_field" && actionItem.data) {
-            // Update field for all properties
-            const properties = await readPropertiesWithMapping(
-              accessToken,
-              settings.spreadsheetId,
-              validatedMapping
-            );
-
-            for (let i = 0; i < properties.length; i++) {
-              const updateData: any = {};
-              updateData[actionItem.data.field] = actionItem.data.value;
-              await updatePropertyWithMapping(
-                accessToken,
-                settings.spreadsheetId,
-                validatedMapping,
-                i,
-                updateData
-              );
-            }
-            results.push(`Поле "${actionItem.data.field}" обновлено для всех объектов: ${actionItem.data.value}`);
+          const customFields = settings.customFields || [];
+          const fieldType = action.data.columnType || "text";
+          if (!customFields.some(f => f.name === action.data.columnName)) {
+            customFields.push({
+              name: action.data.columnName,
+              type: fieldType as "text" | "number" | "date",
+            });
+            await userSettingsStorage.updateCustomFields(userId, customFields);
           }
+          return `Колонка "${action.data.columnName}" добавлена`;
         }
 
-        const result: AIProcessingResult = {
-          success: true,
-          message: results.join('. '),
-        };
-        return res.json(result);
-      }
+        if (action.action === "batch_update_field" && action.data) {
+          const currentProperties = await readPropertiesWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping
+          );
 
-      // Handle different actions
-      if (aiResult.action === "batch_add_property" && aiResult.entries && Array.isArray(aiResult.entries)) {
-        // Массовое добавление объектов
+          for (let i = 0; i < currentProperties.length; i++) {
+            const updateData: any = {};
+            updateData[action.data.field] = action.data.value;
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              i,
+              updateData
+            );
+          }
+          return `Поле "${action.data.field}" обновлено для всех объектов: ${action.data.value}`;
+        }
+
+        if (action.action === "batch_add_property" && action.entries && Array.isArray(action.entries)) {
         let addedCount = 0;
-        for (const entry of aiResult.entries) {
+          for (const entry of action.entries) {
+            await writePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              {
+                address: entry.address || "",
+                tenant: entry.tenant || "",
+                contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
+                rentAmount: entry.rentAmount || 0,
+                paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
+                paymentStatus: entry.paymentStatus || "ожидается",
+                lastPaymentDate: entry.lastPaymentDate,
+                notes: entry.notes,
+              }
+            );
+            addedCount++;
+          }
+          return `Добавлено объектов: ${addedCount}`;
+        }
+
+        if (action.action === "add_property" && action.data) {
           await writePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
             validatedMapping,
             {
-              address: entry.address || "",
-              tenant: entry.tenant || "",
-              contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
-              rentAmount: entry.rentAmount || 0,
-              paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
-              paymentStatus: entry.paymentStatus || "ожидается",
-              lastPaymentDate: entry.lastPaymentDate,
-              notes: entry.notes,
+              address: action.data.address || "",
+              tenant: action.data.tenant || "",
+              contractDate: action.data.contractDate || new Date().toISOString().split('T')[0],
+              rentAmount: action.data.rentAmount || 0,
+              paymentDueDate: action.data.paymentDueDate || new Date().toISOString().split('T')[0],
+              paymentStatus: action.data.paymentStatus || "ожидается",
+              lastPaymentDate: action.data.lastPaymentDate,
+              notes: action.data.notes,
             }
           );
-          addedCount++;
+          return `Добавлен новый объект: ${action.data.address}`;
         }
 
-        const result: AIProcessingResult = {
-          success: true,
-          message: `Добавлено объектов: ${addedCount}`,
-        };
-        res.json(result);
-      } else if (aiResult.action === "add_property" && aiResult.data) {
-        await writePropertyWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping,
-          {
-            address: aiResult.data.address || "",
-            tenant: aiResult.data.tenant || "",
-            contractDate: aiResult.data.contractDate || new Date().toISOString().split('T')[0],
-            rentAmount: aiResult.data.rentAmount || 0,
-            paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
-            paymentStatus: aiResult.data.paymentStatus || "ожидается",
-            lastPaymentDate: aiResult.data.lastPaymentDate,
-            notes: aiResult.data.notes,
+        if (action.action === "update_payment" && action.data) {
+        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+            if (!searchTenant && !searchAddress) return -1;
+
+            let bestScore = 0;
+            let bestIndex = -1;
+
+            properties.forEach((p, index) => {
+              let score = 0;
+
+              if (searchTenant) {
+                const tenant = p.tenant.toLowerCase();
+                const search = searchTenant.toLowerCase();
+
+                if (tenant === search) {
+                  score += 100;
+                } else if (tenant.includes(search) || search.includes(tenant)) {
+                  score += 50;
+                } else {
+                  const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                  const matchedWords = searchWords.filter(word => tenant.includes(word));
+                  score += matchedWords.length * 20;
+                }
+              }
+
+              if (searchAddress) {
+                const address = p.address.toLowerCase();
+                const search = searchAddress.toLowerCase();
+
+                if (address.includes(search) || search.includes(address)) {
+                  score += 30;
+                }
+              }
+
+              if (score > bestScore) {
+                bestScore = score;
+                bestIndex = index;
+              }
+            });
+
+            return bestScore >= 20 ? bestIndex : -1;
+          };
+
+          const propertyIndex = findProperty(action.data.tenant, action.data.address);
+
+          if (propertyIndex >= 0) {
+            const property = properties[propertyIndex];
+            const paymentDate = action.data.paymentDate || new Date().toISOString().split('T')[0];
+
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              propertyIndex,
+              {
+                paymentStatus: action.data.paymentStatus || "оплачено",
+                lastPaymentDate: paymentDate,
+              }
+            );
+            return `Обновлен статус оплаты для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`;
+          } else {
+            const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
+            throw new Error(`Объект не найден. Искали: ${action.data.tenant || 'не указано'}. Доступные: ${tenantsList}`);
           }
-        );
+        }
 
-        const result: AIProcessingResult = {
-          success: true,
-          message: `Добавлен новый объект: ${aiResult.data.address}`,
-        };
-        res.json(result);
-      } else if (aiResult.action === "update_payment" && aiResult.data) {
-        // properties уже загружены выше
+        if (action.action === "update_field" && action.data) {
+          const findProperty = (searchTenant?: string, searchAddress?: string) => {
+            if (!searchTenant && !searchAddress) return -1;
+
+            return properties.findIndex(p => {
+              const tenantMatch = searchTenant && 
+                (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
+                 searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
+                 searchTenant.toLowerCase().split(/\s+/).some(word => 
+                   word.length > 2 && p.tenant.toLowerCase().includes(word)
+                 ));
+
+              const addressMatch = searchAddress && 
+                (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
+                 searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+
+              return tenantMatch || addressMatch;
+            });
+          };
+
+          const propertyIndex = findProperty(action.data.tenant, action.data.address);
+
+          if (propertyIndex >= 0) {
+            const property = properties[propertyIndex];
+            const fieldName = action.data.field;
+            const newValue = action.data.value;
+
+            const updateData: any = {};
+            updateData[fieldName] = newValue;
+
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              propertyIndex,
+              updateData
+            );
+            return `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`;
+          } else {
+            throw new Error(`Объект не найден. Попробуйте указать точнее.${action.data.tenant ? ` Искали: ${action.data.tenant}` : ''}${action.data.address ? ` ${action.data.address}` : ''}`);
+          }
+        }
+
+        if (action.action === "delete_property" && action.data) {
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
-          if (!searchTenant && !searchAddress) return -1;
+            if (!searchTenant && !searchAddress) return -1;
 
-          let bestScore = 0;
-          let bestIndex = -1;
+            return properties.findIndex(p => {
+              const tenantMatch = searchTenant && 
+                (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
+                 searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
+                 searchTenant.toLowerCase().split(/\s+/).some(word => 
+                   word.length > 2 && p.tenant.toLowerCase().includes(word)
+                 ));
 
-          properties.forEach((p, index) => {
-            let score = 0;
+              const addressMatch = searchAddress && 
+                (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
+                 searchAddress.toLowerCase().includes(p.address.toLowerCase()));
 
-            if (searchTenant) {
-              const tenant = p.tenant.toLowerCase();
-              const search = searchTenant.toLowerCase();
+              return tenantMatch || addressMatch;
+            });
+          };
 
-              if (tenant === search) {
-                score += 100;
-              } else if (tenant.includes(search) || search.includes(tenant)) {
-                score += 50;
-              } else {
-                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
-                const matchedWords = searchWords.filter(word => tenant.includes(word));
-                score += matchedWords.length * 20;
-              }
-            }
+          const propertyIndex = findProperty(action.data.tenant, action.data.address);
 
-            if (searchAddress) {
-              const address = p.address.toLowerCase();
-              const search = searchAddress.toLowerCase();
+          if (propertyIndex >= 0) {
+            const deletedProperty = properties[propertyIndex];
+            await deletePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              propertyIndex
+            );
+            return `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`;
+          } else {
+            throw new Error(`Объект не найден. Попробуйте указать точнее: имя арендатора или адрес.${action.data.tenant ? ` Искали: ${action.data.tenant}` : ''}${action.data.address ? ` ${action.data.address}` : ''}`);
+          }
+        }
 
-              if (address.includes(search) || search.includes(address)) {
-                score += 30;
-              }
-            }
-
-            if (score > bestScore) {
-              bestScore = score;
-              bestIndex = index;
-            }
-          });
-
-          return bestScore >= 20 ? bestIndex : -1;
-        };
-
-        const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
-
-        if (propertyIndex >= 0) {
-          const property = properties[propertyIndex];
-          const paymentDate = aiResult.data.paymentDate || new Date().toISOString().split('T')[0];
-
-          await updatePropertyWithMapping(
+        if (action.action === "delete_column" && action.data) {
+          const { deleteColumnFromSheet } = await import("./google-oauth");
+          await deleteColumnFromSheet(
             accessToken,
             settings.spreadsheetId,
-            validatedMapping,
-            propertyIndex,
-            {
-              paymentStatus: aiResult.data.paymentStatus || "оплачено",
-              lastPaymentDate: paymentDate,
-            }
+            action.data.columnName
           );
 
-          const result: AIProcessingResult = {
-            success: true,
-            message: `Обновлен статус оплаты для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`,
-          };
-          res.json(result);
-        } else {
-          const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
-          const result: AIProcessingResult = {
-            success: false,
-            message: "",
-            error: `Объект не найден. Искали: ${aiResult.data.tenant || 'не указано'}. Доступные: ${tenantsList}`,
-          };
-          res.json(result);
-        }
-      } else if (aiResult.action === "update_field" && aiResult.data) {
-        // properties уже загружены выше
-        const findProperty = (searchTenant?: string, searchAddress?: string) => {
-          if (!searchTenant && !searchAddress) return -1;
-
-          return properties.findIndex(p => {
-            const tenantMatch = searchTenant && 
-              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
-               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
-               searchTenant.toLowerCase().split(/\s+/).some(word => 
-                 word.length > 2 && p.tenant.toLowerCase().includes(word)
-               ));
-
-            const addressMatch = searchAddress && 
-              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
-               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
-
-            return tenantMatch || addressMatch;
-          });
-        };
-
-        const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
-
-        if (propertyIndex >= 0) {
-          const property = properties[propertyIndex];
-          const fieldName = aiResult.data.field;
-          const newValue = aiResult.data.value;
-
-          // Map canonical field name to update
-          const updateData: any = {};
-          updateData[fieldName] = newValue;
-
-          await updatePropertyWithMapping(
-            accessToken,
-            settings.spreadsheetId,
-            validatedMapping,
-            propertyIndex,
-            updateData
-          );
-
-          const result: AIProcessingResult = {
-            success: true,
-            message: `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`,
-          };
-          res.json(result);
-        } else {
-          const result: AIProcessingResult = {
-            success: false,
-            message: "",
-            error: `Объект не найден. Попробуйте указать точнее.${aiResult.data.tenant ? ` Искали: ${aiResult.data.tenant}` : ''}${aiResult.data.address ? ` ${aiResult.data.address}` : ''}`,
-          };
-          res.json(result);
-        }
-      } else if (aiResult.action === "delete_property" && aiResult.data) {
-        // properties уже загружены выше
-        // Flexible search function with partial matching and typo tolerance
-        const findProperty = (searchTenant?: string, searchAddress?: string) => {
-          if (!searchTenant && !searchAddress) return -1;
-
-          return properties.findIndex(p => {
-            const tenantMatch = searchTenant && 
-              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
-               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
-               // Split and check word-by-word for better matching
-               searchTenant.toLowerCase().split(/\s+/).some(word => 
-                 word.length > 2 && p.tenant.toLowerCase().includes(word)
-               ));
-
-            const addressMatch = searchAddress && 
-              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
-               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
-
-            return tenantMatch || addressMatch;
-          });
-        };
-
-        const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
-
-        if (propertyIndex >= 0) {
-          const deletedProperty = properties[propertyIndex];
-          await deletePropertyWithMapping(
-            accessToken,
-            settings.spreadsheetId,
-            propertyIndex
-          );
-
-          const result: AIProcessingResult = {
-            success: true,
-            message: `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`,
-          };
-          res.json(result);
-        } else {
-          const result: AIProcessingResult = {
-            success: false,
-            message: "",
-            error: `Объект не найден. Попробуйте указать точнее: имя арендатора или адрес.${aiResult.data.tenant ? ` Искали: ${aiResult.data.tenant}` : ''}${aiResult.data.address ? ` ${aiResult.data.address}` : ''}`,
-          };
-          res.json(result);
-        }
-      } else if (aiResult.action === "add_column" && aiResult.data) {
-        const { addColumnToSheet } = await import("./google-oauth");
-        await addColumnToSheet(
-          accessToken,
-          settings.spreadsheetId,
-          aiResult.data.columnName
-        );
-
-        // Добавляем кастомное поле в настройки пользователя
-        const customFields = settings.customFields || [];
-        const fieldType = aiResult.data.columnType || "text";
-        if (!customFields.some(f => f.name === aiResult.data.columnName)) {
-          customFields.push({
-            name: aiResult.data.columnName,
-            type: fieldType as "text" | "number" | "date",
-          });
-          await userSettingsStorage.updateCustomFields(userId, customFields);
+          const customFields = settings.customFields || [];
+          const updatedFields = customFields.filter(f => f.name !== action.data.columnName);
+          if (updatedFields.length !== customFields.length) {
+            await userSettingsStorage.updateCustomFields(userId, updatedFields);
+          }
+          return `Колонка "${action.data.columnName}" удалена из таблицы`;
         }
 
+        if (action.action === "query") {
+          return `Запрос обработан: ${action.data?.query || message}`;
+        }
+
+        throw new Error(`Неизвестное действие: "${action.action}"`);
+      };
+
+      // Handle multiple actions
+      if (aiResult.actions && Array.isArray(aiResult.actions)) {
+        const results = [];
+        for (const actionItem of aiResult.actions) {
+          try {
+            const result = await processAction(actionItem);
+            results.push(result);
+          } catch (error: any) {
+            results.push(`Ошибка: ${error.message}`);
+          }
+        }
+
+        return res.json({
+          success: true,
+          message: results.join('. '),
+        });
+      }
+
+      // Handle single action
+      try {
+        const result = await processAction(aiResult);
         res.json({
           success: true,
-          message: `Колонка "${aiResult.data.columnName}" добавлена в таблицу`,
+          message: result,
         });
-      } else if (aiResult.action === "delete_column" && aiResult.data) {
-        const { deleteColumnFromSheet } = await import("./google-oauth");
-        await deleteColumnFromSheet(
-          accessToken,
-          settings.spreadsheetId,
-          aiResult.data.columnName
-        );
-
-        // Удаляем из кастомных полей, если есть
-        const customFields = settings.customFields || [];
-        const updatedFields = customFields.filter(f => f.name !== aiResult.data.columnName);
-        if (updatedFields.length !== customFields.length) {
-          await userSettingsStorage.updateCustomFields(userId, updatedFields);
-        }
-
+      } catch (error: any) {
         res.json({
-          success: true,
-          message: `Колонка "${aiResult.data.columnName}" удалена из таблицы`,
-        });
-      } else if (aiResult.action === "query") {
-        res.json({
-          success: true,
-          message: `Запрос обработан: ${aiResult.data?.query || message}`,
-        });
-      } else {
-        // Неизвестное действие - показываем что AI распознал
-        const result: AIProcessingResult = {
           success: false,
           message: "",
-          error: `Не удалось распознать действие. AI вернул: "${aiResult.action}". Попробуйте переформулировать запрос, например: "Добавить объект по адресу ... арендатор ... аренда 50000"`,
-        };
-        console.log(`[AI Text] Unknown action: ${aiResult.action}`, aiResult);
-        res.json(result);
+          error: error.message || "Не удалось обработать действие",
+        });
       }
     } catch (error: any) {
       if (res.headersSent) return;
@@ -898,48 +849,323 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[Voice AI] Received action: ${aiResponse.action || 'multiple'}`, JSON.stringify(aiResponse).slice(0, 200));
 
+      // Unified voice action processing (same as text processing)
+      const processVoiceAction = async (action: any): Promise<string> => {
+        if (action.action === "add_column" && action.data) {
+        const { addColumnToSheet } = await import("./google-oauth");
+          await addColumnToSheet(
+            accessToken,
+            settings.spreadsheetId,
+            action.data.columnName
+          );
+
+          const customFields = settings.customFields || [];
+          const fieldType = action.data.columnType || "text";
+          if (!customFields.some(f => f.name === action.data.columnName)) {
+            customFields.push({
+              name: action.data.columnName,
+              type: fieldType as "text" | "number" | "date",
+            });
+            await userSettingsStorage.updateCustomFields(userId, customFields);
+          }
+          return `Колонка "${action.data.columnName}" добавлена`;
+        }
+
+        if (action.action === "batch_update_field" && action.data) {
+          const currentProperties = await readPropertiesWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping
+          );
+
+          for (let i = 0; i < currentProperties.length; i++) {
+            const updateData: any = {};
+            updateData[action.data.field] = action.data.value;
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              i,
+              updateData
+            );
+          }
+          return `Поле "${action.data.field}" обновлено для всех объектов: ${action.data.value}`;
+        }
+
+        if (action.action === "batch_add_property" && action.entries && Array.isArray(action.entries)) {
+          let addedCount = 0;
+          for (const entry of action.entries) {
+            await writePropertyWithMapping(
+            accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              {
+                address: entry.address || "",
+                tenant: entry.tenant || "",
+                contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
+                rentAmount: entry.rentAmount || 0,
+                paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
+                paymentStatus: entry.paymentStatus || "ожидается",
+                lastPaymentDate: entry.lastPaymentDate,
+                notes: entry.notes,
+              }
+            );
+            addedCount++;
+          }
+          return `Добавлено объектов: ${addedCount}`;
+        }
+
+        if (action.action === "add_property" && action.data) {
+          await writePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping,
+            {
+              address: action.data.address || '',
+              tenant: action.data.tenant || '',
+              contractDate: action.data.contractDate || new Date().toISOString().split('T')[0],
+              rentAmount: action.data.rentAmount || 0,
+              paymentDueDate: action.data.paymentDueDate || new Date().toISOString().split('T')[0],
+              paymentStatus: action.data.paymentStatus || 'ожидается',
+              lastPaymentDate: action.data.lastPaymentDate,
+              notes: action.data.notes || '',
+            }
+          );
+          return `Новый объект добавлен: ${action.data.address}`;
+        }
+
+        if (action.action === "update_payment" && action.data) {
+          const findProperty = (searchTenant?: string, searchAddress?: string) => {
+          if (!searchTenant && !searchAddress) return -1;
+
+            let bestScore = 0;
+            let bestIndex = -1;
+
+            properties.forEach((p, index) => {
+              let score = 0;
+
+              if (searchTenant) {
+                const tenant = p.tenant.toLowerCase();
+                const search = searchTenant.toLowerCase();
+
+                if (tenant === search) {
+                  score += 100;
+                } else if (tenant.includes(search) || search.includes(tenant)) {
+                  score += 50;
+                } else {
+                  const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                  const matchedWords = searchWords.filter(word => tenant.includes(word));
+                  score += matchedWords.length * 20;
+                }
+              }
+
+              if (searchAddress) {
+                const address = p.address.toLowerCase();
+                const search = searchAddress.toLowerCase();
+
+                if (address.includes(search) || search.includes(address)) {
+                  score += 30;
+                }
+              }
+
+              if (score > bestScore) {
+                bestScore = score;
+                bestIndex = index;
+              }
+            });
+
+            return bestScore >= 20 ? bestIndex : -1;
+          };
+
+          const propertyIndex = findProperty(action.data.tenant, action.data.address);
+
+          if (propertyIndex >= 0) {
+            const property = properties[propertyIndex];
+            const paymentDate = action.data.paymentDate || new Date().toISOString().split('T')[0];
+
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              propertyIndex,
+              {
+                paymentStatus: 'оплачено',
+                lastPaymentDate: paymentDate,
+              }
+            );
+            return `Статус оплаты обновлен для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`;
+          } else {
+            const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
+            throw new Error(`Объект не найден. Искали: ${action.data.tenant || 'не указано'}. Доступные: ${tenantsList}`);
+          }
+        }
+
+        if (action.action === "update_field" && action.data) {
+          const findProperty = (searchTenant?: string, searchAddress?: string) => {
+            if (!searchTenant && !searchAddress) return -1;
+
+            let bestScore = 0;
+            let bestIndex = -1;
+
+            properties.forEach((p, index) => {
+              let score = 0;
+
+              if (searchTenant) {
+                const tenant = p.tenant.toLowerCase();
+                const search = searchTenant.toLowerCase();
+
+                if (tenant === search) {
+                  score += 100;
+                } else if (tenant.includes(search) || search.includes(tenant)) {
+                  score += 50;
+                } else {
+                  const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                  const matchedWords = searchWords.filter(word => tenant.includes(word));
+                  score += matchedWords.length * 20;
+                }
+              }
+
+              if (searchAddress) {
+                const address = p.address.toLowerCase();
+                const search = searchAddress.toLowerCase();
+
+                if (address.includes(search) || search.includes(address)) {
+                  score += 30;
+                }
+              }
+
+              if (score > bestScore) {
+                bestScore = score;
+                bestIndex = index;
+              }
+            });
+
+            return bestScore >= 20 ? bestIndex : -1;
+          };
+
+          const propertyIndex = findProperty(action.data.tenant, action.data.address);
+
+          if (propertyIndex >= 0) {
+            const property = properties[propertyIndex];
+            const fieldName = action.data.field;
+            const newValue = action.data.value;
+
+            const updateData: any = {};
+            updateData[fieldName] = newValue;
+
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              propertyIndex,
+              updateData
+            );
+            return `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`;
+          } else {
+            const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
+            throw new Error(`Объект не найден. Искали: ${action.data.tenant || 'не указано'}, адрес: ${action.data.address || 'не указано'}. Доступные: ${tenantsList}`);
+          }
+        }
+
+        if (action.action === "delete_property" && action.data) {
+          const findProperty = (searchTenant?: string, searchAddress?: string, searchRentAmount?: number) => {
+            if (!searchTenant && !searchAddress && !searchRentAmount) return -1;
+
+            let bestScore = 0;
+            let bestIndex = -1;
+
+            properties.forEach((p, index) => {
+              let score = 0;
+
+              if (searchTenant) {
+                const tenant = p.tenant.toLowerCase();
+                const search = searchTenant.toLowerCase();
+
+                if (tenant === search) {
+                  score += 100;
+                } else if (tenant.includes(search) || search.includes(tenant)) {
+                  score += 50;
+                } else {
+                  const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                  const matchedWords = searchWords.filter(word => tenant.includes(word));
+                  score += matchedWords.length * 20;
+                }
+              }
+
+              if (searchAddress) {
+                const address = p.address.toLowerCase();
+                const search = searchAddress.toLowerCase();
+
+                if (address.includes(search) || search.includes(address)) {
+                  score += 30;
+                }
+              }
+
+              if (searchRentAmount && p.rentAmount === searchRentAmount) {
+                score += 40;
+              }
+
+              if (score > bestScore) {
+                bestScore = score;
+                bestIndex = index;
+              }
+            });
+
+            return bestScore >= 20 ? bestIndex : -1;
+          };
+
+          const propertyIndex = findProperty(
+            action.data.tenant, 
+            action.data.address,
+            action.data.rentAmount
+          );
+
+          if (propertyIndex >= 0) {
+            const deletedProperty = properties[propertyIndex];
+            await deletePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              propertyIndex
+            );
+            return `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`;
+          } else {
+            const tenantsList = properties.map(p => `${p.tenant} (${p.address}, ${p.rentAmount}₽)`).join(', ');
+            throw new Error(`Объект не найден. Искали: ${action.data.tenant || 'не указано'}, адрес: ${action.data.address || 'не указано'}, аренда: ${action.data.rentAmount || 'не указано'}. Доступные объекты: ${tenantsList}`);
+          }
+        }
+
+        if (action.action === "delete_column" && action.data) {
+          const { deleteColumnFromSheet } = await import("./google-oauth");
+          await deleteColumnFromSheet(
+            accessToken,
+            settings.spreadsheetId,
+            action.data.columnName
+          );
+
+          const customFields = settings.customFields || [];
+          const updatedFields = customFields.filter(f => f.name !== action.data.columnName);
+          if (updatedFields.length !== customFields.length) {
+            await userSettingsStorage.updateCustomFields(userId, updatedFields);
+          }
+          return `Колонка "${action.data.columnName}" удалена из таблицы`;
+        }
+
+        if (action.action === "query") {
+          return `Запрос обработан: ${action.data?.query || transcribedText}`;
+        }
+
+        throw new Error(`Неизвестное действие: "${action.action}"`);
+      };
+
       // Handle multiple actions
       if (aiResponse.actions && Array.isArray(aiResponse.actions)) {
         const results = [];
         for (const actionItem of aiResponse.actions) {
-          if (actionItem.action === "add_column" && actionItem.data) {
-            const { addColumnToSheet } = await import("./google-oauth");
-            await addColumnToSheet(
-              accessToken,
-              settings.spreadsheetId,
-              actionItem.data.columnName
-            );
-
-            const customFields = settings.customFields || [];
-            const fieldType = actionItem.data.columnType || "text";
-            if (!customFields.some(f => f.name === actionItem.data.columnName)) {
-              customFields.push({
-                name: actionItem.data.columnName,
-                type: fieldType as "text" | "number" | "date",
-              });
-              await userSettingsStorage.updateCustomFields(userId, customFields);
-            }
-            results.push(`Колонка "${actionItem.data.columnName}" добавлена`);
-          } else if (actionItem.action === "batch_update_field" && actionItem.data) {
-            // Update field for all properties
-            const properties = await readPropertiesWithMapping(
-              accessToken,
-              settings.spreadsheetId,
-              validatedMapping
-            );
-
-            for (let i = 0; i < properties.length; i++) {
-              const updateData: any = {};
-              updateData[actionItem.data.field] = actionItem.data.value;
-              await updatePropertyWithMapping(
-                accessToken,
-                settings.spreadsheetId,
-                validatedMapping,
-                i,
-                updateData
-              );
-            }
-            results.push(`Поле "${actionItem.data.field}" обновлено для всех объектов: ${actionItem.data.value}`);
+          try {
+            const result = await processVoiceAction(actionItem);
+            results.push(result);
+          } catch (error: any) {
+            results.push(`Ошибка: ${error.message}`);
           }
         }
 
@@ -949,357 +1175,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      if (aiResponse.action === "add_column" && aiResponse.data) {
-        const { addColumnToSheet } = await import("./google-oauth");
-        await addColumnToSheet(
-          accessToken,
-          settings.spreadsheetId,
-          aiResponse.data.columnName
-        );
-
-        // Добавляем кастомное поле в настройки пользователя
-        const customFields = settings.customFields || [];
-        const fieldType = aiResponse.data.columnType || "text";
-        if (!customFields.some(f => f.name === aiResponse.data.columnName)) {
-          customFields.push({
-            name: aiResponse.data.columnName,
-            type: fieldType as "text" | "number" | "date",
-          });
-          await userSettingsStorage.updateCustomFields(userId, customFields);
-        }
-
-        return res.json({
-          success: true,
-          message: `Колонка "${aiResponse.data.columnName}" добавлена в таблицу`,
-        });
-      } else if (aiResponse.action === "batch_add_property" && aiResponse.entries && Array.isArray(aiResponse.entries)) {
-        // Массовое добавление объектов
-        let addedCount = 0;
-        for (const entry of aiResponse.entries) {
-          await writePropertyWithMapping(
-            accessToken,
-            settings.spreadsheetId,
-            validatedMapping,
-            {
-              address: entry.address || "",
-              tenant: entry.tenant || "",
-              contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
-              rentAmount: entry.rentAmount || 0,
-              paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
-              paymentStatus: entry.paymentStatus || "ожидается",
-              lastPaymentDate: entry.lastPaymentDate,
-              notes: entry.notes,
-            }
-          );
-          addedCount++;
-        }
-
+      // Handle single action
+      try {
+        const result = await processVoiceAction(aiResponse);
         res.json({
           success: true,
-          message: `Добавлено объектов: ${addedCount}`,
+          message: result,
         });
-      } else if (aiResponse.action === "add_property" && aiResponse.data) {
-        await writePropertyWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping,
-          {
-            address: aiResponse.data.address || '',
-            tenant: aiResponse.data.tenant || '',
-            contractDate: aiResponse.data.contractDate || new Date().toISOString().split('T')[0],
-            rentAmount: aiResponse.data.rentAmount || 0,
-            paymentDueDate: aiResponse.data.paymentDueDate || new Date().toISOString().split('T')[0],
-            paymentStatus: aiResponse.data.paymentStatus || 'ожидается',
-            lastPaymentDate: aiResponse.data.lastPaymentDate,
-            notes: aiResponse.data.notes || '',
-          }
-        );
-
-        res.json({
-          success: true,
-          message: `Новый объект добавлен: ${aiResponse.data.address}`,
-        });
-      } else if (aiResponse.action === "update_payment" && aiResponse.data) {
-        // properties уже загружены выше
-        // Advanced search with partial matching
-        const findProperty = (searchTenant?: string, searchAddress?: string) => {
-          if (!searchTenant && !searchAddress) return -1;
-
-          let bestScore = 0;
-          let bestIndex = -1;
-
-          properties.forEach((p, index) => {
-            let score = 0;
-
-            if (searchTenant) {
-              const tenant = p.tenant.toLowerCase();
-              const search = searchTenant.toLowerCase();
-
-              if (tenant === search) {
-                score += 100;
-              } else if (tenant.includes(search) || search.includes(tenant)) {
-                score += 50;
-              } else {
-                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
-                const matchedWords = searchWords.filter(word => tenant.includes(word));
-                score += matchedWords.length * 20;
-              }
-            }
-
-            if (searchAddress) {
-              const address = p.address.toLowerCase();
-              const search = searchAddress.toLowerCase();
-
-              if (address.includes(search) || search.includes(address)) {
-                score += 30;
-              }
-            }
-
-            if (score > bestScore) {
-              bestScore = score;
-              bestIndex = index;
-            }
-          });
-
-          return bestScore >= 20 ? bestIndex : -1;
-        };
-
-        const propertyIndex = findProperty(aiResponse.data.tenant, aiResponse.data.address);
-
-        if (propertyIndex >= 0) {
-          const property = properties[propertyIndex];
-          const paymentDate = aiResponse.data.paymentDate || new Date().toISOString().split('T')[0];
-
-          await updatePropertyWithMapping(
-            accessToken,
-            settings.spreadsheetId,
-            validatedMapping,
-            propertyIndex,
-            {
-              paymentStatus: 'оплачено',
-              lastPaymentDate: paymentDate,
-            }
-          );
-
-          res.json({
-            success: true,
-            message: `Статус оплаты обновлен для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`,
-          });
-        } else {
-          const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
-          res.json({
-            success: false,
-            error: `Объект не найден. Искали: ${aiResponse.data.tenant || 'не указано'}. Доступные: ${tenantsList}`,
-          });
-        }
-      } else if (aiResponse.action === "update_field" && aiResponse.data) {
-        // properties уже загружены выше
-        // Advanced search with scoring
-        const findBestMatch = (searchTenant?: string, searchAddress?: string) => {
-          if (!searchTenant && !searchAddress) return -1;
-
-          let bestScore = 0;
-          let bestIndex = -1;
-
-          properties.forEach((p, index) => {
-            let score = 0;
-
-            if (searchTenant) {
-              const tenant = p.tenant.toLowerCase();
-              const search = searchTenant.toLowerCase();
-
-              if (tenant === search) {
-                score += 100;
-              } else if (tenant.includes(search) || search.includes(tenant)) {
-                score += 50;
-              } else {
-                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
-                const matchedWords = searchWords.filter(word => tenant.includes(word));
-                score += matchedWords.length * 20;
-              }
-            }
-
-            if (searchAddress) {
-              const address = p.address.toLowerCase();
-              const search = searchAddress.toLowerCase();
-
-              if (address.includes(search) || search.includes(address)) {
-                score += 30;
-              }
-            }
-
-            if (score > bestScore) {
-              bestScore = score;
-              bestIndex = index;
-            }
-          });
-
-          return bestScore >= 20 ? bestIndex : -1;
-        };
-
-        const propertyIndex = findBestMatch(aiResponse.data.tenant, aiResponse.data.address);
-
-        if (propertyIndex >= 0) {
-          const property = properties[propertyIndex];
-          const fieldName = aiResponse.data.field;
-          const newValue = aiResponse.data.value;
-
-          const updateData: any = {};
-          updateData[fieldName] = newValue;
-
-          await updatePropertyWithMapping(
-            accessToken,
-            settings.spreadsheetId,
-            validatedMapping,
-            propertyIndex,
-            updateData
-          );
-
-          res.json({
-            success: true,
-            message: `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`,
-          });
-        } else {
-          const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
-          res.json({
-            success: false,
-            error: `Объект не найден. Искали: ${aiResponse.data.tenant || 'не указано'}, адрес: ${aiResponse.data.address || 'не указано'}. Доступные: ${tenantsList}`,
-          });
-        }
-      } else if (aiResponse.action === "delete_property" && aiResponse.data) {
-        // properties уже загружены выше
-        // Advanced search with scoring: match by tenant, address, and rentAmount
-        const findBestMatch = (searchTenant?: string, searchAddress?: string, searchRentAmount?: number) => {
-          if (!searchTenant && !searchAddress && !searchRentAmount) return -1;
-
-          let bestScore = 0;
-          let bestIndex = -1;
-
-          properties.forEach((p, index) => {
-            let score = 0;
-
-            // Tenant matching (highest priority)
-            if (searchTenant) {
-              const tenant = p.tenant.toLowerCase();
-              const search = searchTenant.toLowerCase();
-
-              if (tenant === search) {
-                score += 100; // Exact match
-              } else if (tenant.includes(search) || search.includes(tenant)) {
-                score += 50; // Partial match
-              } else {
-                // Word-by-word matching
-                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
-                const matchedWords = searchWords.filter(word => tenant.includes(word));
-                score += matchedWords.length * 20;
-              }
-            }
-
-            // Address matching
-            if (searchAddress) {
-              const address = p.address.toLowerCase();
-              const search = searchAddress.toLowerCase();
-
-              if (address.includes(search) || search.includes(address)) {
-                score += 30;
-              }
-            }
-
-            // Rent amount matching (exact match gives bonus)
-            if (searchRentAmount && p.rentAmount === searchRentAmount) {
-              score += 40;
-            }
-
-            if (score > bestScore) {
-              bestScore = score;
-              bestIndex = index;
-            }
-          });
-
-          // Return match only if score is significant (at least 20 points)
-          return bestScore >= 20 ? bestIndex : -1;
-        };
-
-        const propertyIndex = findBestMatch(
-          aiResponse.data.tenant, 
-          aiResponse.data.address,
-          aiResponse.data.rentAmount
-        );
-
-        if (propertyIndex >= 0) {
-          const deletedProperty = properties[propertyIndex];
-          await deletePropertyWithMapping(
-            accessToken,
-            settings.spreadsheetId,
-            propertyIndex
-          );
-
-          res.json({
-            success: true,
-            message: `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`,
-          });
-        } else {
-          // Show available tenants for better debugging
-          const tenantsList = properties.map(p => `${p.tenant} (${p.address}, ${p.rentAmount}₽)`).join(', ');
-          res.json({
-            success: false,
-            error: `Объект не найден. Искали: ${aiResponse.data.tenant || 'не указано'}, адрес: ${aiResponse.data.address || 'не указано'}, аренда: ${aiResponse.data.rentAmount || 'не указано'}. Доступные объекты: ${tenantsList}`,
-          });
-        }
-      } else if (aiResponse.action === "add_column" && aiResponse.data) {
-        const { addColumnToSheet } = await import("./google-oauth");
-        await addColumnToSheet(
-          accessToken,
-          settings.spreadsheetId,
-          aiResponse.data.columnName
-        );
-
-        // Добавляем кастомное поле в настройки пользователя
-        const customFields = settings.customFields || [];
-        const fieldType = aiResponse.data.columnType || "text";
-        if (!customFields.some(f => f.name === aiResponse.data.columnName)) {
-          customFields.push({
-            name: aiResponse.data.columnName,
-            type: fieldType as "text" | "number" | "date",
-          });
-          await userSettingsStorage.updateCustomFields(userId, customFields);
-        }
-
-        res.json({
-          success: true,
-          message: `Колонка "${aiResponse.data.columnName}" добавлена в таблицу`,
-        });
-      } else if (aiResponse.action === "delete_column" && aiResponse.data) {
-        const { deleteColumnFromSheet } = await import("./google-oauth");
-        await deleteColumnFromSheet(
-          accessToken,
-          settings.spreadsheetId,
-          aiResponse.data.columnName
-        );
-
-        // Удаляем из кастомных полей, если есть
-        const customFields = settings.customFields || [];
-        const updatedFields = customFields.filter(f => f.name !== aiResponse.data.columnName);
-        if (updatedFields.length !== customFields.length) {
-          await userSettingsStorage.updateCustomFields(userId, updatedFields);
-        }
-
-        res.json({
-          success: true,
-          message: `Колонка "${aiResponse.data.columnName}" удалена из таблицы`,
-        });
-      } else if (aiResponse.action === "query") {
-        res.json({
-          success: true,
-          message: `Запрос обработан: ${aiResponse.data?.query || transcribedText}`,
-        });
-      } else {
-        // Неизвестное действие - показываем что AI распознал
+      } catch (error: any) {
         res.json({
           success: false,
-          error: `Не удалось распознать действие. AI вернул: "${aiResponse.action}". Распознанный текст: "${transcribedText}". Попробуйте переформулировать запрос.`,
+          error: error.message || `Не удалось распознать действие. Распознанный текст: "${transcribedText}"`,
         });
-        console.log(`[Voice AI] Unknown action: ${aiResponse.action}`, aiResponse);
       }
     } catch (error: any) {
       if (res.headersSent) return;
