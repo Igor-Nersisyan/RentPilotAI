@@ -203,8 +203,8 @@ ACTIONS:
 - "batch_add_property": when user wants to add MULTIPLE properties or test records
 - "update_payment": when user mentions payment was made, or status update for existing property
 - "update_field": when user wants to change ANY field value (rent, date, notes, address, tenant name, etc.)
-- "add_column": when user wants to add a new column to the spreadsheet
-- "delete_column": when user wants to remove a column from the spreadsheet
+- "add_column": Add a new column to the table
+- "delete_column": Delete a column from the table
 - "query": when user asks questions or requests information
 - "delete_property": when user asks to remove a property/tenant
 - "update_column": when user wants to update values in a column
@@ -325,7 +325,7 @@ For update column:
 }
 
 Examples:
-- "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
+- "Добавить объект по адресу Москва, ул. Ленина, 5, арендатор Петров, аренда 50000" → action: "add_property"
 - "Добавить 10 тестовых записей" → action: "batch_add_property"
 - "Иванов оплатил" → action: "update_payment"
 - "Повысь аренду у Елены до 80000" → action: "update_field", find Елена in table, field: "rentAmount", value: 80000
