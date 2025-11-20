@@ -71,19 +71,33 @@ export async function processTextWithAI(
             ).join('\n')}`
           : '';
 
+        // Вычисляем конкретные даты для примеров
+        const moscowDateObj = new Date(moscowDate + 'T00:00:00');
+        const tomorrow = new Date(moscowDateObj);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const yesterday = new Date(moscowDateObj);
+        yesterday.setDate(yesterday.getDate() - 1);
+        
         const systemPrompt = `Вы - ассистент для управления недвижимостью. Анализируйте запросы и извлекайте данные.
 
 ТЕКУЩЕЕ ВРЕМЯ (Москва): ${moscowTime}
 ДЕНЬ НЕДЕЛИ: ${weekday}
 СЕГОДНЯШНЯЯ ДАТА: ${moscowDate}
 
-Используйте эту информацию для обработки относительных временных меток:
-- "завтра" = ${moscowDate} + 1 день
-- "послезавтра" = ${moscowDate} + 2 дня
-- "вчера" = ${moscowDate} - 1 день
-- "позавчера" = ${moscowDate} - 2 дня
-- "через неделю" = ${moscowDate} + 7 дней
-- "в понедельник/вторник/..." = вычислите ближайший такой день
+КРИТИЧЕСКИ ВАЖНО - ВЫЧИСЛЕНИЕ ДАТ:
+Используйте ТОЛЬКО текущую дату ${moscowDate} как основу для всех вычислений.
+
+Относительные временные метки:
+- "сегодня" = ${moscowDate}
+- "вчера" = ${yesterday.toISOString().split('T')[0]} (${moscowDate} минус 1 день)
+- "позавчера" = ${moscowDate} минус 2 дня
+- "завтра" = ${tomorrow.toISOString().split('T')[0]} (${moscowDate} плюс 1 день)
+- "послезавтра" = ${moscowDate} плюс 2 дня
+- "через неделю" = ${moscowDate} плюс 7 дней
+
+ПРИМЕРЫ ВЫЧИСЛЕНИЯ ДАТ:
+Если пользователь говорит "вчера оплатила" и сегодня ${moscowDate}, то paymentDate = ${yesterday.toISOString().split('T')[0]}
+Если пользователь говорит "завтра оплатит" и сегодня ${moscowDate}, то paymentDate = ${tomorrow.toISOString().split('T')[0]}
 
 ${tableContext}
 
@@ -197,11 +211,15 @@ For payment update (extract tenant name and payment date, including relative dat
     "tenant": "string (extract from table context)",
     "address": "string (optional, alternative identifier)",
     "paymentStatus": "оплачено",
-    "paymentDate": "YYYY-MM-DD (calculate from relative date if needed, use current Moscow date context)"
+    "paymentDate": "YYYY-MM-DD (MUST calculate from relative date using ONLY moscowDate as base)"
   }
 }
 
-Example: "Елена вчера оплатила" → find "Елена" in table, paymentDate = moscowDate - 1 day
+CRITICAL EXAMPLES for date calculation:
+- If today is 2024-11-20 and user says "вчера оплатила" → paymentDate MUST be "2024-11-19"
+- If today is 2024-11-20 and user says "сегодня оплатила" → paymentDate MUST be "2024-11-20"
+- If today is 2024-11-20 and user says "позавчера оплатила" → paymentDate MUST be "2024-11-18"
+- NEVER use dates from past months/years unless explicitly stated by user!
 
 For field update (any field like rent amount, dates, notes, addresses, tenant names, etc.):
 {
