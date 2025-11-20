@@ -1165,31 +1165,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let addedCount = 0;
         const errors: string[] = [];
 
+        // Helper to find column value with better matching
+        const getColumnValue = (row: any, possibleNames: string[]) => {
+          // First try exact match (case-insensitive)
+          for (const key of Object.keys(row)) {
+            for (const name of possibleNames) {
+              if (key.toLowerCase() === name.toLowerCase()) {
+                const value = row[key];
+                return value !== null && value !== undefined && value !== '' ? value : undefined;
+              }
+            }
+          }
+          
+          // Then try partial match
+          for (const key of Object.keys(row)) {
+            for (const name of possibleNames) {
+              if (key.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(key.toLowerCase())) {
+                const value = row[key];
+                return value !== null && value !== undefined && value !== '' ? value : undefined;
+              }
+            }
+          }
+          
+          return undefined;
+        };
+
+        // Helper to parse date from Excel
+        const parseExcelDate = (value: any): string | undefined => {
+          if (!value) return undefined;
+          
+          // If it's already a string in YYYY-MM-DD format, return it
+          if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return value;
+          }
+          
+          // If it's a string in DD.MM.YYYY or DD/MM/YYYY format
+          if (typeof value === 'string') {
+            const match = value.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
+            if (match) {
+              const [, day, month, year] = match;
+              return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+            }
+          }
+          
+          // If it's an Excel serial date number (days since 1900-01-01)
+          if (typeof value === 'number') {
+            const excelEpoch = new Date(1900, 0, 1);
+            const daysOffset = value > 60 ? value - 2 : value - 1; // Excel leap year bug
+            const date = new Date(excelEpoch.getTime() + daysOffset * 24 * 60 * 60 * 1000);
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+          }
+          
+          return undefined;
+        };
+
         for (const row of data as any[]) {
           try {
-            // Try to extract property data from row
-            // Look for common column names (case-insensitive)
-            const getColumnValue = (possibleNames: string[]) => {
-              for (const name of possibleNames) {
-                for (const key of Object.keys(row)) {
-                  if (key.toLowerCase().includes(name.toLowerCase())) {
-                    return row[key];
-                  }
-                }
-              }
-              return undefined;
-            };
-
-            const address = getColumnValue(['адрес', 'address', 'объект', 'property']);
-            const tenant = getColumnValue(['арендатор', 'tenant', 'имя', 'name']);
-            const rentAmount = getColumnValue(['аренда', 'rent', 'сумма', 'amount', 'стоимость', 'цена']);
-            const paymentDueDate = getColumnValue(['дата оплаты', 'payment date', 'срок оплаты', 'оплата']);
-            const contractDate = getColumnValue(['дата договора', 'contract date', 'договор']);
-            const paymentStatus = getColumnValue(['статус', 'status']);
+            const address = getColumnValue(row, ['адрес', 'address', 'объект', 'property']);
+            const tenant = getColumnValue(row, ['арендатор', 'tenant', 'имя', 'name', 'фио']);
+            const rentAmount = getColumnValue(row, ['сумма аренды', 'аренда', 'rent', 'сумма', 'amount', 'стоимость', 'цена', 'платеж']);
+            const paymentDueDate = getColumnValue(row, ['дата оплаты', 'срок оплаты', 'оплата до', 'payment date', 'due date']);
+            const contractDate = getColumnValue(row, ['дата договора', 'договор от', 'contract date', 'дата контракта']);
+            const paymentStatus = getColumnValue(row, ['статус оплаты', 'статус', 'status', 'состояние']);
+            const lastPaymentDate = getColumnValue(row, ['последняя оплата', 'дата последней оплаты', 'last payment', 'оплачено']);
+            const notes = getColumnValue(row, ['примечания', 'заметки', 'notes', 'комментарий']);
 
             // Skip if no address or tenant
             if (!address && !tenant) {
               continue;
+            }
+
+            // Parse amount - handle various number formats
+            let parsedAmount = 0;
+            if (rentAmount !== undefined) {
+              const amountStr = String(rentAmount).replace(/\s/g, '').replace(',', '.');
+              const parsed = parseFloat(amountStr);
+              if (!isNaN(parsed)) {
+                parsedAmount = parsed;
+              }
+            }
+
+            // Parse dates
+            const parsedContractDate = parseExcelDate(contractDate);
+            const parsedPaymentDueDate = parseExcelDate(paymentDueDate);
+            const parsedLastPaymentDate = parseExcelDate(lastPaymentDate);
+
+            // Parse status
+            let parsedStatus = 'ожидается';
+            if (paymentStatus) {
+              const statusStr = String(paymentStatus).toLowerCase();
+              if (statusStr.includes('оплачен') || statusStr.includes('paid')) {
+                parsedStatus = 'оплачено';
+              } else if (statusStr.includes('просрочен') || statusStr.includes('overdue')) {
+                parsedStatus = 'просрочено';
+              }
             }
 
             await writePropertyWithMapping(
@@ -1199,10 +1271,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
               {
                 address: address?.toString() || "",
                 tenant: tenant?.toString() || "",
-                contractDate: contractDate?.toString() || new Date().toISOString().split('T')[0],
-                rentAmount: rentAmount ? parseFloat(rentAmount.toString()) : 0,
-                paymentDueDate: paymentDueDate?.toString() || new Date().toISOString().split('T')[0],
-                paymentStatus: paymentStatus?.toString() || "ожидается",
+                contractDate: parsedContractDate || new Date().toISOString().split('T')[0],
+                rentAmount: parsedAmount,
+                paymentDueDate: parsedPaymentDueDate || new Date().toISOString().split('T')[0],
+                paymentStatus: parsedStatus,
+                lastPaymentDate: parsedLastPaymentDate,
+                notes: notes?.toString(),
               }
             );
             addedCount++;
