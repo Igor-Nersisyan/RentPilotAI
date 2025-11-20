@@ -39,6 +39,12 @@ const BASE_CANONICAL_FIELDS = [
   { value: "notes", label: "Примечания (необязательно)" },
 ];
 
+// Available headers options including UNUSED
+const getHeaderOptions = (headers: string[]) => [
+  ...headers.filter((h) => h.toLowerCase() !== "id").map((h) => ({ value: h, label: h })),
+  { value: "UNUSED", label: "Не использовать" },
+];
+
 export function FieldMappingDialog({
   open,
   onOpenChange,
@@ -322,28 +328,40 @@ export function FieldMappingDialog({
               </div>
 
               <div className="space-y-3">
-                {headers
-                  .filter((header) => header.toLowerCase() !== "id")
-                  .map((header) => (
-                    <div key={header} className="grid grid-cols-2 gap-4 items-center">
-                      <Label className="text-sm font-medium">{header}</Label>
-                      <Select
-                        value={mapping[header] || ""}
-                        onValueChange={(value) => handleMappingChange(header, value)}
-                      >
-                        <SelectTrigger data-testid={`select-mapping-${header}`}>
-                          <SelectValue placeholder="Выберите поле" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {CANONICAL_FIELDS.map((field) => (
-                            <SelectItem key={field.value} value={field.value}>
-                              {field.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ))}
+                {CANONICAL_FIELDS.filter((field) => field.value !== "UNUSED").map((field) => (
+                  <div key={field.value} className="grid grid-cols-2 gap-4 items-center">
+                    <Label className="text-sm font-medium">{field.label}</Label>
+                    <Select
+                      value={
+                        Object.entries(mapping).find(([_, canonicalField]) => canonicalField === field.value)?.[0] || ""
+                      }
+                      onValueChange={(sheetHeader) => {
+                        // Remove old mapping for this canonical field
+                        const oldHeader = Object.entries(mapping).find(([_, cf]) => cf === field.value)?.[0];
+                        if (oldHeader) {
+                          const newMapping = { ...mapping };
+                          delete newMapping[oldHeader];
+                          setMapping(newMapping);
+                        }
+                        // Add new mapping
+                        if (sheetHeader && sheetHeader !== "UNUSED") {
+                          handleMappingChange(sheetHeader, field.value);
+                        }
+                      }}
+                    >
+                      <SelectTrigger data-testid={`select-mapping-${field.value}`}>
+                        <SelectValue placeholder="Выберите колонку" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getHeaderOptions(headers).map((header) => (
+                          <SelectItem key={header.value} value={header.value}>
+                            {header.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
 
                 {customFields.length > 0 && (
                   <>
