@@ -1199,17 +1199,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Process each Excel header and ensure column exists
         for (const excelHeader of excelHeaders) {
-          const canonicalField = aiMapping[excelHeader];
+          let canonicalField = aiMapping[excelHeader];
           
-          // Skip if AI marked as unused
-          if (canonicalField === "UNUSED") {
-            console.log(`[Excel] Skipping unused column: ${excelHeader}`);
-            continue;
+          // ВАЖНО: Если AI не смог замапить или назначил UNUSED, автоматически создаем custom поле
+          if (!canonicalField || canonicalField === "UNUSED") {
+            canonicalField = `custom_${excelHeader}`;
+            console.log(`[Excel] AI didn't map "${excelHeader}", creating custom field: ${canonicalField}`);
           }
 
           // Determine target column name in Google Sheets
           let targetHeader = excelHeader;
-          let finalCanonicalField = canonicalField || `custom_${excelHeader}`;
+          let finalCanonicalField = canonicalField;
 
           // Check if this canonical field is already mapped
           const existingMapping = Object.entries(validatedMapping).find(
