@@ -460,6 +460,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
               customFields,
             });
           }
+
+          // Update fieldMapping to include the new column
+          const updatedMapping = { ...validatedMapping };
+          updatedMapping[action.data.columnName] = `custom_${action.data.columnName}`;
+          await userSettingsStorage.updateFieldMapping(userId, updatedMapping);
+          
+          // Re-fetch validatedMapping for subsequent actions
+          const updatedSettings = await userSettingsStorage.getUserSettings(userId);
+          if (updatedSettings?.fieldMapping) {
+            Object.assign(validatedMapping, updatedSettings.fieldMapping);
+          }
           
           return `Колонка "${action.data.columnName}" успешно добавлена в таблицу`;
         }
