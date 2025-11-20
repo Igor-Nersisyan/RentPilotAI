@@ -1373,7 +1373,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (isPDF) {
         // Extract text from PDF
-        const pdfParse = (await import("pdf-parse")).default;
+        const pdfParse = require("pdf-parse");
         const pdfData = await pdfParse(req.file.buffer);
         const documentText = pdfData.text;
         
@@ -1437,6 +1437,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[Document Processing] AI result:`, aiResult);
 
       if (aiResult.documentType === "payment_receipt" && aiResult.data) {
+        // Ensure "Последняя оплата" column exists
+        const currentHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
+        if (!currentHeaders.includes("Последняя оплата")) {
+          console.log(`[Payment Receipt] Creating "Последняя оплата" column`);
+          await addColumnToSheet(accessToken, settings.spreadsheetId, "Последняя оплата");
+        }
+        
         // Find property and update payment status
         const properties = await readPropertiesWithMapping(
           accessToken,
