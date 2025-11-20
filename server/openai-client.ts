@@ -25,6 +25,7 @@ function isRateLimitError(error: any): boolean {
 }
 
 // Process text with AI and return structured response
+// Returns either single action or array of actions
 export async function processTextWithAI(
   message: string,
   fieldMapping?: Record<string, string>,
@@ -128,10 +129,18 @@ ${tableContext}
 7. "delete_column" - удаление колонки из таблицы
 8. "query" - общий вопрос
 
-Формат JSON:
+Формат JSON (одно действие):
 {
   "action": "...",
   "data": { ... }
+}
+
+Формат JSON (несколько действий):
+{
+  "actions": [
+    { "action": "add_column", "data": {...} },
+    { "action": "update_field", "data": {...} }
+  ]
 }
 
 Для update_field:
@@ -161,6 +170,13 @@ ${tableContext}
 "удалить с арендой 80000" → найти объект с rentAmount=80000, вернуть его tenant для удаления
 "добавь колонку количество жильцов" → action: "add_column", columnName: "Количество жильцов"
 "удали колонку примечания" → action: "delete_column", columnName: "Примечания"
+"добавь колонку количество жильцов и поставь всем по 1" → 
+{
+  "actions": [
+    { "action": "add_column", "data": { "columnName": "Количество жильцов", "columnType": "number" } },
+    { "action": "batch_update_field", "data": { "field": "Количество жильцов", "value": 1 } }
+  ]
+}
 `;
 
         const response = await openai.chat.completions.create({
@@ -252,6 +268,15 @@ For add column:
   "data": {
     "columnName": "string (название новой колонки)",
     "columnType": "text" | "number" | "date" (тип данных, по умолчанию text)
+  }
+}
+
+For batch update field (update same field for all properties):
+{
+  "action": "batch_update_field",
+  "data": {
+    "field": "field name (can be custom field)",
+    "value": "value to set for all properties"
   }
 }
 
