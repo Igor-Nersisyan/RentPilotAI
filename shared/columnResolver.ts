@@ -130,6 +130,7 @@ export function buildCanonicalToIndex(
 /**
  * Smart mapping of Excel columns to canonical fields
  * Attempts to match with standard fields first, creates custom_ only as fallback
+ * Preserves existing mappings for columns not in the current import
  */
 export function smartMapExcelColumns(
   excelColumns: string[],
@@ -138,27 +139,36 @@ export function smartMapExcelColumns(
   fieldMapping: FieldMapping;
   columnsToCreate: string[];
 } {
-  const fieldMapping: FieldMapping = {};
+  // Start with existing mapping to preserve all previous configurations
+  const fieldMapping: FieldMapping = { ...existingMapping };
   const columnsToCreate: string[] = [];
+  
+  // Track which canonical fields are already used (from existing mapping)
+  const usedCanonicalFields = new Set<string>(
+    Object.values(existingMapping).filter(v => !v.startsWith('custom_'))
+  );
 
   for (const excelCol of excelColumns) {
-    // First, check if there's already a mapping for this column
-    if (existingMapping[excelCol]) {
-      fieldMapping[excelCol] = existingMapping[excelCol];
+    // Skip if this column is already mapped
+    if (fieldMapping[excelCol]) {
+      console.log(`[Smart Mapping] "${excelCol}" → ${fieldMapping[excelCol]} (preserved)`);
       continue;
     }
 
     // Try to find a canonical field match
     const canonicalField = findCanonicalField(excelCol);
 
-    if (canonicalField) {
-      // Found a match with standard field
+    if (canonicalField && !usedCanonicalFields.has(canonicalField.canonical)) {
+      // Found a match with standard field that's not yet used
       fieldMapping[excelCol] = canonicalField.canonical;
+      usedCanonicalFields.add(canonicalField.canonical);
+      console.log(`[Smart Mapping] "${excelCol}" → ${canonicalField.canonical}`);
     } else {
-      // No match - create custom field
+      // No match or field already used - create custom field
       const customFieldName = `custom_${excelCol}`;
       fieldMapping[excelCol] = customFieldName;
       columnsToCreate.push(customFieldName);
+      console.log(`[Smart Mapping] "${excelCol}" → ${customFieldName} (custom)`);
     }
   }
 

@@ -10,6 +10,20 @@ The AI-powered Property Rental Management system automates property rental manag
 - **AI-driven Data Processing**: Handles natural language input (text and voice), document recognition (receipts, contracts), and automatically updates Google Sheets.
 - **Google Sheets OAuth Integration**: Securely connects to user-specific Google Sheets, allowing selection from available spreadsheets and automatic token management.
 
+## Recent Changes
+
+### November 20, 2025 - Intelligent Field Mapping System
+
+Implemented a unified column resolver system for flexible document imports:
+
+- **Canonical Field Registry**: Created `shared/columnResolver.ts` with standard fields (address, tenant, rentAmount, notes, etc.) and multilingual synonyms (Russian/English)
+- **Smart Column Mapping**: `smartMapExcelColumns` intelligently matches imported columns to standard fields before creating custom fields, reducing field duplication
+- **Unified Resolution**: `buildCanonicalToIndex` handles both sheet labels and canonical names consistently across all read/write operations
+- **Preserved Mappings**: Excel imports now preserve existing field mappings for columns not in the current import, preventing data loss during incremental imports
+- **AI Integration**: Updated `processExcelImportWithAI` to use smart mapping as first pass, with AI providing default values for missing required fields
+
+This system ensures "Заметки" maps to `notes` instead of `custom_Заметки`, and avoids incorrect mappings like "Тариф ЖКУ" to `rentAmount`.
+
 ## User Preferences
 
 - I prefer simple language.
