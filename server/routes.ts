@@ -474,7 +474,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Process with AI (передаём всю таблицу для контекста)
       const aiResult = await processTextWithAI(message, validatedMapping, properties);
 
-      console.log(`[AI Text] Received action: ${aiResult.action}`, JSON.stringify(aiResult).slice(0, 200));
+      console.log(`[AI Text] Received action: ${aiResult.action || 'multiple'}`, JSON.stringify(aiResult).slice(0, 200));
+
+      // Handle multiple actions
+      if (aiResult.actions && Array.isArray(aiResult.actions)) {
+        const results = [];
+        for (const actionItem of aiResult.actions) {
+          if (actionItem.action === "add_column" && actionItem.data) {
+            const { addColumnToSheet } = await import("./google-oauth");
+            await addColumnToSheet(
+              accessToken,
+              settings.spreadsheetId,
+              actionItem.data.columnName
+            );
+
+            const customFields = settings.customFields || [];
+            const fieldType = actionItem.data.columnType || "text";
+            if (!customFields.some(f => f.name === actionItem.data.columnName)) {
+              customFields.push({
+                name: actionItem.data.columnName,
+                type: fieldType as "text" | "number" | "date",
+              });
+              await userSettingsStorage.updateCustomFields(userId, customFields);
+            }
+            results.push(`Колонка "${actionItem.data.columnName}" добавлена`);
+          } else if (actionItem.action === "batch_update_field" && actionItem.data) {
+            // Update field for all properties
+            const properties = await readPropertiesWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping
+            );
+
+            for (let i = 0; i < properties.length; i++) {
+              const updateData: any = {};
+              updateData[actionItem.data.field] = actionItem.data.value;
+              await updatePropertyWithMapping(
+                accessToken,
+                settings.spreadsheetId,
+                validatedMapping,
+                i,
+                updateData
+              );
+            }
+            results.push(`Поле "${actionItem.data.field}" обновлено для всех объектов: ${actionItem.data.value}`);
+          }
+        }
+
+        const result: AIProcessingResult = {
+          success: true,
+          message: results.join('. '),
+        };
+        return res.json(result);
+      }
 
       // Handle different actions
       if (aiResult.action === "batch_add_property" && aiResult.entries && Array.isArray(aiResult.entries)) {
@@ -844,7 +896,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[Voice] 🤖 Processing with AI...`);
       const aiResponse = await processTextWithAI(transcribedText, validatedMapping, properties);
 
-      console.log(`[Voice AI] Received action: ${aiResponse.action}`, JSON.stringify(aiResponse).slice(0, 200));
+      console.log(`[Voice AI] Received action: ${aiResponse.action || 'multiple'}`, JSON.stringify(aiResponse).slice(0, 200));
+
+      // Handle multiple actions
+      if (aiResponse.actions && Array.isArray(aiResponse.actions)) {
+        const results = [];
+        for (const actionItem of aiResponse.actions) {
+          if (actionItem.action === "add_column" && actionItem.data) {
+            const { addColumnToSheet } = await import("./google-oauth");
+            await addColumnToSheet(
+              accessToken,
+              settings.spreadsheetId,
+              actionItem.data.columnName
+            );
+
+            const customFields = settings.customFields || [];
+            const fieldType = actionItem.data.columnType || "text";
+            if (!customFields.some(f => f.name === actionItem.data.columnName)) {
+              customFields.push({
+                name: actionItem.data.columnName,
+                type: fieldType as "text" | "number" | "date",
+              });
+              await userSettingsStorage.updateCustomFields(userId, customFields);
+            }
+            results.push(`Колонка "${actionItem.data.columnName}" добавлена`);
+          } else if (actionItem.action === "batch_update_field" && actionItem.data) {
+            // Update field for all properties
+            const properties = await readPropertiesWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping
+            );
+
+            for (let i = 0; i < properties.length; i++) {
+              const updateData: any = {};
+              updateData[actionItem.data.field] = actionItem.data.value;
+              await updatePropertyWithMapping(
+                accessToken,
+                settings.spreadsheetId,
+                validatedMapping,
+                i,
+                updateData
+              );
+            }
+            results.push(`Поле "${actionItem.data.field}" обновлено для всех объектов: ${actionItem.data.value}`);
+          }
+        }
+
+        return res.json({
+          success: true,
+          message: results.join('. '),
+        });
+      }
 
       if (aiResponse.action === "batch_add_property" && aiResponse.entries && Array.isArray(aiResponse.entries)) {
         // Массовое добавление объектов
@@ -1131,7 +1234,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Добавляем кастомное поле в настройки пользователя
         const customFields = settings.customFields || [];
         const fieldType = aiResponse.data.columnType || "text";
-        if (!customFields.some(f => f.name === aiResult.data.columnName)) {
+        if (!customFields.some(f => f.name === aiResponse.data.columnName)) {
           customFields.push({
             name: aiResponse.data.columnName,
             type: fieldType as "text" | "number" | "date",
