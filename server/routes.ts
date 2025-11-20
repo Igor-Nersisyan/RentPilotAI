@@ -319,6 +319,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create new property (with dynamic field mapping)
+  app.post("/api/properties", async (req, res) => {
+    try {
+      const userId = (req.query.userId as string) || "demo-user";
+      const propertyData = req.body;
+
+      console.log(`[Properties] Creating property for user ${userId}`);
+      console.log(`[Properties] Property data:`, propertyData);
+
+      const userSettings = await getUserSettingsWithToken(userId);
+
+      if (!userSettings) {
+        console.log(`[Properties] No user settings found for ${userId}`);
+        return res.status(401).json({ 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
+      }
+
+      const { settings, accessToken } = userSettings;
+
+      if (!settings.spreadsheetId) {
+        console.log(`[Properties] No spreadsheet selected for ${userId}`);
+        return res.status(400).json({ 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+
+      console.log(`[Properties] Using spreadsheet: ${settings.spreadsheetId}`);
+
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        console.log(`[Properties] Field mapping validation failed:`, error);
+        return res.status(400).json({ 
+          error: error || "Настройте соответствие полей в настройках приложения" 
+        });
+      }
+
+      // Convert Property to SheetProperty format (without id)
+      const sheetProperty: Omit<SheetProperty, "id"> = {
+        address: propertyData.address || "",
+        tenant: propertyData.tenant || "",
+        contractDate: propertyData.contractDate || "",
+        rentAmount: propertyData.rentAmount || 0,
+        paymentDueDate: propertyData.paymentDueDate || "",
+        paymentStatus: propertyData.paymentStatus || "pending",
+        lastPaymentDate: propertyData.lastPaymentDate,
+        notes: propertyData.notes,
+        customFields: propertyData.customFields,
+      };
+
+      // Write to Google Sheets
+      await writePropertyWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping,
+        sheetProperty
+      );
+
+      console.log(`[Properties] Property created successfully`);
+
+      res.json({ success: true, message: "Объект создан" });
+    } catch (error: any) {
+      console.error("[Properties] Error creating property:", error);
+      console.error("[Properties] Error stack:", error.stack);
+
+      res.status(500).json({ 
+        error: "Не удалось создать объект",
+        details: error.message
+      });
+    }
+  });
+
   // Update property
   app.put("/api/properties/:id", async (req, res) => {
     try {
