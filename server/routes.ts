@@ -635,7 +635,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // 2. Обрабатываем текст через OpenAI как обычный текстовый ввод
       const aiResponse = await processTextWithAI(transcribedText);
 
-      if (aiResponse.action === "add_property") {
+      console.log(`[Voice AI] Received action: ${aiResponse.action}`, JSON.stringify(aiResponse).slice(0, 200));
+
+      if (aiResponse.action === "batch_add_property" && aiResponse.entries && Array.isArray(aiResponse.entries)) {
+        // Массовое добавление объектов
+        let addedCount = 0;
+        for (const entry of aiResponse.entries) {
+          await writePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping,
+            {
+              address: entry.address || "",
+              tenant: entry.tenant || "",
+              contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
+              rentAmount: entry.rentAmount || 0,
+              paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
+              paymentStatus: entry.paymentStatus || "ожидается",
+              lastPaymentDate: entry.lastPaymentDate,
+              notes: entry.notes,
+            }
+          );
+          addedCount++;
+        }
+        
+        res.json({
+          success: true,
+          message: `Добавлено объектов: ${addedCount}`,
+        });
+      } else if (aiResponse.action === "add_property" && aiResponse.data) {
         await writePropertyWithMapping(
           accessToken,
           settings.spreadsheetId,
@@ -656,7 +684,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: true,
           message: `Новый объект добавлен: ${aiResponse.data.address}`,
         });
-      } else if (aiResponse.action === "update_payment") {
+      } else if (aiResponse.action === "update_payment" && aiResponse.data) {
         const properties = await readPropertiesWithMapping(
           accessToken,
           settings.spreadsheetId,
@@ -693,11 +721,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
             error: "Объект не найден",
           });
         }
-      } else {
+      } else if (aiResponse.action === "query") {
         res.json({
           success: true,
-          message: `Запрос обработан. Распознано: "${transcribedText}"`,
+          message: `Запрос обработан: ${aiResponse.data?.query || transcribedText}`,
         });
+      } else {
+        // Неизвестное действие - показываем что AI распознал
+        res.json({
+          success: false,
+          error: `Не удалось распознать действие. AI вернул: "${aiResponse.action}". Распознанный текст: "${transcribedText}". Попробуйте переформулировать запрос.`,
+        });
+        console.log(`[Voice AI] Unknown action: ${aiResponse.action}`, aiResponse);
       }
     } catch (error: any) {
       if (res.headersSent) return;
