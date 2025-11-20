@@ -53,29 +53,68 @@ ${schemaDescription}
 Determine the user's intent and return JSON:
 
 ACTIONS:
-- "add_property": when user wants to add/create a new property
+- "add_property": when user wants to add ONE new property
+- "batch_add_property": when user wants to add MULTIPLE properties or test records
 - "update_payment": when user mentions payment was made, or status update for existing property
 - "query": when user asks questions or requests information
 
 Return JSON with this structure:
+
+For single property (action: "add_property"):
 {
-  "action": "add_property" | "update_payment" | "query",
+  "action": "add_property",
   "data": {
-    "address": "string (required for add_property/update_payment)",
-    "tenant": "string (required for add_property/update_payment)",
-    "contractDate": "YYYY-MM-DD (for add_property)",
-    "rentAmount": number (for add_property/update_payment),
-    "paymentDueDate": "YYYY-MM-DD (for add_property)",
-    "paymentStatus": "оплачено" | "просрочено" | "ожидается" (for update_payment/add_property),
-    "notes": "string (optional)",
-    "query": "string (for query action)"
+    "address": "string",
+    "tenant": "string",
+    "contractDate": "YYYY-MM-DD",
+    "rentAmount": number,
+    "paymentDueDate": "YYYY-MM-DD",
+    "paymentStatus": "оплачено" | "просрочено" | "ожидается",
+    "notes": "string (optional)"
+  }
+}
+
+For multiple properties (action: "batch_add_property"):
+{
+  "action": "batch_add_property",
+  "entries": [
+    {
+      "address": "string",
+      "tenant": "string",
+      "contractDate": "YYYY-MM-DD",
+      "rentAmount": number,
+      "paymentDueDate": "YYYY-MM-DD",
+      "paymentStatus": "оплачено" | "просрочено" | "ожидается",
+      "notes": "string (optional)"
+    }
+  ]
+}
+
+For payment update:
+{
+  "action": "update_payment",
+  "data": {
+    "address": "string",
+    "tenant": "string",
+    "paymentStatus": "оплачено"
+  }
+}
+
+For query:
+{
+  "action": "query",
+  "data": {
+    "query": "string"
   }
 }
 
 Examples:
 - "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
-- "Иванов оплатил" / "Платеж от Иванова получен" → action: "update_payment"
-- "Сколько объектов?" / "Какие есть должники?" → action: "query"`,
+- "Добавить 10 тестовых записей" / "Вставить несколько объектов" → action: "batch_add_property" with realistic test data
+- "Иванов оплатил" → action: "update_payment"
+- "Сколько объектов?" → action: "query"
+
+IMPORTANT: When user asks for multiple/test records, use "batch_add_property" and generate realistic Russian addresses, tenant names, and varying rent amounts (30000-150000).`,
             },
             { role: "user", content: message },
           ],
@@ -83,20 +122,7 @@ Examples:
         });
 
         const content = response.choices[0]?.message?.content || "{}";
-        // Modified to handle array of entries or single object
-        let parsedContent = JSON.parse(content);
-        if (parsedContent.entries && Array.isArray(parsedContent.entries)) {
-          // Assuming the 'entries' field contains an array of objects, and we need to extract one.
-          // If multiple entries are expected to be processed, this logic might need adjustment.
-          // For now, taking the first entry as the primary result if 'entries' exists.
-          if (parsedContent.entries.length > 0) {
-            return parsedContent.entries[0];
-          } else {
-            return {}; // Return empty object if entries array is empty
-          }
-        } else {
-          return parsedContent; // Return as is if not an array of entries
-        }
+        return JSON.parse(content);
       } catch (error: any) {
         if (isRateLimitError(error)) {
           throw error; // Will be retried
