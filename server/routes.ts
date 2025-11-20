@@ -1372,9 +1372,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isPDF = req.file.mimetype === "application/pdf";
       
       if (isPDF) {
-        // Extract text from PDF
-        const pdfParse = await import("pdf-parse");
-        const pdfData = await (pdfParse.default || pdfParse)(req.file.buffer);
+        // Extract text from PDF using require for CommonJS compatibility
+        const { createRequire } = await import("module");
+        const require = createRequire(import.meta.url);
+        const pdfParse = require("pdf-parse");
+        const pdfData = await pdfParse(req.file.buffer);
         const documentText = pdfData.text;
         
         console.log(`[PDF Processing] Extracted ${documentText.length} characters from PDF`);
