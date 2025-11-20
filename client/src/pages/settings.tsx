@@ -1,4 +1,4 @@
-import { Settings as SettingsIcon, Sheet, Database, Plus, Trash2, List } from "lucide-react";
+import { Settings as SettingsIcon, Sheet, Database, Plus, Trash2, List, FileSpreadsheet } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,28 @@ export default function SettingsPage() {
     },
     onError: () => {
       toast({ title: "Ошибка удаления поля", variant: "destructive" });
+    },
+  });
+
+  const createTemplateMutation = useMutation({
+    mutationFn: async () => {
+      const userId = userSettings?.userId || "demo-user";
+      return apiRequest("POST", `/api/google-sheets/create-template/${userId}`, {});
+    },
+    onSuccess: (data: { id: string; name: string; url: string }) => {
+      const userId = userSettings?.userId || "demo-user";
+      queryClient.invalidateQueries({ queryKey: [`/api/google-sheets/list/${userId}`] });
+      toast({
+        title: "Таблица создана!",
+        description: `Создана таблица "${data.name}". Теперь выберите её для подключения.`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ошибка создания таблицы",
+        description: "Не удалось создать шаблонную таблицу",
+        variant: "destructive",
+      });
     },
   });
 
@@ -155,6 +177,40 @@ export default function SettingsPage() {
                     с помощью AI. Вы сможете скорректировать маппинг вручную, если потребуется.
                   </p>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-template-creation">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
+                <CardTitle>Создать таблицу по шаблону</CardTitle>
+              </div>
+              <CardDescription>
+                Создайте новую Google Sheets таблицу с готовой структурой колонок для управления арендой
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="text-sm text-muted-foreground space-y-2">
+                  <p>Будет создана таблица со следующими колонками:</p>
+                  <ul className="list-disc list-inside pl-2 space-y-1">
+                    <li>ID, Address, Tenant</li>
+                    <li>Contract Date, Rent Amount</li>
+                    <li>Payment Due Date, Payment Status</li>
+                    <li>Last Payment, Notes</li>
+                  </ul>
+                </div>
+                <Button
+                  data-testid="button-create-template"
+                  onClick={() => createTemplateMutation.mutate()}
+                  disabled={createTemplateMutation.isPending}
+                  className="w-full"
+                >
+                  <FileSpreadsheet className="h-4 w-4 mr-2" />
+                  {createTemplateMutation.isPending ? "Создание..." : "Создать таблицу"}
+                </Button>
               </div>
             </CardContent>
           </Card>

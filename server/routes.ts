@@ -17,6 +17,7 @@ import {
   readPropertiesWithMapping,
   writePropertyWithMapping,
   updatePropertyWithMapping,
+  createTemplateSpreadsheet,
   type SheetProperty,
 } from "./google-oauth";
 import { 
@@ -863,6 +864,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error listing spreadsheets:", error);
       res.status(500).json({ error: error.message || "Failed to list spreadsheets" });
+    }
+  });
+
+  // Create template spreadsheet
+  app.post("/api/google-sheets/create-template/:userId", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const settings = await userSettingsStorage.getUserSettings(userId);
+
+      if (!settings?.oauthTokens?.access_token) {
+        console.log(`[Template] User ${userId} not authenticated`);
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Check if token is expired and refresh if needed
+      let accessToken = settings.oauthTokens.access_token;
+      if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
+        if (settings.oauthTokens.refresh_token) {
+          console.log(`[Template] Refreshing expired token for user ${userId}`);
+          const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
+          
+          accessToken = newTokens.access_token!;
+          
+          await userSettingsStorage.updateOAuthTokens(userId, {
+            access_token: accessToken,
+            refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
+            expiry_date: newTokens.expiry_date || undefined,
+          });
+          
+          console.log(`[Template] Token refreshed for user ${userId}`);
+        } else {
+          return res.status(401).json({ error: "Token expired and no refresh token available" });
+        }
+      }
+
+      const spreadsheet = await createTemplateSpreadsheet(accessToken);
+      console.log(`[Template] Created template spreadsheet ${spreadsheet.id} for user ${userId}`);
+      
+      res.json(spreadsheet);
+    } catch (error: any) {
+      console.error("Error creating template spreadsheet:", error);
+      res.status(500).json({ error: error.message || "Failed to create template spreadsheet" });
     }
   });
 

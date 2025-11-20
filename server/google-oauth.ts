@@ -318,3 +318,62 @@ export async function updatePropertyWithMapping(
     requestBody: { values: [updatedRow] },
   });
 }
+
+export async function createTemplateSpreadsheet(accessToken: string): Promise<{ id: string; name: string; url: string }> {
+  const oauth2Client = getOAuth2Client();
+  oauth2Client.setCredentials({ access_token: accessToken });
+
+  const sheets = google.sheets({ version: "v4", auth: oauth2Client });
+
+  const templateHeaders = [
+    "ID",
+    "Address",
+    "Tenant",
+    "Contract Date",
+    "Rent Amount",
+    "Payment Due Date",
+    "Payment Status",
+    "Last Payment",
+    "Notes",
+  ];
+
+  const response = await sheets.spreadsheets.create({
+    requestBody: {
+      properties: {
+        title: `Аренда помещений - ${new Date().toLocaleDateString("ru-RU")}`,
+      },
+      sheets: [
+        {
+          properties: {
+            title: "Properties",
+          },
+          data: [
+            {
+              rowData: [
+                {
+                  values: templateHeaders.map((header) => ({
+                    userEnteredValue: { stringValue: header },
+                    userEnteredFormat: {
+                      textFormat: { bold: true },
+                      backgroundColor: { red: 0.9, green: 0.9, blue: 0.9 },
+                    },
+                  })),
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  const spreadsheetId = response.data.spreadsheetId!;
+  const spreadsheetUrl = response.data.spreadsheetUrl!;
+  const spreadsheetTitle = response.data.properties?.title || "Аренда помещений";
+
+  return {
+    id: spreadsheetId,
+    name: spreadsheetTitle,
+    url: spreadsheetUrl,
+  };
+}
