@@ -37,7 +37,7 @@ const CANONICAL_FIELDS = [
   { value: "paymentStatus", label: "Статус оплаты" },
   { value: "lastPaymentDate", label: "Последняя оплата" },
   { value: "notes", label: "Примечания" },
-  { value: "UNUSED", label: "Не использовать" },
+  { value: "UNUSED", label: "Не использовать (дополнительная колонка)" },
 ];
 
 export function FieldMappingDialog({
@@ -211,7 +211,10 @@ export function FieldMappingDialog({
         <DialogHeader>
           <DialogTitle>Настройка соответствия полей</DialogTitle>
           <DialogDescription>
-            Укажите, какие колонки вашей таблицы соответствуют полям системы
+            Укажите, какие колонки вашей таблицы соответствуют полям системы.
+            <br />
+            <strong>Примечание:</strong> ID объектов генерируется автоматически из номера строки таблицы.
+            Дополнительные колонки можно пометить как "Не использовать".
           </DialogDescription>
         </DialogHeader>
 

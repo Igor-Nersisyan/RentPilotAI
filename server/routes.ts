@@ -1021,11 +1021,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Address is required" });
       }
 
-      // Use Nominatim API for geocoding (free OpenStreetMap service)
-      const encodedAddress = encodeURIComponent(address);
-      const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1`;
+      // Try exact address first
+      let encodedAddress = encodeURIComponent(address + ", Россия");
+      let nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
       
-      const response = await fetch(nominatimUrl, {
+      let response = await fetch(nominatimUrl, {
         headers: {
           "User-Agent": "RentalManagement/1.0"
         }
@@ -1035,11 +1035,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         throw new Error(`Nominatim API returned ${response.status}`);
       }
 
-      const data = await response.json();
+      let data = await response.json();
+      
+      // Fallback: try city only if exact address not found
+      if (data.length === 0) {
+        // Extract city name from address (usually after comma)
+        const parts = address.split(',').map(p => p.trim());
+        const cityGuess = parts.find(p => 
+          !p.match(/^\d/) && // not starting with number
+          !p.match(/^ул\.|^пр\.|^пер\.|^наб\./i) && // not street prefix
+          p.length > 2
+        );
+        
+        if (cityGuess) {
+          console.log(`[Geocode] Exact address not found, trying city: ${cityGuess}`);
+          encodedAddress = encodeURIComponent(cityGuess + ", Россия");
+          nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
+          
+          response = await fetch(nominatimUrl, {
+            headers: {
+              "User-Agent": "RentalManagement/1.0"
+            }
+          });
+          
+          if (response.ok) {
+            data = await response.json();
+          }
+        }
+      }
       
       if (data.length === 0) {
         return res.status(404).json({ 
-          error: "Адрес не найден",
+          error: "Адрес не найден. Попробуйте указать адрес в формате: ул. Название, номер дома, Город",
           address 
         });
       }
