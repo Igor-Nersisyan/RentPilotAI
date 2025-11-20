@@ -428,6 +428,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               rentAmount: entry.rentAmount || 0,
               paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
               paymentStatus: entry.paymentStatus || "ожидается",
+              lastPaymentDate: entry.lastPaymentDate,
               notes: entry.notes,
             }
           );
@@ -451,6 +452,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             rentAmount: aiResult.data.rentAmount || 0,
             paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
             paymentStatus: aiResult.data.paymentStatus || "ожидается",
+            lastPaymentDate: aiResult.data.lastPaymentDate,
             notes: aiResult.data.notes,
           }
         );

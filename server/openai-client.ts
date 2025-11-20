@@ -70,6 +70,7 @@ For single property (action: "add_property"):
     "rentAmount": number,
     "paymentDueDate": "YYYY-MM-DD",
     "paymentStatus": "оплачено" | "просрочено" | "ожидается",
+    "lastPaymentDate": "YYYY-MM-DD (optional, if payment was made)",
     "notes": "string (optional)"
   }
 }
@@ -85,6 +86,7 @@ For multiple properties (action: "batch_add_property"):
       "rentAmount": number,
       "paymentDueDate": "YYYY-MM-DD",
       "paymentStatus": "оплачено" | "просрочено" | "ожидается",
+      "lastPaymentDate": "YYYY-MM-DD (optional, if payment was made)",
       "notes": "string (optional)"
     }
   ]
