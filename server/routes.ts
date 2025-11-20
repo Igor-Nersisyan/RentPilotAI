@@ -148,6 +148,62 @@ async function getUserSettingsWithToken(userId: string) {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
+  // Delete property
+  app.delete("/api/properties/:propertyId", async (req, res) => {
+    try {
+      const { propertyId } = req.params;
+      const userId = (req.query.userId as string) || "demo-user";
+      
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (!userSettings) {
+        return res.status(401).json({ 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
+      }
+      
+      const { settings, accessToken } = userSettings;
+      
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+      
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
+      }
+      
+      // Get all properties to find the row index
+      const properties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping
+      );
+      
+      const propertyIndex = properties.findIndex(p => p.id === propertyId);
+      
+      if (propertyIndex === -1) {
+        return res.status(404).json({ error: "Объект не найден" });
+      }
+      
+      // Delete the row from Google Sheets
+      await deletePropertyWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        propertyIndex
+      );
+      
+      res.json({ success: true, message: "Объект удален" });
+    } catch (error: any) {
+      if (res.headersSent) return;
+      console.error("Error deleting property:", error);
+      res.status(500).json({ error: error.message || "Failed to delete property" });
+    }
+  });
+
   // Get all properties (with dynamic field mapping)
   app.get("/api/properties", async (req, res) => {
     try {

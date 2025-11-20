@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { queryClient } from "@/lib/queryClient";
 import { PropertyDialog } from "@/components/property-dialog";
 import { CustomFieldsManager } from "@/components/custom-fields-manager";
+import { useToast } from "@/hooks/use-toast";
 
 interface Property {
   id: string;
@@ -34,10 +35,42 @@ interface Property {
 export default function PropertiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const { toast } = useToast();
 
   const { data: properties, isLoading, error, refetch } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
     refetchInterval: 30000, // Auto-refresh every 30 seconds
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (propertyId: string) => {
+      const response = await fetch(`/api/properties/${propertyId}?userId=demo-user`, {
+        method: "DELETE",
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Не удалось удалить объект");
+      }
+      
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
+      toast({
+        title: "Объект удален",
+        description: "Объект успешно удален из таблицы",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   const handleRefresh = () => {
@@ -53,6 +86,12 @@ export default function PropertiesPage() {
   const handleEditProperty = (property: Property) => {
     setSelectedProperty(property);
     setDialogOpen(true);
+  };
+
+  const handleDeleteProperty = (propertyId: string) => {
+    if (confirm("Вы уверены, что хотите удалить этот объект?")) {
+      deleteMutation.mutate(propertyId);
+    }
   };
 
   const getPaymentStatusBadge = (status: string) => {
@@ -227,14 +266,26 @@ export default function PropertiesPage() {
                         {property.notes || "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleEditProperty(property)}
-                          data-testid={`button-edit-${property.id}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleEditProperty(property)}
+                            data-testid={`button-edit-${property.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleDeleteProperty(property.id)}
+                            disabled={deleteMutation.isPending}
+                            data-testid={`button-delete-${property.id}`}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

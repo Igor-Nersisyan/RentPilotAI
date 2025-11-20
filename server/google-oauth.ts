@@ -319,6 +319,36 @@ export async function updatePropertyWithMapping(
   });
 }
 
+/**
+ * Delete a property from Google Sheets with dynamic field mapping
+ */
+export async function deletePropertyWithMapping(
+  accessToken: string,
+  spreadsheetId: string,
+  rowIndex: number
+): Promise<void> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Delete the row (rowIndex + 2 because of 1-based indexing and header row)
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          deleteDimension: {
+            range: {
+              sheetId: 0,
+              dimension: "ROWS",
+              startIndex: rowIndex + 1, // +1 for header row
+              endIndex: rowIndex + 2, // +2 to delete one row
+            },
+          },
+        },
+      ],
+    },
+  });
+}
+
 export async function createTemplateSpreadsheet(accessToken: string): Promise<{ id: string; name: string; url: string }> {
   const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials({ access_token: accessToken });
