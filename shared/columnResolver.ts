@@ -51,7 +51,7 @@ export const CANONICAL_FIELDS: CanonicalField[] = [
   {
     canonical: "lastPaymentDate",
     type: "date",
-    synonyms: ["lastPaymentDate", "Last Payment Date", "Дата последнего платежа", "Последний платёж"],
+    synonyms: ["lastPaymentDate", "Last Payment Date", "Дата последнего платежа", "Последний платёж", "Последняя оплата"],
   },
   {
     canonical: "notes",

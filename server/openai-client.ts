@@ -678,6 +678,14 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
           return `${year}-${month}-${day}`;
         };
 
+        // Helper to detect if a value looks like an Excel date
+        const looksLikeExcelDate = (value: any): boolean => {
+          return typeof value === 'number' && value > 40000 && value < 60000;
+        };
+
+        // Import canonical fields to check field types
+        const { findCanonicalField } = await import("@shared/columnResolver");
+
         // Prepare all rows for batch import
         const rowsToInsert: any[] = [];
         const errors: string[] = [];
@@ -698,9 +706,16 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
               
               if (typeof canonicalField === 'string' && canonicalField.startsWith('custom_')) {
                 const customFieldName = canonicalField.replace('custom_', '');
-                propertyData.customFields[customFieldName] = value !== undefined ? String(value) : '';
+                
+                // Check if original column was a date field
+                const canonicalFieldInfo = findCanonicalField(fileCol);
+                const shouldConvertDate = canonicalFieldInfo?.type === 'date' || looksLikeExcelDate(value);
+                
+                propertyData.customFields[customFieldName] = shouldConvertDate 
+                  ? convertExcelDate(value)
+                  : (value !== undefined ? String(value) : '');
               } else if (value !== undefined) {
-                // Convert Excel dates to readable format
+                // Convert Excel dates to readable format for standard fields
                 const isDateField = ['contractDate', 'paymentDueDate', 'lastPaymentDate'].includes(canonicalField as string);
                 propertyData[canonicalField as string] = isDateField ? convertExcelDate(value) : value;
               }
