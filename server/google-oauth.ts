@@ -380,9 +380,36 @@ export async function addColumnToSheet(
     return;
   }
 
-  // Add new column at the end
-  const newColumnLetter = String.fromCharCode(65 + headers.length);
+  // Get sheet metadata to find the sheetId
+  const sheetMetadata = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheetId = sheetMetadata.data.sheets?.[0]?.properties?.sheetId;
 
+  if (sheetId === undefined) {
+    throw new Error('Sheet ID не найден');
+  }
+
+  // First, insert a new column at the end using batchUpdate
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          insertDimension: {
+            range: {
+              sheetId: sheetId,
+              dimension: 'COLUMNS',
+              startIndex: headers.length,
+              endIndex: headers.length + 1,
+            },
+          },
+        },
+      ],
+    },
+  });
+
+  // Then, set the header value for the new column
+  const newColumnLetter = String.fromCharCode(65 + headers.length);
+  
   await sheets.spreadsheets.values.update({
     spreadsheetId,
     range: `${newColumnLetter}1`,
