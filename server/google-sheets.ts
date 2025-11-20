@@ -7,7 +7,7 @@ async function getAccessToken() {
   if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
     return connectionSettings.settings.access_token;
   }
-  
+
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY 
     ? 'repl ' + process.env.REPL_IDENTITY 
@@ -68,14 +68,14 @@ export interface SheetProperty {
 
 export async function readPropertiesFromSheet(spreadsheetId: string = SPREADSHEET_ID): Promise<SheetProperty[]> {
   const sheets = await getUncachableGoogleSheetClient();
-  
+
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
     range: 'Объекты!A2:I', // Reading from row 2 onwards (skipping headers)
   });
 
   const rows = response.data.values || [];
-  
+
   return rows.map((row, index) => ({
     id: row[0] || String(index + 1),
     address: row[1] || '',
@@ -94,11 +94,11 @@ export async function writePropertyToSheet(
   spreadsheetId: string = SPREADSHEET_ID
 ): Promise<void> {
   const sheets = await getUncachableGoogleSheetClient();
-  
+
   // Get current data to find next ID
   const properties = await readPropertiesFromSheet(spreadsheetId);
   const nextId = String(properties.length + 1);
-  
+
   const values = [[
     nextId,
     property.address,
@@ -122,34 +122,62 @@ export async function writePropertyToSheet(
 export async function updatePropertyInSheet(
   rowIndex: number,
   property: Partial<SheetProperty>,
-  spreadsheetId: string = SPREADSHEET_ID
+  spreadsheetId: string = SPREADSHEET_ID,
+  fieldMapping?: Record<string, string>
 ): Promise<void> {
   const sheets = await getUncachableGoogleSheetClient();
-  
+
+  // Get header row to determine column mapping
+  const headerResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: 'Объекты!1:1',
+  });
+
+  const headers = headerResponse.data.values?.[0] || [];
+
   // Read current row
   const currentData = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: `Объекты!A${rowIndex + 2}:I${rowIndex + 2}`,
+    range: `Объекты!${rowIndex + 2}:${rowIndex + 2}`,
   });
 
   const currentRow = currentData.data.values?.[0] || [];
-  
-  // Merge with updates
-  const updatedRow = [
-    property.id !== undefined ? property.id : currentRow[0],
-    property.address !== undefined ? property.address : currentRow[1],
-    property.tenant !== undefined ? property.tenant : currentRow[2],
-    property.contractDate !== undefined ? property.contractDate : currentRow[3],
-    property.rentAmount !== undefined ? property.rentAmount : currentRow[4],
-    property.paymentDueDate !== undefined ? property.paymentDueDate : currentRow[5],
-    property.paymentStatus !== undefined ? property.paymentStatus : currentRow[6],
-    property.lastPaymentDate !== undefined ? property.lastPaymentDate : currentRow[7],
-    property.notes !== undefined ? property.notes : currentRow[8],
-  ];
+
+  // Create mapping from property fields to column indices
+  const reverseMapping: Record<string, number> = {};
+
+  if (fieldMapping) {
+    Object.entries(fieldMapping).forEach(([sheetHeader, propertyField]) => {
+      const columnIndex = headers.indexOf(sheetHeader);
+      if (columnIndex !== -1) {
+        // Remove 'custom_' prefix if present
+        const cleanField = propertyField.startsWith('custom_') 
+          ? propertyField.substring(7) 
+          : propertyField;
+        reverseMapping[cleanField] = columnIndex;
+      }
+    });
+  }
+
+  // Build updated row based on current data
+  const updatedRow = [...currentRow];
+
+  // Update each field if provided
+  Object.entries(property).forEach(([key, value]) => {
+    const columnIndex = reverseMapping[key];
+    if (columnIndex !== undefined && value !== undefined) {
+      updatedRow[columnIndex] = value;
+    }
+  });
+
+  // Ensure row has enough columns
+  while (updatedRow.length < headers.length) {
+    updatedRow.push('');
+  }
 
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: `Объекты!A${rowIndex + 2}:I${rowIndex + 2}`,
+    range: `Объекты!A${rowIndex + 2}:${String.fromCharCode(65 + headers.length - 1)}${rowIndex + 2}`,
     valueInputOption: 'RAW',
     requestBody: { values: [updatedRow] },
   });

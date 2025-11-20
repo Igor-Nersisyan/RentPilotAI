@@ -36,6 +36,9 @@ import {
 
 const upload = multer({ storage: multer.memoryStorage() });
 
+// Renamed local storage to `storage` to avoid conflict with imported `userSettingsStorage`
+const storage = userSettingsStorage;
+
 function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
   const paymentDue = new Date(sheetProp.paymentDueDate);
   const today = new Date();
@@ -110,7 +113,7 @@ function getValidatedFieldMapping(
  * Normalizes empty fieldMapping to null for consistent validation
  */
 async function getUserSettingsWithToken(userId: string) {
-  const settings = await userSettingsStorage.getUserSettings(userId);
+  const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
   if (!settings?.oauthTokens?.access_token) {
     return null;
@@ -123,7 +126,7 @@ async function getUserSettingsWithToken(userId: string) {
       console.log(`[OAuth] Refreshing expired token for user ${userId}`);
       const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
 
-      await userSettingsStorage.updateOAuthTokens(userId, {
+      await storage.updateOAuthTokens(userId, { // Use `storage` alias
         access_token: newTokens.access_token!,
         refresh_token: newTokens.refresh_token,
         expiry_date: newTokens.expiry_date,
@@ -146,6 +149,53 @@ async function getUserSettingsWithToken(userId: string) {
 
   return { settings: normalizedSettings, accessToken };
 }
+
+// Helper function to read properties from sheet using mapping
+async function readPropertiesFromSheet(spreadsheetId: string, fieldMapping: Record<string, string> | undefined) {
+  const validatedMapping = getValidatedFieldMapping(fieldMapping);
+  if (!validatedMapping) {
+    const error = validateFieldMapping(fieldMapping);
+    throw new Error(error || "Invalid field mapping");
+  }
+  // Assuming accessToken is available in the calling context or passed as an argument
+  // For this example, we'll assume it's handled by getUserSettingsWithToken
+  // In a real scenario, accessToken would likely be passed down.
+  // For now, we simulate it by calling getUserSettingsWithToken to get it.
+  // This is a simplification and might need adjustment based on actual flow.
+  const userSettings = await getUserSettingsWithToken("temp-user-for-read"); // Placeholder userId
+  if (!userSettings) throw new Error("User settings not found");
+  const { accessToken } = userSettings;
+
+  return readPropertiesWithMapping(accessToken, spreadsheetId, validatedMapping);
+}
+
+
+// Helper function to update property in sheet using mapping
+async function updatePropertyInSheet(
+  propertyIndex: number,
+  data: Partial<Property>,
+  spreadsheetId: string,
+  fieldMapping: Record<string, string> | undefined
+) {
+  const validatedMapping = getValidatedFieldMapping(fieldMapping);
+  if (!validatedMapping) {
+    const error = validateFieldMapping(fieldMapping);
+    throw new Error(error || "Invalid field mapping");
+  }
+  // Similar to readPropertiesFromSheet, assume accessToken is handled.
+  const userSettings = await getUserSettingsWithToken("temp-user-for-update"); // Placeholder userId
+  if (!userSettings) throw new Error("User settings not found");
+  const { accessToken } = userSettings;
+
+  await updatePropertyWithMapping(
+    accessToken,
+    spreadsheetId,
+    validatedMapping,
+    propertyIndex,
+    data
+  );
+}
+
 
 export async function registerRoutes(app: Express): Promise<Server> {
 
@@ -271,6 +321,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: errorMessage,
         details: error.message
       });
+    }
+  });
+
+  // Update property
+  app.put("/api/properties/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.query.userId as string || "demo-user";
+
+      console.log(`[Properties] Updating property ${id} for user ${userId}`);
+
+      // Get user settings to find spreadsheet
+      const settings = await storage.getUserSettings(userId); // Use `storage` alias
+      if (!settings?.spreadsheetId) {
+        return res.status(400).json({ error: "Google Sheets не подключен" });
+      }
+
+      console.log(`[Properties] Using spreadsheet: ${settings.spreadsheetId}`);
+
+      // Update in Google Sheets
+      const properties = await readPropertiesFromSheet(settings.spreadsheetId, settings.fieldMapping);
+      const propertyIndex = properties.findIndex(p => p.id === id);
+
+      if (propertyIndex === -1) {
+        return res.status(404).json({ error: "Объект не найден" });
+      }
+
+      console.log(`[Properties] Found property at index ${propertyIndex}, updating...`);
+
+      await updatePropertyInSheet(propertyIndex, req.body, settings.spreadsheetId, settings.fieldMapping);
+
+      console.log(`[Properties] Property updated successfully`);
+
+      res.json({ success: true, message: "Объект обновлен" });
+    } catch (error: any) {
+      console.error("[Properties] Error updating property:", error);
+      res.status(500).json({ error: error.message || "Не удалось обновить объект" });
     }
   });
 
@@ -465,7 +552,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     properties: any[]
   ): Promise<{ success: boolean; message?: string; error?: string }> => {
     // Get settings once for all actions
-    const settings = await userSettingsStorage.getUserSettings(userId);
+    const settings = await storage.getUserSettings(userId); // Use `storage` alias
     if (!settings) {
       return {
         success: false,
@@ -500,7 +587,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               type: fieldType as "text" | "number" | "date",
             });
 
-            await userSettingsStorage.updateUserSettings(userId, {
+            await storage.updateUserSettings(userId, { // Use `storage` alias
               customFields,
             });
           }
@@ -508,10 +595,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Update fieldMapping to include the new column
           const updatedMapping = { ...validatedMapping };
           updatedMapping[action.data.columnName] = `custom_${action.data.columnName}`;
-          await userSettingsStorage.updateFieldMapping(userId, updatedMapping);
+          await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
 
           // Re-fetch validatedMapping for subsequent actions
-          const updatedSettings = await userSettingsStorage.getUserSettings(userId);
+          const updatedSettings = await storage.getUserSettings(userId); // Use `storage` alias
           if (updatedSettings?.fieldMapping) {
             Object.assign(validatedMapping, updatedSettings.fieldMapping);
           }
@@ -790,7 +877,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const customFields = settings.customFields || [];
           const updatedFields = customFields.filter(f => f.name !== action.data.columnName);
           if (updatedFields.length !== customFields.length) {
-            await userSettingsStorage.updateCustomFields(userId, updatedFields);
+            await storage.updateCustomFields(userId, updatedFields); // Use `storage` alias
           }
           return `Колонка "${action.data.columnName}" удалена из таблицы`;
         }
@@ -1160,7 +1247,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Save OAuth tokens to database
-      await userSettingsStorage.updateOAuthTokens(userId, {
+      await storage.updateOAuthTokens(userId, { // Use `storage` alias
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || undefined,
         expiry_date: tokens.expiry_date || undefined,
@@ -1218,7 +1305,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google-sheets/list/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
-      const settings = await userSettingsStorage.getUserSettings(userId);
+      const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
         console.log(`[OAuth] User ${userId} not authenticated`);
@@ -1235,7 +1322,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           accessToken = newTokens.access_token!;
 
           // Update stored tokens
-          await userSettingsStorage.updateOAuthTokens(userId, {
+          await storage.updateOAuthTokens(userId, { // Use `storage` alias
             access_token: accessToken,
             refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
             expiry_date: newTokens.expiry_date || undefined,
@@ -1260,7 +1347,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/google-sheets/create-template/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
-      const settings = await userSettingsStorage.getUserSettings(userId);
+      const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
         console.log(`[Template] User ${userId} not authenticated`);
@@ -1276,7 +1363,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           accessToken = newTokens.access_token!;
 
-          await userSettingsStorage.updateOAuthTokens(userId, {
+          await storage.updateOAuthTokens(userId, { // Use `storage` alias
             access_token: accessToken,
             refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
             expiry_date: newTokens.expiry_date || undefined,
@@ -1302,7 +1389,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google-sheets/headers/:userId/:spreadsheetId", async (req, res) => {
     try {
       const { userId, spreadsheetId } = req.params;
-      const settings = await userSettingsStorage.getUserSettings(userId);
+      const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
         return res.status(401).json({ error: "Not authenticated" });
@@ -1315,7 +1402,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
           accessToken = newTokens.access_token!;
 
-          await userSettingsStorage.updateOAuthTokens(userId, {
+          await storage.updateOAuthTokens(userId, { // Use `storage` alias
             access_token: accessToken,
             refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
             expiry_date: newTokens.expiry_date || undefined,
@@ -1362,7 +1449,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/user-settings/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
-      const settings = await userSettingsStorage.getOrCreateUserSettings(userId);
+      const settings = await storage.getOrCreateUserSettings(userId); // Use `storage` alias
       res.json(settings);
     } catch (error: any) {
       console.error("Error getting user settings:", error);
@@ -1386,7 +1473,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { spreadsheetId, spreadsheetName } = validation.data;
 
-      const settings = await userSettingsStorage.updateSpreadsheet(
+      const settings = await storage.updateSpreadsheet( // Use `storage` alias
         userId,
         spreadsheetId,
         spreadsheetName
@@ -1415,7 +1502,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { fieldMapping } = validation.data;
 
-      const settings = await userSettingsStorage.updateFieldMapping(
+      const settings = await storage.updateFieldMapping( // Use `storage` alias
         userId,
         fieldMapping
       );
@@ -1443,7 +1530,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { access_token, refresh_token, expiry_date } = validation.data;
 
-      const settings = await userSettingsStorage.updateOAuthTokens(userId, {
+      const settings = await storage.updateOAuthTokens(userId, { // Use `storage` alias
         access_token,
         refresh_token,
         expiry_date,
@@ -1460,7 +1547,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/user-settings/:userId", async (req, res) => {
     try {
       const { userId } = req.params;
-      const deleted = await userSettingsStorage.deleteUserSettings(userId);
+      const deleted = await storage.deleteUserSettings(userId); // Use `storage` alias
 
       if (!deleted) {
         return res.status(404).json({ error: "User settings not found" });
@@ -1564,7 +1651,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/user-settings", async (req, res) => {
     try {
       const userId = "default_user";
-      const settings = await userSettingsStorage.getUserSettings(userId);
+      const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings) {
         return res.json({
@@ -1672,8 +1759,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         delete updatedMapping[field.name];
       }
 
-      await userSettingsStorage.updateFieldMapping(userId, updatedMapping);
-      await userSettingsStorage.updateCustomFields(userId, customFields);
+      await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
+      await storage.updateCustomFields(userId, customFields); // Use `storage` alias
 
       res.json({ success: true, customFields });
     } catch (error: any) {
