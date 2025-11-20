@@ -13,7 +13,10 @@ interface CacheEntry<T> {
 }
 
 const cache = new Map<string, CacheEntry<any>>();
-const CACHE_TTL = 5000; // 5 seconds cache
+const CACHE_TTL = 60000; // 60 seconds cache (was 5 seconds - too short!)
+
+// Promise deduplication to prevent simultaneous identical requests
+const pendingRequests = new Map<string, Promise<any>>();
 
 function getCached<T>(key: string): T | null {
   const entry = cache.get(key);
@@ -30,6 +33,29 @@ function getCached<T>(key: string): T | null {
 
 function setCache<T>(key: string, data: T): void {
   cache.set(key, { data, timestamp: Date.now() });
+}
+
+// Wrapper to deduplicate simultaneous identical requests
+async function withDeduplication<T>(
+  key: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  // Check if there's already a pending request for this key
+  const pending = pendingRequests.get(key);
+  if (pending) {
+    console.log(`[Dedup] Waiting for pending request: ${key}`);
+    return pending;
+  }
+
+  // Start a new request
+  console.log(`[Dedup] Starting new request: ${key}`);
+  const promise = fn().finally(() => {
+    // Clean up after the request completes
+    pendingRequests.delete(key);
+  });
+
+  pendingRequests.set(key, promise);
+  return promise;
 }
 
 export function getOAuth2Client(redirectUri?: string): OAuth2Client {
@@ -131,19 +157,29 @@ export async function getSheetHeaders(accessToken: string, spreadsheetId: string
     return cached;
   }
 
-  const sheets = await getSheetsClient(accessToken);
+  // Use deduplication to prevent simultaneous identical requests
+  return withDeduplication(cacheKey, async () => {
+    // Double-check cache in case another request completed while waiting
+    const cachedAgain = getCached<string[]>(cacheKey);
+    if (cachedAgain) {
+      console.log(`[Cache] Using cached headers from dedup for ${spreadsheetId}`);
+      return cachedAgain;
+    }
 
-  // Try to get the first sheet's headers (first row, up to column Z)
-  const response = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: "A1:Z1",
+    const sheets = await getSheetsClient(accessToken);
+
+    // Try to get the first sheet's headers (first row, up to column Z)
+    const response = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: "A1:Z1",
+    });
+
+    const headers = response.data.values?.[0] || [];
+    const filtered = headers.filter((h: string) => h && h.trim().length > 0);
+    
+    setCache(cacheKey, filtered);
+    return filtered;
   });
-
-  const headers = response.data.values?.[0] || [];
-  const filtered = headers.filter((h: string) => h && h.trim().length > 0);
-  
-  setCache(cacheKey, filtered);
-  return filtered;
 }
 
 export interface SheetProperty {
@@ -179,65 +215,75 @@ export async function readPropertiesWithMapping(
     return cached;
   }
 
-  const sheets = await getSheetsClient(accessToken);
-
-  // Read headers from first row
-  const headersResponse = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: "A1:Z1",
-  });
-
-  const headers: string[] = headersResponse.data.values?.[0] || [];
-
-  // Create reverse mapping: canonical field -> column index
-  const canonicalToIndex: Record<string, number> = {};
-  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    const index = headers.findIndex((h) => h === sheetHeader);
-    if (index !== -1) {
-      canonicalToIndex[canonicalField] = index;
+  // Use deduplication to prevent simultaneous identical requests
+  return withDeduplication(cacheKey, async () => {
+    // Double-check cache in case another request completed while waiting
+    const cachedAgain = getCached<SheetProperty[]>(cacheKey);
+    if (cachedAgain) {
+      console.log(`[Cache] Using cached properties from dedup for ${spreadsheetId}`);
+      return cachedAgain;
     }
-  });
 
-  // Read data rows (from row 2 onwards)
-  const dataResponse = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: "A2:Z",
-  });
+    const sheets = await getSheetsClient(accessToken);
 
-  const rows = dataResponse.data.values || [];
+    // Read headers from first row
+    const headersResponse = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: "A1:Z1",
+    });
 
-  const result = rows.map((row, index) => {
-    // Helper function to get value by canonical field name
-    const getValue = (field: string, defaultValue: any = "") => {
-      const colIndex = canonicalToIndex[field];
-      return colIndex !== undefined ? (row[colIndex] || defaultValue) : defaultValue;
-    };
+    const headers: string[] = headersResponse.data.values?.[0] || [];
 
-    // Collect custom fields (those starting with "custom_")
-    const customFields: Record<string, any> = {};
-    Object.entries(canonicalToIndex).forEach(([canonicalField, colIndex]) => {
-      if (canonicalField.startsWith("custom_")) {
-        const customFieldName = canonicalField.replace("custom_", "");
-        customFields[customFieldName] = row[colIndex] || "";
+    // Create reverse mapping: canonical field -> column index
+    const canonicalToIndex: Record<string, number> = {};
+    Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
+      const index = headers.findIndex((h) => h === sheetHeader);
+      if (index !== -1) {
+        canonicalToIndex[canonicalField] = index;
       }
     });
 
-    return {
-      id: getValue("id", String(index + 1)),
-      address: getValue("address", ""),
-      tenant: getValue("tenant", ""),
-      contractDate: getValue("contractDate", ""),
-      rentAmount: parseFloat(getValue("rentAmount", "0")) || 0,
-      paymentDueDate: getValue("paymentDueDate", ""),
-      paymentStatus: getValue("paymentStatus", "pending"),
-      lastPaymentDate: getValue("lastPaymentDate") || undefined,
-      notes: getValue("notes") || undefined,
-      customFields: Object.keys(customFields).length > 0 ? customFields : undefined,
-    };
-  });
+    // Read data rows (from row 2 onwards)
+    const dataResponse = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: "A2:Z",
+    });
 
-  setCache(cacheKey, result);
-  return result;
+    const rows = dataResponse.data.values || [];
+
+    const result = rows.map((row, index) => {
+      // Helper function to get value by canonical field name
+      const getValue = (field: string, defaultValue: any = "") => {
+        const colIndex = canonicalToIndex[field];
+        return colIndex !== undefined ? (row[colIndex] || defaultValue) : defaultValue;
+      };
+
+      // Collect custom fields (those starting with "custom_")
+      const customFields: Record<string, any> = {};
+      Object.entries(canonicalToIndex).forEach(([canonicalField, colIndex]) => {
+        if (canonicalField.startsWith("custom_")) {
+          const customFieldName = canonicalField.replace("custom_", "");
+          customFields[customFieldName] = row[colIndex] || "";
+        }
+      });
+
+      return {
+        id: getValue("id", String(index + 1)),
+        address: getValue("address", ""),
+        tenant: getValue("tenant", ""),
+        contractDate: getValue("contractDate", ""),
+        rentAmount: parseFloat(getValue("rentAmount", "0")) || 0,
+        paymentDueDate: getValue("paymentDueDate", ""),
+        paymentStatus: getValue("paymentStatus", "pending"),
+        lastPaymentDate: getValue("lastPaymentDate") || undefined,
+        notes: getValue("notes") || undefined,
+        customFields: Object.keys(customFields).length > 0 ? customFields : undefined,
+      };
+    });
+
+    setCache(cacheKey, result);
+    return result;
+  });
 }
 
 /**
