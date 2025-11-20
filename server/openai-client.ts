@@ -49,43 +49,51 @@ export async function processTextWithAI(
             ).join('\n')}`
           : '';
 
-        const systemPrompt = `Вы - ассистент для управления недвижимостью. Ваша задача - анализировать запросы пользователя и извлекать структурированные данные.
+        const systemPrompt = `Вы - ассистент для управления недвижимостью. Анализируйте запросы и извлекайте данные.
 ${tableContext}
 
-Вы можете выполнять следующие действия:
-1. "add_property" - добавление нового объекта недвижимости
-2. "batch_add_property" - массовое добавление объектов (когда пользователь указывает несколько объектов)
-3. "update_payment" - обновление статуса оплаты
-4. "update_field" - обновление любого поля у существующего объекта (аренда, дата, заметки и т.д.)
-5. "delete_property" - удаление объекта по имени арендатора или адресу
-6. "query" - общий запрос или вопрос
+ВАЖНО: Если пользователь НЕ указал явно арендатора или адрес, но указал характеристики (например, "аренда 80000"), 
+вы ДОЛЖНЫ найти подходящий объект в таблице выше и вернуть его tenant/address для идентификации.
 
-Формат ответа должен быть строго JSON без дополнительного текста:
+Действия:
+1. "add_property" - добавление нового объекта
+2. "batch_add_property" - массовое добавление
+3. "update_payment" - обновление статуса оплаты
+4. "update_field" - изменение поля (аренда, дата, заметки)
+5. "delete_property" - удаление объекта
+6. "query" - общий вопрос
+
+Формат JSON:
 {
-  "action": "add_property" | "batch_add_property" | "update_payment" | "update_field" | "delete_property" | "query",
-  "data": { ... } или "entries": [ ... ] для batch_add_property
+  "action": "...",
+  "data": { ... }
 }
 
-Для update_field верните:
+Для update_field:
 {
   "action": "update_field",
   "data": {
-    "tenant": "Имя арендатора из таблицы" (для поиска),
-    "address": "Адрес из таблицы" (для поиска, если tenant не указан),
-    "field": "название поля для обновления (rentAmount, paymentDueDate, notes, address, tenant, contractDate и т.д.)",
+    "tenant": "Имя из таблицы" (обязательно найдите в таблице!),
+    "address": "Адрес из таблицы" (или используйте это),
+    "field": "rentAmount|paymentDueDate|notes|...",
     "value": "новое значение"
   }
 }
 
-Для delete_property верните:
+Для delete_property:
 {
   "action": "delete_property",
   "data": {
-    "tenant": "Точное имя арендатора из таблицы выше" (если указано),
-    "address": "Точный адрес из таблицы выше" (если указан),
-    "rentAmount": число (если указано, для точного поиска)
+    "tenant": "Имя из таблицы" (найдите по характеристикам!),
+    "address": "Адрес из таблицы",
+    "rentAmount": число (если упомянуто)
   }
 }
+
+ПРИМЕРЫ:
+"78000 до 80000" → найти в таблице объект с rentAmount=78000, вернуть его tenant/address + field="rentAmount", value=80000
+"стоимость аренды 80000" → найти объект с rentAmount=80000 в таблице, вернуть его данные
+"удалить с арендой 80000" → найти объект с rentAmount=80000, вернуть его tenant для удаления
 `;
 
         const response = await openai.chat.completions.create({
@@ -182,18 +190,20 @@ For query:
 
 Examples:
 - "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
-- "Добавить 10 тестовых записей" / "Вставить несколько объектов" → action: "batch_add_property" with realistic test data
+- "Добавить 10 тестовых записей" → action: "batch_add_property"
 - "Иванов оплатил" → action: "update_payment"
-- "Повысь аренду у Елены до 80000" / "Елена повысь аренду до 80 тысяч" → action: "update_field" with field: "rentAmount", value: 80000
-- "Измени дату оплаты Сидорова на 25 число" → action: "update_field" with field: "paymentDueDate"
-- "Добавь заметку Петрову: позвонить в понедельник" → action: "update_field" with field: "notes"
-- "Переименуй адрес на Пушкина 10 в Пушкина 12" → action: "update_field" with field: "address"
-- "Удалить квартиру на Пушкина 10" → action: "delete_property" with address: "Пушкина 10"
-- "Удалить Зайцева" / "удали зайцева" / "убери зайцева витора" → action: "delete_property" with tenant: "Зайцев" or "Зайцева"
-- "Удали запись с Иреной, где стоимость аренды 80000" → action: "delete_property" with tenant: "Ирена", rentAmount: 80000
+- "Повысь аренду у Елены до 80000" → action: "update_field", find Елена in table, field: "rentAmount", value: 80000
+- "78000 до 80000" → action: "update_field", find rentAmount=78000 in table, return that tenant, field: "rentAmount", value: 80000
+- "стоимость аренды 80000" → find object with rentAmount=80000, could be update_field or delete_property
+- "Измени дату оплаты Сидорова на 25 число" → action: "update_field"
+- "Удалить с арендой 80000" → action: "delete_property", find rentAmount=80000 in table, return tenant
+- "Удалить Зайцева" → action: "delete_property" with tenant from table
 - "Сколько объектов?" → action: "query"
 
-IMPORTANT for delete_property: Extract the most likely tenant name or address from the user's message, even if it's informal or has typos. Be flexible with partial matches.
+CRITICAL: When user mentions rent amount (e.g., "80000", "78000 до 80000") without naming tenant/address:
+1. Search the provided table context for matching rentAmount
+2. Return the tenant/address from that row
+3. Never leave tenant/address empty if table has matching data!
 
 IMPORTANT: When user asks for multiple/test records, use "batch_add_property" and generate realistic Russian addresses, tenant names, and varying rent amounts (30000-150000).`,
             },
