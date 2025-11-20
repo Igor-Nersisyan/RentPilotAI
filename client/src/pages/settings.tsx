@@ -1,144 +1,207 @@
-import { Settings as SettingsIcon, Sheet, Database } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
 
-export default function SettingsPage() {
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Plus, Trash2, Loader2 } from "lucide-react";
+
+const DEMO_USER_ID = "demo-user";
+
+interface CustomField {
+  name: string;
+  type: "text" | "number" | "date";
+}
+
+export default function Settings() {
+  const { toast } = useToast();
+  const [newFieldName, setNewFieldName] = useState("");
+  const [newFieldType, setNewFieldType] = useState<"text" | "number" | "date">("text");
+
+  const { data: userSettings, isLoading } = useQuery({
+    queryKey: ["/api/user-settings", DEMO_USER_ID],
+  });
+
+  const customFields = (userSettings as any)?.customFields || [];
+
+  const addFieldMutation = useMutation({
+    mutationFn: async (field: CustomField) => {
+      const updatedFields = [...customFields, field];
+      return apiRequest(
+        "POST",
+        `/api/custom-fields/${DEMO_USER_ID}`,
+        { customFields: updatedFields }
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      setNewFieldName("");
+      setNewFieldType("text");
+      toast({
+        title: "Колонка добавлена",
+        description: "Новая колонка добавлена в таблицу",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось добавить колонку",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const removeFieldMutation = useMutation({
+    mutationFn: async (fieldName: string) => {
+      const updatedFields = customFields.filter((f: CustomField) => f.name !== fieldName);
+      return apiRequest(
+        "POST",
+        `/api/custom-fields/${DEMO_USER_ID}`,
+        { customFields: updatedFields }
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      toast({
+        title: "Колонка удалена",
+        description: "Колонка удалена из таблицы",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось удалить колонку",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddField = () => {
+    if (!newFieldName.trim()) {
+      toast({
+        title: "Ошибка",
+        description: "Введите название поля",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (customFields.some((f: CustomField) => f.name === newFieldName)) {
+      toast({
+        title: "Ошибка",
+        description: "Поле с таким названием уже существует",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    addFieldMutation.mutate({
+      name: newFieldName,
+      type: newFieldType,
+    });
+  };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-settings">
-          Настройки
-        </h1>
-        <p className="text-muted-foreground">
-          Управление подключениями и настройками системы
+        <h1 className="text-3xl font-bold tracking-tight">Настройки</h1>
+        <p className="text-muted-foreground mt-2">
+          Подключите Google Sheets и настройте дополнительные поля
         </p>
       </div>
 
-      <Tabs defaultValue="sheets" className="space-y-4">
-        <TabsList data-testid="tabs-settings">
-          <TabsTrigger value="sheets" data-testid="tab-sheets">
-            <Sheet className="h-4 w-4 mr-2" />
-            Google Sheets
-          </TabsTrigger>
-          <TabsTrigger value="general" data-testid="tab-general">
-            <SettingsIcon className="h-4 w-4 mr-2" />
-            Общие
-          </TabsTrigger>
-        </TabsList>
+      <GoogleSheetsConnect />
 
-        <TabsContent value="sheets" className="space-y-4">
-          <Card data-testid="card-sheets-connection">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Sheet className="h-5 w-5 text-muted-foreground" />
-                <CardTitle>Подключение к Google Sheets</CardTitle>
-              </div>
-              <CardDescription>
-                Подключите свою таблицу Google Sheets для хранения данных об объектах недвижимости
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <GoogleSheetsConnect />
-            </CardContent>
-          </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Дополнительные колонки</CardTitle>
+          <CardDescription>
+            Добавьте пользовательские колонки в таблицу. Колонки будут автоматически созданы в Google Sheets.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-[1fr_auto_auto] gap-3 items-end">
+            <div className="space-y-2">
+              <Label htmlFor="field-name">Название колонки</Label>
+              <Input
+                id="field-name"
+                placeholder="Например: Количество жильцов"
+                value={newFieldName}
+                onChange={(e) => setNewFieldName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleAddField();
+                  }
+                }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="field-type">Тип</Label>
+              <Select value={newFieldType} onValueChange={(value: any) => setNewFieldType(value)}>
+                <SelectTrigger id="field-type" className="w-32">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text">Текст</SelectItem>
+                  <SelectItem value="number">Число</SelectItem>
+                  <SelectItem value="date">Дата</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button 
+              onClick={handleAddField}
+              disabled={addFieldMutation.isPending}
+            >
+              {addFieldMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4 mr-2" />
+              )}
+              Добавить
+            </Button>
+          </div>
 
-          <Card data-testid="card-sheets-info">
-            <CardHeader>
-              <CardTitle>Требования к таблице</CardTitle>
-              <CardDescription>
-                Ваша Google Sheets таблица должна содержать следующие данные
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div>
-                  <h4 className="font-medium mb-2">Обязательные колонки:</h4>
-                  <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
-                    <li>Адрес объекта (например: "ул. Вертковская, 20, Новосибирск")</li>
-                    <li>Арендатор (ФИО или название компании)</li>
-                    <li>Дата договора</li>
-                    <li>Сумма аренды (в рублях)</li>
-                    <li>Срок оплаты (дата следующего платежа)</li>
-                    <li>Статус оплаты (оплачено/ожидается/просрочено)</li>
-                  </ul>
-                </div>
-
-                <div>
-                  <h4 className="font-medium mb-2">Дополнительные колонки:</h4>
-                  <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
-                    <li>Последняя оплата (дата)</li>
-                    <li>Примечания</li>
-                    <li>Любые другие колонки добавляйте прямо в таблице Google Sheets</li>
-                  </ul>
-                </div>
-
-                <div className="bg-muted p-4 rounded-md">
-                  <p className="text-sm font-medium mb-1">💡 Подсказка:</p>
-                  <p className="text-sm text-muted-foreground">
-                    Добавляйте колонки напрямую в таблице Google Sheets или попросите AI добавить их голосом/текстом.
-                    После этого настройте их соответствие в маппинге колонок.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="general" className="space-y-4">
-          <Card data-testid="card-general-info">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Database className="h-5 w-5 text-muted-foreground" />
-                <CardTitle>Информация о системе</CardTitle>
-              </div>
-              <CardDescription>
-                Общая информация об AI-системе управления арендой
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <h4 className="font-medium">AI-возможности</h4>
-                  <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
-                    <li>Обработка текстовых команд (GPT-5)</li>
-                    <li>Распознавание голосовых команд (AssemblyAI)</li>
-                    <li>Распознавание документов (GPT-5 Vision)</li>
-                    <li>Автоматическое обновление Google Sheets</li>
-                  </ul>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="font-medium">Интеграции</h4>
-                  <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
-                    <li>Google Sheets API (OAuth 2.0)</li>
-                    <li>OpenAI API (GPT-5)</li>
-                    <li>AssemblyAI API</li>
-                    <li>OpenStreetMap (геокодирование)</li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="bg-muted p-4 rounded-md">
-                <h4 className="font-medium mb-2">Безопасность данных</h4>
-                <p className="text-sm text-muted-foreground">
-                  Все данные хранятся в вашей Google Sheets таблице. Система использует OAuth 2.0
-                  для безопасного доступа и автоматического обновления токенов. Токены доступа
-                  хранятся в зашифрованной базе данных PostgreSQL.
-                </p>
-              </div>
-
+          {customFields.length > 0 && (
+            <div className="space-y-2">
+              <Label>Активные колонки:</Label>
               <div className="space-y-2">
-                <h4 className="font-medium">Версия системы</h4>
-                <p className="text-sm text-muted-foreground">
-                  v1.0.0 - AI-Управляющий арендой помещений
-                </p>
+                {customFields.map((field: CustomField) => (
+                  <div
+                    key={field.name}
+                    className="flex items-center justify-between p-3 border rounded-lg"
+                  >
+                    <div>
+                      <p className="font-medium">{field.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Тип: {field.type === "text" ? "Текст" : field.type === "number" ? "Число" : "Дата"}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeFieldMutation.mutate(field.name)}
+                      disabled={removeFieldMutation.isPending}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
               </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            </div>
+          )}
+
+          {customFields.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              Пока нет дополнительных колонок. Добавьте первую колонку выше.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
