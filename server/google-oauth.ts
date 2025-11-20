@@ -83,7 +83,11 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
   // Determine base URL based on Replit environment
   let baseUrl: string;
 
-  if (process.env.REPLIT_DEV_DOMAIN) {
+  if (process.env.REPLIT_DOMAINS) {
+    // Production deployment - use the first domain from REPLIT_DOMAINS
+    const domains = process.env.REPLIT_DOMAINS.split(',');
+    baseUrl = `https://${domains[0].trim()}`;
+  } else if (process.env.REPLIT_DEV_DOMAIN) {
     // Development mode - use Replit dev domain
     baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
   } else if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
@@ -94,7 +98,7 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
     baseUrl = "http://localhost:5000";
   }
 
-  const callbackUri = "https://a4f71ff0-efee-419f-bd13-4cc41c544dea-00-39tn9a37ocjv0.janeway.replit.dev/api/google-sheets/callback";
+  const callbackUri = redirectUri || `${baseUrl}/api/google-sheets/callback`;
 
   console.log(`[OAuth] Using redirect URI: ${callbackUri}`);
 
