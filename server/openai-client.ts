@@ -72,11 +72,19 @@ export async function processTextWithAI(
           : '';
 
         // Вычисляем конкретные даты для примеров
-        const moscowDateObj = new Date(moscowDate + 'T00:00:00');
+        // Парсим moscowDate напрямую как компоненты (год, месяц, день)
+        const [year, month, day] = moscowDate.split('-').map(Number);
+        
+        // Создаём Date в UTC с правильными компонентами
+        const moscowDateObj = new Date(Date.UTC(year, month - 1, day));
+        
         const tomorrow = new Date(moscowDateObj);
-        tomorrow.setDate(tomorrow.getDate() + 1);
+        tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+        const tomorrowStr = tomorrow.toISOString().split('T')[0];
+        
         const yesterday = new Date(moscowDateObj);
-        yesterday.setDate(yesterday.getDate() - 1);
+        yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+        const yesterdayStr = yesterday.toISOString().split('T')[0];
         
         const systemPrompt = `Вы - ассистент для управления недвижимостью. Анализируйте запросы и извлекайте данные.
 
@@ -89,15 +97,15 @@ export async function processTextWithAI(
 
 Относительные временные метки:
 - "сегодня" = ${moscowDate}
-- "вчера" = ${yesterday.toISOString().split('T')[0]} (${moscowDate} минус 1 день)
-- "позавчера" = ${moscowDate} минус 2 дня
-- "завтра" = ${tomorrow.toISOString().split('T')[0]} (${moscowDate} плюс 1 день)
-- "послезавтра" = ${moscowDate} плюс 2 дня
-- "через неделю" = ${moscowDate} плюс 7 дней
+- "вчера" = ${yesterdayStr} (${moscowDate} минус 1 день)
+- "позавчера" = минус 2 дня от ${moscowDate}
+- "завтра" = ${tomorrowStr} (${moscowDate} плюс 1 день)
+- "послезавтра" = плюс 2 дня от ${moscowDate}
+- "через неделю" = плюс 7 дней от ${moscowDate}
 
 ПРИМЕРЫ ВЫЧИСЛЕНИЯ ДАТ:
-Если пользователь говорит "вчера оплатила" и сегодня ${moscowDate}, то paymentDate = ${yesterday.toISOString().split('T')[0]}
-Если пользователь говорит "завтра оплатит" и сегодня ${moscowDate}, то paymentDate = ${tomorrow.toISOString().split('T')[0]}
+Если пользователь говорит "вчера оплатила" и сегодня ${moscowDate}, то paymentDate = ${yesterdayStr}
+Если пользователь говорит "завтра оплатит" и сегодня ${moscowDate}, то paymentDate = ${tomorrowStr}
 
 ${tableContext}
 
@@ -215,11 +223,11 @@ For payment update (extract tenant name and payment date, including relative dat
   }
 }
 
-CRITICAL EXAMPLES for date calculation:
-- If today is 2024-11-20 and user says "вчера оплатила" → paymentDate MUST be "2024-11-19"
-- If today is 2024-11-20 and user says "сегодня оплатила" → paymentDate MUST be "2024-11-20"
-- If today is 2024-11-20 and user says "позавчера оплатила" → paymentDate MUST be "2024-11-18"
-- NEVER use dates from past months/years unless explicitly stated by user!
+CRITICAL EXAMPLES for date calculation (CURRENT YEAR IS 2025!):
+- If today is 2025-11-20 and user says "вчера оплатила" → paymentDate MUST be "2025-11-19"
+- If today is 2025-11-20 and user says "сегодня оплатила" → paymentDate MUST be "2025-11-20"
+- If today is 2025-11-20 and user says "позавчера оплатила" → paymentDate MUST be "2025-11-18"
+- ALWAYS use current year from moscowDate! NEVER use wrong year like 2024 when it's actually 2025!
 
 For field update (any field like rent amount, dates, notes, addresses, tenant names, etc.):
 {
