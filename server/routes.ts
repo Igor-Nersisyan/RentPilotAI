@@ -1012,6 +1012,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Geocode address to coordinates
+  app.get("/api/geocode", async (req, res) => {
+    try {
+      const { address } = req.query;
+      
+      if (!address || typeof address !== "string") {
+        return res.status(400).json({ error: "Address is required" });
+      }
+
+      // Use Nominatim API for geocoding (free OpenStreetMap service)
+      const encodedAddress = encodeURIComponent(address);
+      const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1`;
+      
+      const response = await fetch(nominatimUrl, {
+        headers: {
+          "User-Agent": "RentalManagement/1.0"
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Nominatim API returned ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      if (data.length === 0) {
+        return res.status(404).json({ 
+          error: "Адрес не найден",
+          address 
+        });
+      }
+
+      const result = data[0];
+      res.json({
+        address,
+        lat: parseFloat(result.lat),
+        lon: parseFloat(result.lon),
+        display_name: result.display_name
+      });
+    } catch (error: any) {
+      console.error("Geocoding error:", error);
+      res.status(500).json({ error: error.message || "Failed to geocode address" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

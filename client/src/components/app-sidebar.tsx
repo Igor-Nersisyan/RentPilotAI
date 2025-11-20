@@ -1,4 +1,4 @@
-import { Home, FileText, Settings, BarChart3 } from "lucide-react";
+import { Home, FileText, Settings, BarChart3, MapPin } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -22,6 +22,11 @@ const menuItems = [
     title: "Объекты",
     url: "/properties",
     icon: FileText,
+  },
+  {
+    title: "Карта",
+    url: "/map",
+    icon: MapPin,
   },
   {
     title: "Аналитика",

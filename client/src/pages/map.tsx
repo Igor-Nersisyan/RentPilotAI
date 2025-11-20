@@ -1,0 +1,255 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { MapPin, AlertCircle } from "lucide-react";
+import type { Property } from "@shared/schema";
+
+interface GeocodedProperty extends Property {
+  lat?: number;
+  lon?: number;
+  geocode_error?: string;
+}
+
+export default function MapPage() {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<any>(null);
+  const [isMapReady, setIsMapReady] = useState(false);
+  const [geocodedProperties, setGeocodedProperties] = useState<GeocodedProperty[]>([]);
+
+  const { data: properties, isLoading, error } = useQuery<Property[]>({
+    queryKey: ["/api/properties"],
+  });
+
+  useEffect(() => {
+    const loadLeaflet = async () => {
+      if (typeof window === "undefined" || isMapReady) return;
+
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+      link.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+      link.crossOrigin = "";
+      document.head.appendChild(link);
+
+      const script = document.createElement("script");
+      script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+      script.crossOrigin = "";
+      
+      script.onload = () => {
+        setIsMapReady(true);
+      };
+
+      document.head.appendChild(script);
+    };
+
+    loadLeaflet();
+  }, [isMapReady]);
+
+  useEffect(() => {
+    const geocodeProperties = async () => {
+      if (!properties || properties.length === 0) return;
+
+      const geocoded: GeocodedProperty[] = [];
+      
+      for (const property of properties) {
+        try {
+          const response = await fetch(`/api/geocode?address=${encodeURIComponent(property.address)}`);
+          
+          if (response.ok) {
+            const data = await response.json();
+            geocoded.push({
+              ...property,
+              lat: data.lat,
+              lon: data.lon,
+            });
+          } else {
+            geocoded.push({
+              ...property,
+              geocode_error: "Не удалось определить координаты",
+            });
+          }
+        } catch (error) {
+          geocoded.push({
+            ...property,
+            geocode_error: "Ошибка геокодирования",
+          });
+        }
+      }
+
+      setGeocodedProperties(geocoded);
+    };
+
+    if (properties && properties.length > 0) {
+      geocodeProperties();
+    }
+  }, [properties]);
+
+  useEffect(() => {
+    if (!isMapReady || !mapRef.current || mapInstanceRef.current) return;
+    if (geocodedProperties.length === 0) return;
+
+    const L = (window as any).L;
+    if (!L) return;
+
+    const validProperties = geocodedProperties.filter(p => p.lat && p.lon);
+    if (validProperties.length === 0) return;
+
+    const centerLat = validProperties.reduce((sum, p) => sum + (p.lat || 0), 0) / validProperties.length;
+    const centerLon = validProperties.reduce((sum, p) => sum + (p.lon || 0), 0) / validProperties.length;
+
+    const map = L.map(mapRef.current).setView([centerLat, centerLon], 12);
+    mapInstanceRef.current = map;
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const defaultIcon = L.icon({
+      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+      iconSize: [25, 41],
+      iconAnchor: [12, 41],
+      popupAnchor: [1, -34],
+      shadowSize: [41, 41]
+    });
+
+    validProperties.forEach((property) => {
+      const marker = L.marker([property.lat!, property.lon!], { icon: defaultIcon }).addTo(map);
+      
+      const paymentStatusText = 
+        property.paymentStatus === "paid" ? "Оплачено" :
+        property.paymentStatus === "overdue" ? `Просрочка (${property.daysOverdue}д)` :
+        "Ожидает оплаты";
+      
+      const rentAmountFormatted = new Intl.NumberFormat("ru-RU", {
+        style: "currency",
+        currency: "RUB",
+        maximumFractionDigits: 0,
+      }).format(property.rentAmount);
+
+      const popupContent = `
+        <div style="min-width: 200px;">
+          <strong style="font-size: 14px;">${property.address}</strong><br/>
+          <strong>Арендатор:</strong> ${property.tenant}<br/>
+          <strong>Сумма:</strong> ${rentAmountFormatted}<br/>
+          <strong>Статус:</strong> ${paymentStatusText}<br/>
+          ${property.notes ? `<strong>Примечания:</strong> ${property.notes}` : ""}
+        </div>
+      `;
+      
+      marker.bindPopup(popupContent);
+    });
+
+    return () => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+      }
+    };
+  }, [isMapReady, geocodedProperties]);
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto p-6 space-y-6" data-testid="map-loading">
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-4 w-96" />
+        </div>
+        <Skeleton className="h-[600px] w-full rounded-md" />
+      </div>
+    );
+  }
+
+  if (error) {
+    const errorMessage = error instanceof Error ? error.message : "Ошибка загрузки данных";
+    const isConfigError = errorMessage.includes("Таблица не выбрана") || errorMessage.includes("Настройте");
+
+    return (
+      <div className="container mx-auto p-6" data-testid="map-error">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5" />
+              Ошибка
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Alert>
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </Alert>
+            {isConfigError && (
+              <p className="text-sm text-muted-foreground mt-4">
+                Перейдите на главную страницу и настройте подключение к Google Sheets
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const validCount = geocodedProperties.filter(p => p.lat && p.lon).length;
+  const failedCount = geocodedProperties.filter(p => p.geocode_error).length;
+
+  return (
+    <div className="container mx-auto p-6 space-y-6" data-testid="map-page">
+      <div>
+        <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
+          <MapPin className="h-8 w-8" />
+          Карта объектов
+        </h1>
+        <p className="text-muted-foreground">
+          {properties && properties.length > 0
+            ? `Отображено ${validCount} из ${properties.length} объектов`
+            : "Нет объектов для отображения"}
+          {failedCount > 0 && ` (${failedCount} не удалось определить)`}
+        </p>
+      </div>
+
+      {!properties || properties.length === 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Нет данных</CardTitle>
+            <CardDescription>
+              Добавьте объекты недвижимости в вашу таблицу Google Sheets
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <div
+              ref={mapRef}
+              style={{ height: "600px", width: "100%" }}
+              data-testid="map-container"
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {failedCount > 0 && (
+        <Alert data-testid="map-geocode-errors">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Не удалось определить координаты для некоторых адресов. 
+            Проверьте правильность написания адресов в таблице.
+            <ul className="mt-2 list-disc list-inside">
+              {geocodedProperties
+                .filter(p => p.geocode_error)
+                .map((p, idx) => (
+                  <li key={idx} className="text-sm">
+                    {p.address}
+                  </li>
+                ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
+  );
+}
