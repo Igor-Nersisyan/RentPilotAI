@@ -556,6 +556,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
           res.json(result);
         }
+      } else if (aiResult.action === "update_field" && aiResult.data) {
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping
+        );
+        
+        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+          if (!searchTenant && !searchAddress) return -1;
+          
+          return properties.findIndex(p => {
+            const tenantMatch = searchTenant && 
+              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
+               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
+               searchTenant.toLowerCase().split(/\s+/).some(word => 
+                 word.length > 2 && p.tenant.toLowerCase().includes(word)
+               ));
+            
+            const addressMatch = searchAddress && 
+              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
+               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            
+            return tenantMatch || addressMatch;
+          });
+        };
+        
+        const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
+        
+        if (propertyIndex >= 0) {
+          const property = properties[propertyIndex];
+          const fieldName = aiResult.data.field;
+          const newValue = aiResult.data.value;
+          
+          // Map canonical field name to update
+          const updateData: any = {};
+          updateData[fieldName] = newValue;
+          
+          await updatePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping,
+            propertyIndex,
+            updateData
+          );
+          
+          const result: AIProcessingResult = {
+            success: true,
+            message: `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`,
+          };
+          res.json(result);
+        } else {
+          const result: AIProcessingResult = {
+            success: false,
+            message: "",
+            error: `Объект не найден. Попробуйте указать точнее.${aiResult.data.tenant ? ` Искали: ${aiResult.data.tenant}` : ''}${aiResult.data.address ? ` ${aiResult.data.address}` : ''}`,
+          };
+          res.json(result);
+        }
       } else if (aiResult.action === "delete_property" && aiResult.data) {
         const properties = await readPropertiesWithMapping(
           accessToken,
@@ -778,6 +836,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
           res.json({
             success: false,
             error: "Объект не найден",
+          });
+        }
+      } else if (aiResponse.action === "update_field" && aiResponse.data) {
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping
+        );
+        
+        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+          if (!searchTenant && !searchAddress) return -1;
+          
+          return properties.findIndex(p => {
+            const tenantMatch = searchTenant && 
+              (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
+               searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
+               searchTenant.toLowerCase().split(/\s+/).some(word => 
+                 word.length > 2 && p.tenant.toLowerCase().includes(word)
+               ));
+            
+            const addressMatch = searchAddress && 
+              (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
+               searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            
+            return tenantMatch || addressMatch;
+          });
+        };
+        
+        const propertyIndex = findProperty(aiResponse.data.tenant, aiResponse.data.address);
+        
+        if (propertyIndex >= 0) {
+          const property = properties[propertyIndex];
+          const fieldName = aiResponse.data.field;
+          const newValue = aiResponse.data.value;
+          
+          const updateData: any = {};
+          updateData[fieldName] = newValue;
+          
+          await updatePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping,
+            propertyIndex,
+            updateData
+          );
+          
+          res.json({
+            success: true,
+            message: `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`,
+          });
+        } else {
+          res.json({
+            success: false,
+            error: `Объект не найден. Попробуйте указать точнее.${aiResponse.data.tenant ? ` Искали: ${aiResponse.data.tenant}` : ''}${aiResponse.data.address ? ` ${aiResponse.data.address}` : ''}`,
           });
         }
       } else if (aiResponse.action === "delete_property" && aiResponse.data) {

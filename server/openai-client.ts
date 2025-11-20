@@ -47,13 +47,25 @@ export async function processTextWithAI(
 1. "add_property" - добавление нового объекта недвижимости
 2. "batch_add_property" - массовое добавление объектов (когда пользователь указывает несколько объектов)
 3. "update_payment" - обновление статуса оплаты
-4. "delete_property" - удаление объекта по имени арендатора или адресу
-5. "query" - общий запрос или вопрос
+4. "update_field" - обновление любого поля у существующего объекта (аренда, дата, заметки и т.д.)
+5. "delete_property" - удаление объекта по имени арендатора или адресу
+6. "query" - общий запрос или вопрос
 
 Формат ответа должен быть строго JSON без дополнительного текста:
 {
-  "action": "add_property" | "batch_add_property" | "update_payment" | "delete_property" | "query",
+  "action": "add_property" | "batch_add_property" | "update_payment" | "update_field" | "delete_property" | "query",
   "data": { ... } или "entries": [ ... ] для batch_add_property
+}
+
+Для update_field верните:
+{
+  "action": "update_field",
+  "data": {
+    "tenant": "Имя арендатора" (для поиска),
+    "address": "Адрес" (для поиска, если tenant не указан),
+    "field": "название поля для обновления (rentAmount, paymentDueDate, notes, address, tenant, contractDate и т.д.)",
+    "value": "новое значение"
+  }
 }
 
 Для delete_property верните:
@@ -81,6 +93,7 @@ ACTIONS:
 - "add_property": when user wants to add ONE new property
 - "batch_add_property": when user wants to add MULTIPLE properties or test records
 - "update_payment": when user mentions payment was made, or status update for existing property
+- "update_field": when user wants to change ANY field value (rent, date, notes, address, tenant name, etc.)
 - "query": when user asks questions or requests information
 - "delete_property": when user asks to remove a property/tenant
 
@@ -128,6 +141,17 @@ For payment update:
   }
 }
 
+For field update (any field like rent amount, dates, notes, addresses, tenant names, etc.):
+{
+  "action": "update_field",
+  "data": {
+    "tenant": "string (to find the property)",
+    "address": "string (alternative way to find)",
+    "field": "rentAmount" | "paymentDueDate" | "contractDate" | "notes" | "address" | "tenant" | "lastPaymentDate",
+    "value": "new value (number for rentAmount, YYYY-MM-DD for dates, string for others)"
+  }
+}
+
 For delete property (extract tenant name or address from free-form text):
 {
   "action": "delete_property",
@@ -149,6 +173,10 @@ Examples:
 - "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
 - "Добавить 10 тестовых записей" / "Вставить несколько объектов" → action: "batch_add_property" with realistic test data
 - "Иванов оплатил" → action: "update_payment"
+- "Повысь аренду у Елены до 80000" / "Елена повысь аренду до 80 тысяч" → action: "update_field" with field: "rentAmount", value: 80000
+- "Измени дату оплаты Сидорова на 25 число" → action: "update_field" with field: "paymentDueDate"
+- "Добавь заметку Петрову: позвонить в понедельник" → action: "update_field" with field: "notes"
+- "Переименуй адрес на Пушкина 10 в Пушкина 12" → action: "update_field" with field: "address"
 - "Удалить квартиру на Пушкина 10" → action: "delete_property" with address: "Пушкина 10"
 - "Удалить Зайцева" / "удали зайцева" / "убери зайцева витора" → action: "delete_property" with tenant: "Зайцев" or "Зайцева"
 - "Сколько объектов?" → action: "query"
