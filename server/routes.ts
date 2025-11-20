@@ -40,44 +40,47 @@ const upload = multer({ storage: multer.memoryStorage() });
 const storage = userSettingsStorage;
 
 function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
-  const paymentDue = new Date(sheetProp.paymentDueDate);
-  const today = new Date();
-  const diffTime = today.getTime() - paymentDue.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
   let paymentStatus: "paid" | "pending" | "overdue" = "pending";
   let daysOverdue = 0;
 
-  if (sheetProp.paymentStatus === "оплачено" || sheetProp.paymentStatus === "paid") {
-    paymentStatus = "paid";
-  } else if (diffDays > 0) {
-    paymentStatus = "overdue";
-    daysOverdue = diffDays;
+  if (sheetProp.paymentDueDate && sheetProp.paymentStatus) {
+    const paymentDue = new Date(sheetProp.paymentDueDate);
+    const today = new Date();
+    const diffTime = today.getTime() - paymentDue.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (sheetProp.paymentStatus === "оплачено" || sheetProp.paymentStatus === "paid") {
+      paymentStatus = "paid";
+    } else if (diffDays > 0) {
+      paymentStatus = "overdue";
+      daysOverdue = diffDays;
+    }
   }
 
   return {
     id: sheetProp.id,
     address: sheetProp.address,
-    tenant: sheetProp.tenant,
-    contractDate: sheetProp.contractDate,
-    rentAmount: sheetProp.rentAmount,
-    paymentDueDate: sheetProp.paymentDueDate,
+    tenant: sheetProp.tenant || "",
+    contractDate: sheetProp.contractDate || "",
+    rentAmount: sheetProp.rentAmount || 0,
+    paymentDueDate: sheetProp.paymentDueDate || "",
     paymentStatus,
     daysOverdue: daysOverdue > 0 ? daysOverdue : undefined,
     lastPaymentDate: sheetProp.lastPaymentDate,
     notes: sheetProp.notes,
-    customFields: sheetProp.customFields, // Pass through custom fields
+    customFields: sheetProp.customFields,
   };
 }
 
 /**
  * Required canonical fields for proper system operation
- * Note: "id" is optional - readPropertiesWithMapping uses row index as fallback
+ * Note: Only "address" is truly required - all other fields are optional
+ * The system now supports flexible schemas with any custom fields
  */
-const REQUIRED_FIELDS = ["address", "tenant", "rentAmount", "paymentDueDate", "paymentStatus"];
+const REQUIRED_FIELDS = ["address"];
 
 /**
- * Validates that fieldMapping contains all required canonical fields
+ * Validates that fieldMapping contains at least the address field
  * fieldMapping format: { "Sheet Header": "canonicalField" }
  */
 function validateFieldMapping(fieldMapping: Record<string, string> | undefined): string | null {
