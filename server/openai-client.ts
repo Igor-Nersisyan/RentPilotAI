@@ -486,42 +486,136 @@ export async function suggestFieldMapping(headers: string[]): Promise<Record<str
     async () => {
       try {
         const response = await openai.chat.completions.create({
-          model: "gpt-4.1", // Changed from gpt-5 to gpt-4.1 as requested
+          model: "gpt-4.1",
           messages: [
             {
               role: "system",
-              content: `You are an AI assistant that maps Google Sheets column headers to semantic fields for a property management system.
+              content: `Вы - эксперт по маппингу полей для системы управления недвижимостью.
 
-Given a list of column headers (in any language), map them to these canonical fields:
-- address: property address
-- tenant: tenant/renter name
-- contractDate: contract signing date
-- rentAmount: monthly rent amount
-- paymentDueDate: next payment due date
-- paymentStatus: payment status (paid/pending/overdue)
-- lastPaymentDate: last payment date
-- notes: additional notes
+КРИТИЧЕСКИ ВАЖНО - ОБЯЗАТЕЛЬНЫЕ ПОЛЯ:
+Эти поля ДОЛЖНЫ быть назначены в любом случае:
+- address: адрес объекта (любое поле с адресом, объектом, местоположением)
+- tenant: арендатор/наниматель/собственник/жилец (любое поле с человеком/организацией)
+- rentAmount: сумма аренды/тариф/оплата/стоимость (любое числовое поле с деньгами)
+- paymentDueDate: дата оплаты/срок/дедлайн (любое поле с датой платежа)
+- paymentStatus: статус оплаты/состояние (любое поле со статусом)
 
-Return JSON mapping like:
+ДОПОЛНИТЕЛЬНЫЕ ПОЛЯ (необязательные):
+- contractDate: дата договора
+- lastPaymentDate: последняя оплата
+- notes: примечания/заметки/комментарии
+
+ПРАВИЛА МАППИНГА ПО СМЫСЛУ:
+1. "Объект" → address (это адрес объекта)
+2. "Собственник" → tenant (это человек, связанный с объектом)
+3. "Арендатор" → tenant
+4. "Жилец" → tenant
+5. "Наниматель" → tenant
+6. "Тариф ЖКУ" → rentAmount (это денежная сумма)
+7. "Стоимость" → rentAmount
+8. "Аренда" → rentAmount
+9. "Оплата" → rentAmount
+10. "Сумма" → rentAmount
+11. "Статус" → paymentStatus
+12. "Состояние" → paymentStatus
+13. "Дата проверки" → paymentDueDate (любая дата может быть датой оплаты)
+14. "Дата" → paymentDueDate (если другой даты нет)
+15. "Примечания" → notes
+16. "Заметки" → notes
+17. "Комментарии" → notes
+
+ВСЕ ОСТАЛЬНЫЕ ПОЛЯ → custom_ИмяПоля
+
+ВАЖНО: Верните JSON объект вида:
 {
-  "Адрес": "address",
-  "Арендатор": "tenant",
-  "Сумма аренды": "rentAmount",
+  "Excel колонка": "canonical_field",
   ...
 }
 
-If a column doesn't match any canonical field, you can include it as a custom field with prefix "custom_".`,
+ПРИМЕРЫ ПРАВИЛЬНОГО МАППИНГА:
+{
+  "Объект": "address",
+  "Собственник": "tenant",
+  "Тариф ЖКУ": "rentAmount",
+  "Дата проверки": "paymentDueDate",
+  "Статус": "paymentStatus",
+  "Примечания": "notes",
+  "Кол-во жильцов": "custom_Кол-во жильцов",
+  "Телефон": "custom_Телефон"
+}
+
+НЕПРАВИЛЬНО (НЕ ДЕЛАТЬ ТАК):
+{
+  "Объект": "custom_Объект",  // НЕПРАВИЛЬНО! Объект = address
+  "Собственник": "custom_Собственник",  // НЕПРАВИЛЬНО! Собственник = tenant
+  "Тариф ЖКУ": "custom_Тариф ЖКУ"  // НЕПРАВИЛЬНО! Тариф ЖКУ = rentAmount
+}`,
             },
             {
               role: "user",
-              content: `Map these column headers: ${JSON.stringify(headers)}`,
+              content: `Замапьте эти колонки на семантические поля для системы управления недвижимостью: ${JSON.stringify(headers)}
+
+ОБЯЗАТЕЛЬНО назначьте все 5 обязательных полей (address, tenant, rentAmount, paymentDueDate, paymentStatus) на наиболее подходящие колонки по смыслу!`,
             },
           ],
           response_format: { type: "json_object" },
         });
 
         const content = response.choices[0]?.message?.content || "{}";
-        return JSON.parse(content);
+        const mapping = JSON.parse(content);
+
+        // КРИТИЧЕСКАЯ ПРОВЕРКА: убедимся, что все обязательные поля назначены
+        const requiredFields = ["address", "tenant", "rentAmount", "paymentDueDate", "paymentStatus"];
+        const mappedFields = Object.values(mapping);
+
+        const missingRequired = requiredFields.filter(field => !mappedFields.includes(field));
+
+        if (missingRequired.length > 0) {
+          console.warn(`[AI Mapping] Missing required fields: ${missingRequired.join(", ")}`);
+          console.warn(`[AI Mapping] Available headers: ${headers.join(", ")}`);
+          console.warn(`[AI Mapping] AI mapping result:`, mapping);
+
+          // FALLBACK: Попробуем назначить обязательные поля из доступных колонок
+          const unmappedHeaders = headers.filter(h => !Object.keys(mapping).includes(h));
+          
+          if (missingRequired.includes("address") && unmappedHeaders.length > 0) {
+            // Первая доступная колонка → address
+            mapping[unmappedHeaders[0]] = "address";
+            unmappedHeaders.shift();
+            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "address")}" → address`);
+          }
+
+          if (missingRequired.includes("tenant") && unmappedHeaders.length > 0) {
+            // Вторая доступная колонка → tenant
+            mapping[unmappedHeaders[0]] = "tenant";
+            unmappedHeaders.shift();
+            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "tenant")}" → tenant`);
+          }
+
+          if (missingRequired.includes("rentAmount") && unmappedHeaders.length > 0) {
+            // Третья доступная колонка → rentAmount
+            mapping[unmappedHeaders[0]] = "rentAmount";
+            unmappedHeaders.shift();
+            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "rentAmount")}" → rentAmount`);
+          }
+
+          if (missingRequired.includes("paymentDueDate") && unmappedHeaders.length > 0) {
+            // Четвёртая доступная колонка → paymentDueDate
+            mapping[unmappedHeaders[0]] = "paymentDueDate";
+            unmappedHeaders.shift();
+            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "paymentDueDate")}" → paymentDueDate`);
+          }
+
+          if (missingRequired.includes("paymentStatus") && unmappedHeaders.length > 0) {
+            // Пятая доступная колонка → paymentStatus
+            mapping[unmappedHeaders[0]] = "paymentStatus";
+            unmappedHeaders.shift();
+            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "paymentStatus")}" → paymentStatus`);
+          }
+        }
+
+        console.log(`[AI Mapping] Final mapping:`, mapping);
+        return mapping;
       } catch (error: any) {
         if (isRateLimitError(error)) {
           throw error; // Will be retried
