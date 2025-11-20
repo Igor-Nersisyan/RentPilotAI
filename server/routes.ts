@@ -1378,7 +1378,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Process with AI vision (for images and PDFs)
+      console.log(`[Document Processing] Processing ${req.file.mimetype} file (${(req.file.buffer.length / 1024).toFixed(2)} KB)`);
       const aiResult = await processDocumentWithAI(req.file.buffer);
+      console.log(`[Document Processing] AI result:`, aiResult);
 
       if (aiResult.documentType === "payment_receipt" && aiResult.data) {
         // Find property and update payment status

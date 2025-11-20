@@ -405,10 +405,13 @@ export async function processDocumentWithAI(imageBuffer: Buffer): Promise<any> {
     throw new Error("OPENAI_API_KEY не настроен");
   }
 
+  console.log(`[AI Document] Starting document processing (${imageBuffer.length} bytes)`);
+
   return await pRetry(
     async () => {
       try {
         const base64Image = imageBuffer.toString("base64");
+        console.log(`[AI Document] Converted to base64, sending to OpenAI...`);
 
         const response = await openai.chat.completions.create({
           model: "gpt-4.1", // Changed from gpt-5 to gpt-4.1 as requested
@@ -457,8 +460,11 @@ Return in Russian if the document is in Russian.`,
           response_format: { type: "json_object" },
         });
 
+        console.log(`[AI Document] Received response from OpenAI`);
         const content = response.choices[0]?.message?.content || "{}";
-        return JSON.parse(content);
+        const parsed = JSON.parse(content);
+        console.log(`[AI Document] Parsed result:`, parsed);
+        return parsed;
       } catch (error: any) {
         if (isRateLimitError(error)) {
           throw error; // Will be retried
