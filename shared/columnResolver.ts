@@ -145,7 +145,7 @@ export function buildCanonicalToIndex(
 /**
  * Smart mapping of Excel columns to canonical fields
  * Attempts to match with standard fields first, creates custom_ only as fallback
- * Preserves existing mappings for columns not in the current import
+ * Replaces old mappings for standard fields when better matches are found
  */
 export function smartMapExcelColumns(
   excelColumns: string[],
@@ -154,22 +154,12 @@ export function smartMapExcelColumns(
   fieldMapping: FieldMapping;
   columnsToCreate: string[];
 } {
-  // Start with existing mapping to preserve all previous configurations
-  const fieldMapping: FieldMapping = { ...existingMapping };
+  const fieldMapping: FieldMapping = {};
   const columnsToCreate: string[] = [];
-  
-  // Track which canonical fields are already used (from existing mapping)
-  const usedCanonicalFields = new Set<string>(
-    Object.values(existingMapping).filter(v => !v.startsWith('custom_'))
-  );
+  const usedCanonicalFields = new Set<string>();
 
+  // First pass: map all Excel columns to canonical fields
   for (const excelCol of excelColumns) {
-    // Skip if this column is already mapped
-    if (fieldMapping[excelCol]) {
-      console.log(`[Smart Mapping] "${excelCol}" → ${fieldMapping[excelCol]} (preserved)`);
-      continue;
-    }
-
     // Try to find a canonical field match
     const canonicalField = findCanonicalField(excelCol);
 
@@ -186,6 +176,20 @@ export function smartMapExcelColumns(
       console.log(`[Smart Mapping] "${excelCol}" → ${customFieldName} (custom)`);
     }
   }
+
+  // Second pass: preserve existing custom field mappings that aren't in the new Excel
+  // This ensures we don't lose previously created custom fields
+  Object.entries(existingMapping).forEach(([oldCol, canonicalField]) => {
+    // Only preserve if:
+    // 1. It's a custom field
+    // 2. The column name is not in the new Excel import
+    if (typeof canonicalField === 'string' && 
+        canonicalField.startsWith('custom_') && 
+        !fieldMapping[oldCol]) {
+      fieldMapping[oldCol] = canonicalField;
+      console.log(`[Smart Mapping] "${oldCol}" → ${canonicalField} (preserved custom)`);
+    }
+  });
 
   return { fieldMapping, columnsToCreate };
 }
