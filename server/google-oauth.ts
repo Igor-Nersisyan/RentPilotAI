@@ -376,23 +376,7 @@ export async function addColumnToSheet(
     requestBody: {
       values: [[columnName]],
     },
-  });aders],
-    },
   });
-}
-
-export async function getSheetHeaders(
-  accessToken: string,
-  spreadsheetId: string
-): Promise<string[]> {
-  const sheets = await getSheetsClient(accessToken);
-  
-  const headersResponse = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: 'A1:Z1',
-  });
-  
-  return headersResponse.data.values?.[0] || [];
 }
 
 export async function deleteColumnFromSheet(
