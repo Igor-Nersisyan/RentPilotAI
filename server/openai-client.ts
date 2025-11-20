@@ -611,10 +611,14 @@ export async function processExcelImportWithAI(params: {
 
         await userSettingsStorage.updateFieldMapping(userId, newMapping);
 
+        // Clear cache before reading to get fresh count
+        const { readPropertiesWithMapping, clearCacheForSpreadsheet } = await import("./google-oauth");
+        clearCacheForSpreadsheet(spreadsheetId);
+        
         // Get current row count to determine starting ID
-        const { readPropertiesWithMapping } = await import("./google-oauth");
         const existingProperties = await readPropertiesWithMapping(accessToken, spreadsheetId, newMapping);
         let nextId = existingProperties.length + 1;
+        console.log(`[Excel Import] Starting import with nextId=${nextId} (found ${existingProperties.length} existing records)`);
 
         // Import data row by row
         let recordsAdded = 0;
@@ -652,7 +656,6 @@ export async function processExcelImportWithAI(params: {
         }
 
         // Force cache clear after bulk import to ensure fresh data is read
-        const { clearCacheForSpreadsheet } = await import("./google-oauth");
         clearCacheForSpreadsheet(spreadsheetId);
         console.log(`[Excel Import] Cache cleared after importing ${recordsAdded} records`);
 
