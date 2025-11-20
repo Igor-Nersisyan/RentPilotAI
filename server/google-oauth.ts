@@ -320,9 +320,17 @@ export async function batchWritePropertiesWithMapping(
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
   // Create reverse mapping: canonical field -> column index
+  // Check both sheet header labels AND canonical column names (for custom_* columns)
   const canonicalToIndex: Record<string, number> = {};
   Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    const index = headers.findIndex((h) => h === sheetHeader);
+    // First try to find by sheet header label
+    let index = headers.findIndex((h) => h === sheetHeader);
+    
+    // If not found, try to find by canonical name (for custom_* columns)
+    if (index === -1) {
+      index = headers.findIndex((h) => h === canonicalField);
+    }
+    
     if (index !== -1) {
       canonicalToIndex[canonicalField] = index;
     }
@@ -362,6 +370,11 @@ export async function batchWritePropertiesWithMapping(
     rows.push(row);
   }
 
+  // Log first row to verify data is present
+  if (rows.length > 0) {
+    console.log(`[Batch Write] First row sample:`, rows[0].slice(0, 5));
+  }
+
   // Batch append all rows at once
   await sheets.spreadsheets.values.append({
     spreadsheetId,
@@ -370,6 +383,7 @@ export async function batchWritePropertiesWithMapping(
     requestBody: { values: rows },
   });
 
+  console.log(`[Batch Write] Successfully appended ${rows.length} rows to Google Sheets`);
   return rows.length;
 }
 
@@ -393,9 +407,17 @@ export async function writePropertyDirectWithMapping(
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
   // Create reverse mapping: canonical field -> column index
+  // Check both sheet header labels AND canonical column names (for custom_* columns)
   const canonicalToIndex: Record<string, number> = {};
   Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    const index = headers.findIndex((h) => h === sheetHeader);
+    // First try to find by sheet header label
+    let index = headers.findIndex((h) => h === sheetHeader);
+    
+    // If not found, try to find by canonical name (for custom_* columns)
+    if (index === -1) {
+      index = headers.findIndex((h) => h === canonicalField);
+    }
+    
     if (index !== -1) {
       canonicalToIndex[canonicalField] = index;
     }
@@ -459,9 +481,17 @@ export async function writePropertyWithMapping(
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
   // Create reverse mapping: canonical field -> column index
+  // Check both sheet header labels AND canonical column names (for custom_* columns)
   const canonicalToIndex: Record<string, number> = {};
   Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    const index = headers.findIndex((h) => h === sheetHeader);
+    // First try to find by sheet header label
+    let index = headers.findIndex((h) => h === sheetHeader);
+    
+    // If not found, try to find by canonical name (for custom_* columns)
+    if (index === -1) {
+      index = headers.findIndex((h) => h === canonicalField);
+    }
+    
     if (index !== -1) {
       canonicalToIndex[canonicalField] = index;
     }
@@ -535,9 +565,17 @@ export async function updatePropertyWithMapping(
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
   // Create reverse mapping: canonical field -> column index
+  // Check both sheet header labels AND canonical column names (for custom_* columns)
   const canonicalToIndex: Record<string, number> = {};
   Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    const index = headers.findIndex((h) => h === sheetHeader);
+    // First try to find by sheet header label
+    let index = headers.findIndex((h) => h === sheetHeader);
+    
+    // If not found, try to find by canonical name (for custom_* columns)
+    if (index === -1) {
+      index = headers.findIndex((h) => h === canonicalField);
+    }
+    
     if (index !== -1) {
       canonicalToIndex[canonicalField] = index;
     }
