@@ -327,14 +327,14 @@ export async function createTemplateSpreadsheet(accessToken: string): Promise<{ 
 
   const templateHeaders = [
     "ID",
-    "Address",
-    "Tenant",
-    "Contract Date",
-    "Rent Amount",
-    "Payment Due Date",
-    "Payment Status",
-    "Last Payment",
-    "Notes",
+    "Адрес",
+    "Арендатор",
+    "Дата договора",
+    "Сумма аренды",
+    "Дата оплаты",
+    "Статус оплаты",
+    "Последняя оплата",
+    "Примечания",
   ];
 
   const response = await sheets.spreadsheets.create({
