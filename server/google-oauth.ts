@@ -1,5 +1,7 @@
 import { google } from "googleapis";
 import type { OAuth2Client } from "google-auth-library";
+import type { FieldMapping } from "@shared/schema";
+import { buildCanonicalToIndex } from "@shared/columnResolver";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/spreadsheets",
@@ -246,14 +248,8 @@ export async function readPropertiesWithMapping(
 
     const headers: string[] = headersResponse.data.values?.[0] || [];
 
-    // Create reverse mapping: canonical field -> column index
-    const canonicalToIndex: Record<string, number> = {};
-    Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-      const index = headers.findIndex((h) => h === sheetHeader);
-      if (index !== -1) {
-        canonicalToIndex[canonicalField] = index;
-      }
-    });
+    // Use unified column resolver to handle both sheet labels and canonical names
+    const canonicalToIndex = buildCanonicalToIndex(headers, fieldMapping);
 
     // Read data rows (from row 2 onwards)
     const dataResponse = await sheets.spreadsheets.values.get({
@@ -319,22 +315,8 @@ export async function batchWritePropertiesWithMapping(
 
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
-  // Create reverse mapping: canonical field -> column index
-  // Check both sheet header labels AND canonical column names (for custom_* columns)
-  const canonicalToIndex: Record<string, number> = {};
-  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    // First try to find by sheet header label
-    let index = headers.findIndex((h) => h === sheetHeader);
-    
-    // If not found, try to find by canonical name (for custom_* columns)
-    if (index === -1) {
-      index = headers.findIndex((h) => h === canonicalField);
-    }
-    
-    if (index !== -1) {
-      canonicalToIndex[canonicalField] = index;
-    }
-  });
+  // Use unified column resolver to handle both sheet labels and canonical names
+  const canonicalToIndex = buildCanonicalToIndex(headers, fieldMapping);
 
   // Prepare all rows
   const rows: any[][] = [];
@@ -406,22 +388,8 @@ export async function writePropertyDirectWithMapping(
 
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
-  // Create reverse mapping: canonical field -> column index
-  // Check both sheet header labels AND canonical column names (for custom_* columns)
-  const canonicalToIndex: Record<string, number> = {};
-  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    // First try to find by sheet header label
-    let index = headers.findIndex((h) => h === sheetHeader);
-    
-    // If not found, try to find by canonical name (for custom_* columns)
-    if (index === -1) {
-      index = headers.findIndex((h) => h === canonicalField);
-    }
-    
-    if (index !== -1) {
-      canonicalToIndex[canonicalField] = index;
-    }
-  });
+  // Use unified column resolver to handle both sheet labels and canonical names
+  const canonicalToIndex = buildCanonicalToIndex(headers, fieldMapping);
 
   // Create row array matching column order
   const row: any[] = new Array(headers.length).fill("");
@@ -480,22 +448,8 @@ export async function writePropertyWithMapping(
 
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
-  // Create reverse mapping: canonical field -> column index
-  // Check both sheet header labels AND canonical column names (for custom_* columns)
-  const canonicalToIndex: Record<string, number> = {};
-  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    // First try to find by sheet header label
-    let index = headers.findIndex((h) => h === sheetHeader);
-    
-    // If not found, try to find by canonical name (for custom_* columns)
-    if (index === -1) {
-      index = headers.findIndex((h) => h === canonicalField);
-    }
-    
-    if (index !== -1) {
-      canonicalToIndex[canonicalField] = index;
-    }
-  });
+  // Use unified column resolver to handle both sheet labels and canonical names
+  const canonicalToIndex = buildCanonicalToIndex(headers, fieldMapping);
 
   // Get current data to find next ID
   const properties = await readPropertiesWithMapping(accessToken, spreadsheetId, fieldMapping);
@@ -564,22 +518,8 @@ export async function updatePropertyWithMapping(
 
   const headers: string[] = headersResponse.data.values?.[0] || [];
 
-  // Create reverse mapping: canonical field -> column index
-  // Check both sheet header labels AND canonical column names (for custom_* columns)
-  const canonicalToIndex: Record<string, number> = {};
-  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
-    // First try to find by sheet header label
-    let index = headers.findIndex((h) => h === sheetHeader);
-    
-    // If not found, try to find by canonical name (for custom_* columns)
-    if (index === -1) {
-      index = headers.findIndex((h) => h === canonicalField);
-    }
-    
-    if (index !== -1) {
-      canonicalToIndex[canonicalField] = index;
-    }
-  });
+  // Use unified column resolver to handle both sheet labels and canonical names
+  const canonicalToIndex = buildCanonicalToIndex(headers, fieldMapping);
 
   // Read current row
   const currentData = await sheets.spreadsheets.values.get({
