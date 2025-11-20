@@ -37,7 +37,7 @@ const CANONICAL_FIELDS = [
   { value: "paymentStatus", label: "Статус оплаты" },
   { value: "lastPaymentDate", label: "Последняя оплата" },
   { value: "notes", label: "Примечания" },
-  { value: "", label: "Не использовать" },
+  { value: "UNUSED", label: "Не использовать" },
 ];
 
 export function FieldMappingDialog({
@@ -189,7 +189,11 @@ export function FieldMappingDialog({
   });
 
   const handleSave = () => {
-    saveMappingMutation.mutate(mapping);
+    // Filter out UNUSED fields before saving
+    const cleanedMapping = Object.fromEntries(
+      Object.entries(mapping).filter(([_, value]) => value !== "UNUSED")
+    );
+    saveMappingMutation.mutate(cleanedMapping);
   };
 
   const handleMappingChange = (header: string, canonicalField: string) => {
