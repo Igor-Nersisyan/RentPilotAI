@@ -527,18 +527,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         res.json(result);
       } else if (aiResult.action === "update_payment" && aiResult.data) {
-        const properties = await readPropertiesWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping
-        );
-        const propertyIndex = properties.findIndex(p => 
-          p.id === aiResult.data.propertyId || 
-          p.address.includes(aiResult.data.address) ||
-          p.tenant.includes(aiResult.data.tenant)
-        );
+        // properties уже загружены выше
+        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+          if (!searchTenant && !searchAddress) return -1;
+          
+          let bestScore = 0;
+          let bestIndex = -1;
+          
+          properties.forEach((p, index) => {
+            let score = 0;
+            
+            if (searchTenant) {
+              const tenant = p.tenant.toLowerCase();
+              const search = searchTenant.toLowerCase();
+              
+              if (tenant === search) {
+                score += 100;
+              } else if (tenant.includes(search) || search.includes(tenant)) {
+                score += 50;
+              } else {
+                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                const matchedWords = searchWords.filter(word => tenant.includes(word));
+                score += matchedWords.length * 20;
+              }
+            }
+            
+            if (searchAddress) {
+              const address = p.address.toLowerCase();
+              const search = searchAddress.toLowerCase();
+              
+              if (address.includes(search) || search.includes(address)) {
+                score += 30;
+              }
+            }
+            
+            if (score > bestScore) {
+              bestScore = score;
+              bestIndex = index;
+            }
+          });
+          
+          return bestScore >= 20 ? bestIndex : -1;
+        };
+        
+        const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
         
         if (propertyIndex >= 0) {
+          const property = properties[propertyIndex];
+          const paymentDate = aiResult.data.paymentDate || new Date().toISOString().split('T')[0];
+          
           await updatePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
@@ -546,20 +583,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
             propertyIndex,
             {
               paymentStatus: aiResult.data.paymentStatus || "оплачено",
-              lastPaymentDate: new Date().toISOString().split('T')[0],
+              lastPaymentDate: paymentDate,
             }
           );
           
           const result: AIProcessingResult = {
             success: true,
-            message: `Обновлен статус оплаты для ${properties[propertyIndex].address}`,
+            message: `Обновлен статус оплаты для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`,
           };
           res.json(result);
         } else {
+          const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
           const result: AIProcessingResult = {
             success: false,
             message: "",
-            error: "Объект не найден",
+            error: `Объект не найден. Искали: ${aiResult.data.tenant || 'не указано'}. Доступные: ${tenantsList}`,
           };
           res.json(result);
         }
@@ -816,35 +854,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } else if (aiResponse.action === "update_payment" && aiResponse.data) {
         // properties уже загружены выше
-        const propertyToUpdate = properties.find(p => 
-          p.tenant.toLowerCase().includes((aiResponse.data.tenant || '').toLowerCase()) ||
-          p.address.toLowerCase().includes((aiResponse.data.address || '').toLowerCase())
-        );
-        
-        if (propertyToUpdate) {
-          const rowIndex = properties.findIndex(p => p.id === propertyToUpdate.id);
+        // Advanced search with partial matching
+        const findProperty = (searchTenant?: string, searchAddress?: string) => {
+          if (!searchTenant && !searchAddress) return -1;
           
-          if (rowIndex >= 0) {
-            await updatePropertyWithMapping(
-              accessToken,
-              settings.spreadsheetId,
-              validatedMapping,
-              rowIndex,
-              {
-                paymentStatus: 'оплачено',
-                lastPaymentDate: new Date().toISOString().split('T')[0],
+          let bestScore = 0;
+          let bestIndex = -1;
+          
+          properties.forEach((p, index) => {
+            let score = 0;
+            
+            if (searchTenant) {
+              const tenant = p.tenant.toLowerCase();
+              const search = searchTenant.toLowerCase();
+              
+              if (tenant === search) {
+                score += 100;
+              } else if (tenant.includes(search) || search.includes(tenant)) {
+                score += 50;
+              } else {
+                const searchWords = search.split(/\s+/).filter(w => w.length > 2);
+                const matchedWords = searchWords.filter(word => tenant.includes(word));
+                score += matchedWords.length * 20;
               }
-            );
-          }
+            }
+            
+            if (searchAddress) {
+              const address = p.address.toLowerCase();
+              const search = searchAddress.toLowerCase();
+              
+              if (address.includes(search) || search.includes(address)) {
+                score += 30;
+              }
+            }
+            
+            if (score > bestScore) {
+              bestScore = score;
+              bestIndex = index;
+            }
+          });
+          
+          return bestScore >= 20 ? bestIndex : -1;
+        };
+        
+        const propertyIndex = findProperty(aiResponse.data.tenant, aiResponse.data.address);
+        
+        if (propertyIndex >= 0) {
+          const property = properties[propertyIndex];
+          const paymentDate = aiResponse.data.paymentDate || new Date().toISOString().split('T')[0];
+          
+          await updatePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping,
+            propertyIndex,
+            {
+              paymentStatus: 'оплачено',
+              lastPaymentDate: paymentDate,
+            }
+          );
           
           res.json({
             success: true,
-            message: `Статус оплаты обновлен для ${propertyToUpdate.address}`,
+            message: `Статус оплаты обновлен для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`,
           });
         } else {
+          const tenantsList = properties.map(p => `${p.tenant} (${p.address})`).join(', ');
           res.json({
             success: false,
-            error: "Объект не найден",
+            error: `Объект не найден. Искали: ${aiResponse.data.tenant || 'не указано'}. Доступные: ${tenantsList}`,
           });
         }
       } else if (aiResponse.action === "update_field" && aiResponse.data) {

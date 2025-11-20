@@ -184,15 +184,18 @@ For multiple properties (action: "batch_add_property"):
   ]
 }
 
-For payment update:
+For payment update (extract tenant name and payment date, including relative dates like "вчера", "позавчера"):
 {
   "action": "update_payment",
   "data": {
-    "address": "string",
-    "tenant": "string",
-    "paymentStatus": "оплачено"
+    "tenant": "string (extract from table context)",
+    "address": "string (optional, alternative identifier)",
+    "paymentStatus": "оплачено",
+    "paymentDate": "YYYY-MM-DD (calculate from relative date if needed, use current Moscow date context)"
   }
 }
+
+Example: "Елена вчера оплатила" → find "Елена" in table, paymentDate = moscowDate - 1 day
 
 For field update (any field like rent amount, dates, notes, addresses, tenant names, etc.):
 {
