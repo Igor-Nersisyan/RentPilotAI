@@ -281,7 +281,10 @@ export default function PropertiesPage() {
   };
 
   if (error) {
-    const errorMessage = (error as any)?.message || "Не удалось загрузить данные";
+    const errorData = (error as any)?.body || {};
+    const errorMessage = errorData.error || (error as any)?.message || "Не удалось загрузить данные";
+    const errorDetails = errorData.details;
+    
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -297,6 +300,13 @@ export default function PropertiesPage() {
             <CardDescription>{errorMessage}</CardDescription>
           </CardHeader>
           <CardContent>
+            {errorDetails && (
+              <Alert className="mb-4">
+                <AlertDescription className="text-xs font-mono">
+                  {errorDetails}
+                </AlertDescription>
+              </Alert>
+            )}
             <p className="text-sm text-muted-foreground mb-4">
               Пожалуйста, убедитесь что вы:
             </p>
@@ -305,9 +315,14 @@ export default function PropertiesPage() {
               <li>Выбрали таблицу для работы</li>
               <li>Настроили соответствие полей</li>
             </ul>
-            <Button onClick={handleRefresh} data-testid="button-retry">
-              Попробовать снова
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={handleRefresh} data-testid="button-retry">
+                Попробовать снова
+              </Button>
+              <Button variant="outline" onClick={() => window.location.href = '/settings'}>
+                Перейти в настройки
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>

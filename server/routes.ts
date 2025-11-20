@@ -210,9 +210,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = (req.query.userId as string) || "demo-user";
 
+      console.log(`[Properties] Fetching properties for user ${userId}`);
+
       const userSettings = await getUserSettingsWithToken(userId);
 
       if (!userSettings) {
+        console.log(`[Properties] No user settings found for ${userId}`);
         return res.status(401).json({ 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
@@ -221,15 +224,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { settings, accessToken } = userSettings;
 
       if (!settings.spreadsheetId) {
+        console.log(`[Properties] No spreadsheet selected for ${userId}`);
         return res.status(400).json({ 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
 
+      console.log(`[Properties] Using spreadsheet: ${settings.spreadsheetId}`);
+      console.log(`[Properties] Field mapping:`, settings.fieldMapping);
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
-        return res.status(400).json({ error: error || "Invalid field mapping" });
+        console.log(`[Properties] Field mapping validation failed:`, error);
+        return res.status(400).json({ 
+          error: error || "Настройте соответствие полей в настройках приложения" 
+        });
       }
 
       const sheetProperties = await readPropertiesWithMapping(
@@ -237,12 +247,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         settings.spreadsheetId,
         validatedMapping
       );
+
+      console.log(`[Properties] Found ${sheetProperties.length} properties`);
+
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
+
       res.json(properties);
     } catch (error: any) {
-      if (res.headersSent) return;
-      console.error("Error reading properties:", error);
-      res.status(500).json({ error: error.message || "Failed to read properties" });
+      console.error("[Properties] Error fetching properties:", error);
+      console.error("[Properties] Error stack:", error.stack);
+
+      // Provide more specific error messages
+      let errorMessage = "Не удалось загрузить объекты";
+      if (error.message?.includes("Unable to parse range")) {
+        errorMessage = "Ошибка чтения данных из таблицы. Проверьте формат таблицы и настройки полей.";
+      } else if (error.message?.includes("not found")) {
+        errorMessage = "Таблица не найдена. Проверьте доступ к Google Sheets.";
+      } else if (error.message?.includes("permission")) {
+        errorMessage = "Нет доступа к таблице. Переподключите Google Sheets.";
+      }
+
+      res.status(500).json({ 
+        error: errorMessage,
+        details: error.message
+      });
     }
   });
 
@@ -449,11 +477,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const processAction = async (action: any): Promise<string> => {
         if (action.action === "add_column" && action.data) {
           const { addColumnToSheet, getSheetHeaders } = await import("./google-oauth");
-          
+
           // Check if column already exists
           const existingHeaders = await getSheetHeaders(accessToken, spreadsheetId);
           const columnExists = existingHeaders.includes(action.data.columnName);
-          
+
           if (!columnExists) {
             await addColumnToSheet(
               accessToken,
@@ -465,13 +493,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Add to custom fields
           const customFields = settings.customFields || [];
           const fieldType = action.data.columnType || "text";
-          
+
           if (!customFields.some(f => f.name === action.data.columnName)) {
             customFields.push({
               name: action.data.columnName,
               type: fieldType as "text" | "number" | "date",
             });
-            
+
             await userSettingsStorage.updateUserSettings(userId, {
               customFields,
             });
@@ -481,43 +509,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const updatedMapping = { ...validatedMapping };
           updatedMapping[action.data.columnName] = `custom_${action.data.columnName}`;
           await userSettingsStorage.updateFieldMapping(userId, updatedMapping);
-          
+
           // Re-fetch validatedMapping for subsequent actions
           const updatedSettings = await userSettingsStorage.getUserSettings(userId);
           if (updatedSettings?.fieldMapping) {
             Object.assign(validatedMapping, updatedSettings.fieldMapping);
           }
-          
+
           return columnExists 
             ? `Колонка "${action.data.columnName}" уже существует, продолжаем обработку`
             : `Колонка "${action.data.columnName}" успешно добавлена в таблицу`;
         }
-        
+
         if (action.action === "update_column" && action.data) {
           const { columnName, values } = action.data;
-          
+
           // Get current headers to find column index
           const { getSheetHeaders, getSheetsClient } = await import("./google-oauth");
           const headers = await getSheetHeaders(accessToken, spreadsheetId);
           const columnIndex = headers.indexOf(columnName);
-          
+
           if (columnIndex === -1) {
             throw new Error(`Колонка "${columnName}" не найдена в таблице`);
           }
-          
+
           // Get current number of rows (excluding header)
           const currentProperties = await readPropertiesWithMapping(
             accessToken,
             spreadsheetId,
             validatedMapping
           );
-          
+
           const numRows = currentProperties.length;
-          
+
           // Update column values
           const sheets = await getSheetsClient(accessToken);
           const columnLetter = String.fromCharCode(65 + columnIndex);
-          
+
           // Prepare values array to match number of rows
           let updateValues: any[][];
           if (values.length === 1) {
@@ -531,7 +559,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               updateValues.push(['']);
             }
           }
-          
+
           await sheets.spreadsheets.values.update({
             spreadsheetId: spreadsheetId,
             range: `${columnLetter}2:${columnLetter}${numRows + 1}`,
@@ -540,7 +568,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               values: updateValues,
             },
           });
-          
+
           return `Колонка "${columnName}" успешно заполнена значениями`;
         }
 
@@ -1581,7 +1609,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get user settings to check if they have a spreadsheet connected
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings || !userSettings.settings.spreadsheetId) {
         return res.status(400).json({ 
           error: "Сначала подключите Google Sheets таблицу в настройках" 
@@ -1589,7 +1617,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { settings, accessToken } = userSettings;
-      
+
       // Get current custom fields to find new and removed ones
       const currentCustomFields = settings.customFields || [];
       const newFields = customFields.filter(
@@ -1601,7 +1629,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Add new columns to Google Sheets
       const { addColumnToSheet, deleteColumnFromSheet } = await import("./google-oauth");
-      
+
       for (const field of newFields) {
         try {
           await addColumnToSheet(
@@ -1633,17 +1661,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Update field mapping to include new custom fields and remove deleted ones
       const updatedMapping = { ...(settings.fieldMapping || {}) };
-      
+
       // Add new fields to mapping
       for (const field of newFields) {
         updatedMapping[field.name] = `custom_${field.name}`;
       }
-      
+
       // Remove deleted fields from mapping
       for (const field of removedFields) {
         delete updatedMapping[field.name];
       }
-      
+
       await userSettingsStorage.updateFieldMapping(userId, updatedMapping);
       await userSettingsStorage.updateCustomFields(userId, customFields);
 
