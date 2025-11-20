@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
@@ -71,16 +71,43 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
   const form = useForm<PropertyFormValues>({
     resolver: zodResolver(propertyFormSchema),
     defaultValues: {
-      address: property?.address || "",
-      tenant: property?.tenant || "",
-      contractDate: property?.contractDate || "",
-      rentAmount: property?.rentAmount || 0,
-      paymentDueDate: property?.paymentDueDate || "",
-      paymentStatus: property?.paymentStatus || "pending",
-      lastPaymentDate: property?.lastPaymentDate || "",
-      notes: property?.notes || "",
+      address: "",
+      tenant: "",
+      contractDate: "",
+      rentAmount: 0,
+      paymentDueDate: "",
+      paymentStatus: "pending",
+      lastPaymentDate: "",
+      notes: "",
     },
   });
+
+  // Update form values when property changes
+  useEffect(() => {
+    if (property) {
+      form.reset({
+        address: property.address || "",
+        tenant: property.tenant || "",
+        contractDate: property.contractDate || "",
+        rentAmount: property.rentAmount || 0,
+        paymentDueDate: property.paymentDueDate || "",
+        paymentStatus: property.paymentStatus || "pending",
+        lastPaymentDate: property.lastPaymentDate || "",
+        notes: property.notes || "",
+      });
+    } else {
+      form.reset({
+        address: "",
+        tenant: "",
+        contractDate: "",
+        rentAmount: 0,
+        paymentDueDate: "",
+        paymentStatus: "pending",
+        lastPaymentDate: "",
+        notes: "",
+      });
+    }
+  }, [property, form]);
 
   const createMutation = useMutation({
     mutationFn: async (data: PropertyFormValues) => {
