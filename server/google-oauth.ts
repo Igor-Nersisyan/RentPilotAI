@@ -339,6 +339,13 @@ export async function writePropertyWithMapping(
   setValueAt("lastPaymentDate", property.lastPaymentDate || "");
   setValueAt("notes", property.notes || "");
 
+  // Set custom fields
+  if (property.customFields) {
+    Object.entries(property.customFields).forEach(([customFieldName, value]) => {
+      setValueAt(`custom_${customFieldName}`, value);
+    });
+  }
+
   await sheets.spreadsheets.values.append({
     spreadsheetId,
     range: "A:Z",
@@ -409,6 +416,13 @@ export async function updatePropertyWithMapping(
   updateValueAt("paymentStatus", property.paymentStatus);
   updateValueAt("lastPaymentDate", property.lastPaymentDate);
   updateValueAt("notes", property.notes);
+
+  // Update custom fields
+  if (property.customFields) {
+    Object.entries(property.customFields).forEach(([customFieldName, value]) => {
+      updateValueAt(`custom_${customFieldName}`, value);
+    });
+  }
 
   await sheets.spreadsheets.values.update({
     spreadsheetId,

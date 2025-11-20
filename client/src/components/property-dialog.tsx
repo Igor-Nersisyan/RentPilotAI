@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { UserSettings } from "@shared/schema";
 
 const propertyFormSchema = z.object({
   address: z.string().min(1, "Адрес обязателен"),
@@ -42,6 +43,7 @@ const propertyFormSchema = z.object({
   paymentStatus: z.enum(["paid", "pending", "overdue"]),
   lastPaymentDate: z.string().optional(),
   notes: z.string().optional(),
+  customFields: z.record(z.string(), z.any()).optional(),
 });
 
 type PropertyFormValues = z.infer<typeof propertyFormSchema>;
@@ -56,6 +58,7 @@ interface Property {
   paymentStatus: "paid" | "pending" | "overdue";
   lastPaymentDate?: string;
   notes?: string;
+  customFields?: Record<string, any>;
 }
 
 interface PropertyDialogProps {
@@ -68,6 +71,21 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
   const { toast } = useToast();
   const isEditing = !!property;
 
+  // Fetch user settings to get custom fields
+  const { data: userSettings } = useQuery<UserSettings>({
+    queryKey: ["/api/user-settings/demo-user"],
+  });
+
+  // Extract custom field names from field mapping
+  const customFieldNames = userSettings?.fieldMapping
+    ? Object.entries(userSettings.fieldMapping)
+        .filter(([, canonicalField]) => canonicalField.startsWith("custom_"))
+        .map(([sheetHeader, canonicalField]) => ({
+          sheetHeader,
+          fieldName: canonicalField.replace("custom_", ""),
+        }))
+    : [];
+
   const form = useForm<PropertyFormValues>({
     resolver: zodResolver(propertyFormSchema),
     defaultValues: {
@@ -79,6 +97,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
       paymentStatus: "pending",
       lastPaymentDate: "",
       notes: "",
+      customFields: {},
     },
   });
 
@@ -94,6 +113,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
         paymentStatus: property.paymentStatus || "pending",
         lastPaymentDate: property.lastPaymentDate || "",
         notes: property.notes || "",
+        customFields: property.customFields || {},
       });
     } else {
       form.reset({
@@ -105,6 +125,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
         paymentStatus: "pending",
         lastPaymentDate: "",
         notes: "",
+        customFields: {},
       });
     }
   }, [property, form]);
@@ -336,6 +357,32 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
                 </FormItem>
               )}
             />
+
+            {/* Custom Fields Section */}
+            {customFieldNames.length > 0 && (
+              <div className="space-y-4 pt-4 border-t">
+                <h3 className="text-sm font-medium">Дополнительные поля</h3>
+                {customFieldNames.map(({ sheetHeader, fieldName }) => (
+                  <div key={fieldName}>
+                    <FormLabel>{sheetHeader}</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder={`Введите ${sheetHeader}`}
+                        value={(form.watch("customFields") as any)?.[fieldName] || ""}
+                        onChange={(e) => {
+                          const currentCustomFields = form.getValues("customFields") || {};
+                          form.setValue("customFields", {
+                            ...currentCustomFields,
+                            [fieldName]: e.target.value,
+                          });
+                        }}
+                        data-testid={`input-custom-${fieldName}`}
+                      />
+                    </FormControl>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <DialogFooter>
               <Button
