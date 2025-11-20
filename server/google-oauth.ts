@@ -16,7 +16,7 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
 
   // Determine base URL based on Replit environment
   let baseUrl: string;
-  
+
   if (process.env.REPLIT_DEV_DOMAIN) {
     // Development mode - use Replit dev domain
     baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
@@ -322,111 +322,6 @@ export async function updatePropertyWithMapping(
 /**
  * Delete a property from Google Sheets with dynamic field mapping
  */
-export async function addColumnToSheet(
-  accessToken: string,
-  spreadsheetId: string,
-  columnName: string,
-  afterColumn?: string
-): Promise<void> {
-  const sheets = await getSheetsClient(accessToken);
-  
-  // Get current headers to find the position
-  const headersResponse = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: 'A1:Z1',
-  });
-  
-  const currentHeaders = headersResponse.data.values?.[0] || [];
-  const columnIndex = afterColumn 
-    ? currentHeaders.indexOf(afterColumn) + 1 
-    : currentHeaders.length;
-  
-  // Get sheet metadata for column insertion
-  const sheetMetadata = await sheets.spreadsheets.get({ spreadsheetId });
-  const sheetId = sheetMetadata.data.sheets?.[0]?.properties?.sheetId;
-  
-  if (sheetId === undefined) {
-    throw new Error('Sheet ID не найден');
-  }
-  
-  // Insert a new column using batchUpdate
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId,
-    requestBody: {
-      requests: [
-        {
-          insertDimension: {
-            range: {
-              sheetId,
-              dimension: 'COLUMNS',
-              startIndex: columnIndex,
-              endIndex: columnIndex + 1,
-            },
-          },
-        },
-      ],
-    },
-  });
-  
-  // Add the column header
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: `${String.fromCharCode(65 + columnIndex)}1`,
-    valueInputOption: 'RAW',
-    requestBody: {
-      values: [[columnName]],
-    },
-  });
-}
-
-export async function deleteColumnFromSheet(
-  accessToken: string,
-  spreadsheetId: string,
-  columnName: string
-): Promise<void> {
-  const sheets = await getSheetsClient(accessToken);
-  
-  // Get current headers to find the column index
-  const headersResponse = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: 'A1:Z1',
-  });
-  
-  const currentHeaders = headersResponse.data.values?.[0] || [];
-  const columnIndex = currentHeaders.indexOf(columnName);
-  
-  if (columnIndex === -1) {
-    throw new Error(`Колонка "${columnName}" не найдена`);
-  }
-  
-  // Get sheet ID
-  const sheetMetadata = await sheets.spreadsheets.get({ spreadsheetId });
-  const sheetId = sheetMetadata.data.sheets?.[0]?.properties?.sheetId;
-  
-  if (sheetId === undefined) {
-    throw new Error('Sheet ID не найден');
-  }
-  
-  // Delete the column using batchUpdate
-  await sheets.spreadsheets.batchUpdate({
-    spreadsheetId,
-    requestBody: {
-      requests: [
-        {
-          deleteDimension: {
-            range: {
-              sheetId,
-              dimension: 'COLUMNS',
-              startIndex: columnIndex,
-              endIndex: columnIndex + 1,
-            },
-          },
-        },
-      ],
-    },
-  });
-}
-
 export async function deletePropertyWithMapping(
   accessToken: string,
   spreadsheetId: string,
@@ -464,6 +359,88 @@ export async function deletePropertyWithMapping(
       ],
     },
   });
+}
+
+/**
+ * Add a new column to the spreadsheet
+ */
+export async function addColumnToSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  columnName: string
+): Promise<void> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Get current headers
+  const headers = await getSheetHeaders(accessToken, spreadsheetId);
+
+  // Check if column already exists
+  if (headers.includes(columnName)) {
+    console.log(`[Column] Column "${columnName}" already exists`);
+    return;
+  }
+
+  // Add new column at the end
+  const newColumnLetter = String.fromCharCode(65 + headers.length);
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `${newColumnLetter}1`,
+    valueInputOption: 'RAW',
+    requestBody: {
+      values: [[columnName]],
+    },
+  });
+
+  console.log(`[Column] Added column "${columnName}" at position ${newColumnLetter}`);
+}
+
+/**
+ * Delete a column from the spreadsheet
+ */
+export async function deleteColumnFromSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  columnName: string
+): Promise<void> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Get current headers
+  const headers = await getSheetHeaders(accessToken, spreadsheetId);
+  const columnIndex = headers.indexOf(columnName);
+
+  if (columnIndex === -1) {
+    throw new Error(`Колонка "${columnName}" не найдена`);
+  }
+
+  // Get sheet ID for batchUpdate
+  const sheetMetadata = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheetId = sheetMetadata.data.sheets?.[0]?.properties?.sheetId;
+
+  if (sheetId === undefined) {
+    throw new Error('Sheet ID не найден');
+  }
+
+  // Delete the column using batchUpdate
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          deleteDimension: {
+            range: {
+              sheetId: sheetId,
+              dimension: 'COLUMNS',
+              startIndex: columnIndex,
+              endIndex: columnIndex + 1,
+            },
+          },
+        },
+      ],
+    },
+  });
+
+  console.log(`[Column] Deleted column "${columnName}" at index ${columnIndex}`);
 }
 
 export async function createTemplateSpreadsheet(accessToken: string): Promise<{ id: string; name: string; url: string }> {
