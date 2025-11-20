@@ -76,15 +76,8 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
     queryKey: ["/api/user-settings/demo-user"],
   });
 
-  // Extract custom field names from field mapping
-  const customFieldNames = userSettings?.fieldMapping
-    ? Object.entries(userSettings.fieldMapping)
-        .filter(([, canonicalField]) => canonicalField.startsWith("custom_"))
-        .map(([sheetHeader, canonicalField]) => ({
-          sheetHeader,
-          fieldName: canonicalField.replace("custom_", ""),
-        }))
-    : [];
+  // Use real custom fields from settings (not system fields like ID)
+  const customFields = userSettings?.customFields || [];
 
   const form = useForm<PropertyFormValues>({
     resolver: zodResolver(propertyFormSchema),
@@ -359,28 +352,37 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
             />
 
             {/* Custom Fields Section */}
-            {customFieldNames.length > 0 && (
+            {customFields.length > 0 && (
               <div className="space-y-4 pt-4 border-t">
                 <h3 className="text-sm font-medium">Дополнительные поля</h3>
-                {customFieldNames.map(({ sheetHeader, fieldName }) => (
-                  <div key={fieldName}>
-                    <FormLabel>{sheetHeader}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={`Введите ${sheetHeader}`}
-                        value={(form.watch("customFields") as any)?.[fieldName] || ""}
-                        onChange={(e) => {
-                          const currentCustomFields = form.getValues("customFields") || {};
-                          form.setValue("customFields", {
-                            ...currentCustomFields,
-                            [fieldName]: e.target.value,
-                          });
-                        }}
-                        data-testid={`input-custom-${fieldName}`}
-                      />
-                    </FormControl>
-                  </div>
-                ))}
+                {customFields.map((customField) => {
+                  const fieldName = customField.name;
+                  const inputType = customField.type === "number" ? "number" : customField.type === "date" ? "date" : "text";
+                  
+                  return (
+                    <div key={fieldName}>
+                      <FormLabel>{fieldName}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type={inputType}
+                          placeholder={`Введите ${fieldName}`}
+                          value={(form.watch("customFields") as any)?.[fieldName] || ""}
+                          onChange={(e) => {
+                            const currentCustomFields = form.getValues("customFields") || {};
+                            const value = customField.type === "number" 
+                              ? parseFloat(e.target.value) || ""
+                              : e.target.value;
+                            form.setValue("customFields", {
+                              ...currentCustomFields,
+                              [fieldName]: value,
+                            });
+                          }}
+                          data-testid={`input-custom-${fieldName}`}
+                        />
+                      </FormControl>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
