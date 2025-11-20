@@ -128,7 +128,9 @@ export default function MapPage() {
     const centerLat = validProperties.reduce((sum, p) => sum + (p.lat || 0), 0) / validProperties.length;
     const centerLon = validProperties.reduce((sum, p) => sum + (p.lon || 0), 0) / validProperties.length;
 
-    const map = L.map(mapRef.current).setView([centerLat, centerLon], 12);
+    const map = L.map(mapRef.current, {
+      attributionControl: false
+    }).setView([centerLat, centerLon], 12);
     mapInstanceRef.current = map;
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
