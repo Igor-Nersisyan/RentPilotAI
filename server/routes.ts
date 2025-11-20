@@ -436,13 +436,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     userId: string,
     properties: any[]
   ): Promise<{ success: boolean; message?: string; error?: string }> => {
+    // Get settings once for all actions
+    const settings = await userSettingsStorage.getUserSettings(userId);
+    if (!settings) {
+      return {
+        success: false,
+        error: "Настройки пользователя не найдены",
+      };
+    }
+
     // Unified action processing function
     const processAction = async (action: any): Promise<string> => {
         if (action.action === "add_column" && action.data) {
           const { addColumnToSheet } = await import("./google-oauth");
           await addColumnToSheet(
             accessToken,
-            settings.spreadsheetId,
+            spreadsheetId,
             action.data.columnName
           );
 
@@ -480,7 +489,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           // Get current headers to find column index
           const { getSheetHeaders, getSheetsClient } = await import("./google-oauth");
-          const headers = await getSheetHeaders(accessToken, settings.spreadsheetId);
+          const headers = await getSheetHeaders(accessToken, spreadsheetId);
           const columnIndex = headers.indexOf(columnName);
           
           if (columnIndex === -1) {
@@ -490,7 +499,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Get current number of rows (excluding header)
           const currentProperties = await readPropertiesWithMapping(
             accessToken,
-            settings.spreadsheetId,
+            spreadsheetId,
             validatedMapping
           );
           
@@ -515,7 +524,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
           
           await sheets.spreadsheets.values.update({
-            spreadsheetId: settings.spreadsheetId,
+            spreadsheetId: spreadsheetId,
             range: `${columnLetter}2:${columnLetter}${numRows + 1}`,
             valueInputOption: 'RAW',
             requestBody: {
@@ -737,7 +746,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const { deleteColumnFromSheet } = await import("./google-oauth");
           await deleteColumnFromSheet(
             accessToken,
-            settings.spreadsheetId,
+            spreadsheetId,
             action.data.columnName
           );
 
