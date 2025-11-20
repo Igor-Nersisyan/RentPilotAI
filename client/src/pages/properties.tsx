@@ -5,6 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Table,
   TableBody,
   TableCell,
@@ -35,6 +45,8 @@ interface Property {
 export default function PropertiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: properties, isLoading, error, refetch } = useQuery<Property[]>({
@@ -89,8 +101,15 @@ export default function PropertiesPage() {
   };
 
   const handleDeleteProperty = (propertyId: string) => {
-    if (confirm("Вы уверены, что хотите удалить этот объект?")) {
-      deleteMutation.mutate(propertyId);
+    setPropertyToDelete(propertyId);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (propertyToDelete) {
+      deleteMutation.mutate(propertyToDelete);
+      setDeleteDialogOpen(false);
+      setPropertyToDelete(null);
     }
   };
 
@@ -314,6 +333,26 @@ export default function PropertiesPage() {
         onOpenChange={setDialogOpen}
         property={selectedProperty}
       />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Удалить объект?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Это действие нельзя отменить. Объект будет удален из таблицы Google Sheets.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Удалить
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

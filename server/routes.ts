@@ -17,6 +17,7 @@ import {
   readPropertiesWithMapping,
   writePropertyWithMapping,
   updatePropertyWithMapping,
+  deletePropertyWithMapping,
   createTemplateSpreadsheet,
   type SheetProperty,
 } from "./google-oauth";
