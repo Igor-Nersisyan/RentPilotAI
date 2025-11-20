@@ -833,9 +833,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
 
+        if (action.action === "batch_delete_all") {
+          // Delete all properties (in reverse order to maintain indices)
+          const count = properties.length;
+          for (let i = count - 1; i >= 0; i--) {
+            await deletePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              i
+            );
+          }
+          return `Удалено записей: ${count}`;
+        }
+
         if (action.action === "delete_property" && action.data) {
-        const findProperty = (searchTenant?: string, searchAddress?: string) => {
-            if (!searchTenant && !searchAddress) return -1;
+        const findProperty = (searchTenant?: string, searchAddress?: string, searchAmount?: number) => {
+            if (!searchTenant && !searchAddress && !searchAmount) return -1;
 
             return properties.findIndex(p => {
               const tenantMatch = searchTenant && 
@@ -849,11 +862,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
                  searchAddress.toLowerCase().includes(p.address.toLowerCase()));
 
-              return tenantMatch || addressMatch;
+              const amountMatch = searchAmount && p.rentAmount === searchAmount;
+
+              return tenantMatch || addressMatch || amountMatch;
             });
           };
 
-          const propertyIndex = findProperty(action.data.tenant, action.data.address);
+          const propertyIndex = findProperty(action.data.tenant, action.data.address, action.data.rentAmount);
 
           if (propertyIndex >= 0) {
             const deletedProperty = properties[propertyIndex];
@@ -864,7 +879,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             );
             return `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`;
           } else {
-            throw new Error(`Объект не найден. Попробуйте указать точнее: имя арендатора или адрес.${action.data.tenant ? ` Искали: ${action.data.tenant}` : ''}${action.data.address ? ` ${action.data.address}` : ''}`);
+            throw new Error(`Объект не найден. Попробуйте указать точнее: имя арендатора или адрес.${action.data.tenant ? ` Искали: ${action.data.tenant}` : ''}${action.data.address ? ` ${action.data.address}` : ''}${action.data.rentAmount ? ` Аренда: ${action.data.rentAmount}₽` : ''}`);
           }
         }
 

@@ -170,36 +170,28 @@ ${tableContext}
   }
 }
 
-Для delete_property:
+Для delete_property (одна запись):
 {
   "action": "delete_property",
   "data": {
-    "tenant": "Имя из таблицы" (найдите по характеристикам!),
+    "tenant": "Имя из таблицы" (найдите в таблице!),
     "address": "Адрес из таблицы",
     "rentAmount": число (если упомянуто)
   }
+}
+
+Для batch_delete_all (удаление ВСЕХ записей):
+{
+  "action": "batch_delete_all"
 }
 
 ПРИМЕРЫ:
 "78000 до 80000" → найти в таблице объект с rentAmount=78000, вернуть его tenant/address + field="rentAmount", value=80000
 "стоимость аренды 80000" → найти объект с rentAmount=80000 в таблице, вернуть его данные
 "удалить с арендой 80000" → найти объект с rentAmount=80000, вернуть его tenant для удаления
-"добавь колонку количество жильцов" → action: "add_column", columnName: "Количество жильцов"
-"удали колонку примечания" → action: "delete_column", columnName: "Примечания"
-"добавь колонку количество жильцов и заполни её значениями 2,3,1,4" →
-{
-  "actions": [
-    { "action": "add_column", "data": { "columnName": "Количество жильцов", "columnType": "number" } },
-    { "action": "update_column", "data": { "columnName": "Количество жильцов", "values": [2, 3, 1, 4] } }
-  ]
-}
-"добавь колонку количество жильцов и поставь всем по 1" →
-{
-  "actions": [
-    { "action": "add_column", "data": { "columnName": "Количество жильцов", "columnType": "number" } },
-    { "action": "update_column", "data": { "columnName": "Количество жильцов", "values": [1, 1, 1, 1] } }
-  ]
-}
+"удалить все записи" → action: "batch_delete_all"
+"очистить таблицу" → action: "batch_delete_all"
+"удалить всё" → action: "batch_delete_all"
 `;
 
         const response = await openai.chat.completions.create({
@@ -223,6 +215,7 @@ ACTIONS:
 - "query": when user asks questions or requests information
 - "delete_property": when user asks to remove a property/tenant
 - "update_column": when user wants to update values in a column
+- "batch_delete_all": when user asks to delete ALL records from the table
 
 Return JSON with this structure:
 
@@ -331,6 +324,11 @@ For delete property (extract tenant name, address, and rent amount from free-for
   }
 }
 
+For batch delete all (delete ALL records):
+{
+  "action": "batch_delete_all"
+}
+
 For query:
 {
   "action": "query",
@@ -368,6 +366,9 @@ Examples:
 - "Удалить с арендой 80000" → action: "delete_property", find rentAmount=80000 in table, return tenant
 - "Удалить Зайцева" → action: "delete_property" with tenant from table
 - "Сколько объектов?" → action: "query"
+- "удалить все записи" → action: "batch_delete_all"
+- "очистить таблицу" → action: "batch_delete_all"
+- "удалить всё" → action: "batch_delete_all"
 
 CRITICAL: When user mentions rent amount (e.g., "80000", "78000 до 80000") without naming tenant/address:
 1. Search the provided table context for matching rentAmount
