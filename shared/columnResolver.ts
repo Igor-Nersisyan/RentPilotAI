@@ -1,0 +1,196 @@
+import { FieldMapping } from "./schema";
+
+/**
+ * Canonical field definition with synonyms and data type
+ */
+export interface CanonicalField {
+  canonical: string; // Canonical field name (e.g., "address", "tenant")
+  type: "text" | "number" | "date";
+  synonyms: string[]; // Possible column names in different languages
+}
+
+/**
+ * Registry of all standard property fields with their synonyms
+ */
+export const CANONICAL_FIELDS: CanonicalField[] = [
+  {
+    canonical: "id",
+    type: "text",
+    synonyms: ["id", "ID", "№", "Номер", "Number"],
+  },
+  {
+    canonical: "address",
+    type: "text",
+    synonyms: ["address", "Address", "Адрес", "Объект", "Помещение", "Property"],
+  },
+  {
+    canonical: "tenant",
+    type: "text",
+    synonyms: ["tenant", "Tenant", "Арендатор", "Жилец", "Наниматель", "Квартиросъёмщик"],
+  },
+  {
+    canonical: "contractDate",
+    type: "date",
+    synonyms: ["contractDate", "Contract Date", "Дата договора", "Дата контракта"],
+  },
+  {
+    canonical: "rentAmount",
+    type: "number",
+    synonyms: ["rentAmount", "Rent Amount", "Сумма аренды", "Арендная плата", "Оплата"],
+  },
+  {
+    canonical: "paymentDueDate",
+    type: "date",
+    synonyms: ["paymentDueDate", "Payment Due Date", "Дата оплаты", "Срок оплаты"],
+  },
+  {
+    canonical: "paymentStatus",
+    type: "text",
+    synonyms: ["paymentStatus", "Payment Status", "Статус оплаты", "Статус платежа", "Статус"],
+  },
+  {
+    canonical: "lastPaymentDate",
+    type: "date",
+    synonyms: ["lastPaymentDate", "Last Payment Date", "Дата последнего платежа", "Последний платёж"],
+  },
+  {
+    canonical: "notes",
+    type: "text",
+    synonyms: ["notes", "Notes", "Заметки", "Примечания", "Комментарии", "Remarks"],
+  },
+];
+
+/**
+ * Normalize a column name by removing extra spaces and converting to lowercase
+ */
+function normalizeColumnName(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+/**
+ * Try to find a canonical field that matches the given column name
+ * Returns the canonical field name if found, otherwise null
+ */
+export function findCanonicalField(columnName: string): CanonicalField | null {
+  const normalized = normalizeColumnName(columnName);
+  
+  for (const field of CANONICAL_FIELDS) {
+    // Check if column name matches any synonym
+    for (const synonym of field.synonyms) {
+      if (normalizeColumnName(synonym) === normalized) {
+        return field;
+      }
+    }
+  }
+  
+  return null;
+}
+
+/**
+ * Build a mapping from canonical field names to column indices
+ * This resolver handles:
+ * 1. Exact matches with sheet header labels
+ * 2. Canonical field names (e.g., custom_Заметки)
+ * 3. Synonyms (e.g., "Примечания" -> "notes")
+ */
+export function buildCanonicalToIndex(
+  headers: string[],
+  fieldMapping: FieldMapping
+): Record<string, number> {
+  const canonicalToIndex: Record<string, number> = {};
+
+  // Process each entry in field mapping
+  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
+    // Try to find by exact sheet header label first
+    let index = headers.findIndex((h) => h === sheetHeader);
+
+    // If not found, try to find by canonical name (for custom_* columns)
+    if (index === -1) {
+      index = headers.findIndex((h) => h === canonicalField);
+    }
+
+    if (index !== -1) {
+      canonicalToIndex[canonicalField] = index;
+    }
+  });
+
+  // Also check for direct canonical field matches (for backward compatibility)
+  CANONICAL_FIELDS.forEach((field) => {
+    if (canonicalToIndex[field.canonical] === undefined) {
+      const index = headers.findIndex((h) => normalizeColumnName(h) === field.canonical);
+      if (index !== -1) {
+        canonicalToIndex[field.canonical] = index;
+      }
+    }
+  });
+
+  return canonicalToIndex;
+}
+
+/**
+ * Smart mapping of Excel columns to canonical fields
+ * Attempts to match with standard fields first, creates custom_ only as fallback
+ */
+export function smartMapExcelColumns(
+  excelColumns: string[],
+  existingMapping: FieldMapping
+): {
+  fieldMapping: FieldMapping;
+  columnsToCreate: string[];
+} {
+  const fieldMapping: FieldMapping = {};
+  const columnsToCreate: string[] = [];
+
+  for (const excelCol of excelColumns) {
+    // First, check if there's already a mapping for this column
+    if (existingMapping[excelCol]) {
+      fieldMapping[excelCol] = existingMapping[excelCol];
+      continue;
+    }
+
+    // Try to find a canonical field match
+    const canonicalField = findCanonicalField(excelCol);
+
+    if (canonicalField) {
+      // Found a match with standard field
+      fieldMapping[excelCol] = canonicalField.canonical;
+    } else {
+      // No match - create custom field
+      const customFieldName = `custom_${excelCol}`;
+      fieldMapping[excelCol] = customFieldName;
+      columnsToCreate.push(customFieldName);
+    }
+  }
+
+  return { fieldMapping, columnsToCreate };
+}
+
+/**
+ * Get the data type for a canonical field
+ */
+export function getFieldType(canonicalName: string): "text" | "number" | "date" {
+  const field = CANONICAL_FIELDS.find((f) => f.canonical === canonicalName);
+  return field ? field.type : "text";
+}
+
+/**
+ * Check if a value is compatible with the target field type
+ */
+export function isValueCompatible(value: any, canonicalName: string): boolean {
+  const fieldType = getFieldType(canonicalName);
+
+  if (value === null || value === undefined || value === "") {
+    return true; // Empty values are always compatible
+  }
+
+  switch (fieldType) {
+    case "number":
+      return !isNaN(Number(value));
+    case "date":
+      // Simple date check - can be improved
+      return !isNaN(Date.parse(String(value)));
+    case "text":
+    default:
+      return true;
+  }
+}
