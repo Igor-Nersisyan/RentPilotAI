@@ -1145,18 +1145,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
-      if (!validatedMapping) {
-        const error = validateFieldMapping(settings.fieldMapping);
-        return res.status(400).json({ error: error || "Invalid field mapping" });
-      }
-
       // Check if file is Excel
       const isExcel = req.file.mimetype === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
                       req.file.mimetype === "application/vnd.ms-excel";
 
       if (isExcel) {
-        // Parse Excel file
+        // Parse Excel file (NO validation needed - AI will create mapping)
         const XLSX = await import('xlsx');
         const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
         
@@ -1187,14 +1181,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const currentHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
         console.log(`[Excel] Current Google Sheets headers (${currentHeaders.length}):`, currentHeaders);
 
-        // Попытка AI-маппинга (только как подсказка, не обязательно)
+        // КРИТИЧНО: AI-маппинг обязателен для Excel импорта
         let aiMapping: Record<string, string> = {};
         try {
           const { suggestFieldMapping } = await import("./openai-client");
           aiMapping = await suggestFieldMapping(excelHeaders);
-          console.log(`[Excel] AI suggested mapping:`, aiMapping);
+          console.log(`[Excel] AI mapping created:`, aiMapping);
         } catch (error: any) {
-          console.log(`[Excel] AI mapping failed, will use direct mapping:`, error.message);
+          console.error(`[Excel] AI mapping FAILED:`, error.message);
+          return res.json({
+            success: false,
+            message: "",
+            error: `Не удалось создать маппинг полей: ${error.message}`,
+          });
         }
 
         // ГАРАНТИРОВАННАЯ ЛОГИКА: создаём маппинг для КАЖДОЙ колонки
@@ -1205,7 +1204,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Обработка каждого заголовка из Excel
         for (const excelHeader of excelHeaders) {
-          // Шаг 1: Определяем canonical field
+          // Шаг 1: Определяем canonical field из AI маппинга
           let canonicalField = aiMapping[excelHeader];
           
           // Проверяем стандартные системные поля (address, tenant, rentAmount и т.д.)
@@ -1220,10 +1219,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Шаг 2: Определяем имя колонки в Google Sheets
           let targetHeader = excelHeader;
           
-          // Проверяем, есть ли уже маппинг для этого canonical field
-          const existingMappingEntry = Object.entries(validatedMapping).find(
+          // Проверяем, есть ли уже маппинг для этого canonical field (если settings.fieldMapping существует)
+          const existingMappingEntry = settings.fieldMapping ? Object.entries(settings.fieldMapping).find(
             ([_, canonical]) => canonical === canonicalField
-          );
+          ) : undefined;
 
           if (existingMappingEntry) {
             // Используем существующее имя колонки
@@ -1394,6 +1393,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
         res.json(result);
         return;
+      }
+
+      // Для НЕ-Excel файлов (изображения, PDF) требуется настроенный fieldMapping
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ 
+          error: error || "Настройте соответствие полей для обработки изображений и PDF" 
+        });
       }
 
       // Process with AI vision (for images and PDFs)
