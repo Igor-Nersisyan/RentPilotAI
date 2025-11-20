@@ -29,24 +29,24 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
     mutationFn: async (audio: Blob) => {
       const formData = new FormData();
       formData.append("audio", audio, "recording.webm");
-      
+
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 150000); // 2.5 минуты таймаут
-      
+
       try {
         const response = await fetch("/api/process-voice", {
           method: "POST",
           body: formData,
           signal: controller.signal,
         });
-        
+
         clearTimeout(timeoutId);
-        
+
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
           throw new Error(errorData.error || "Не удалось обработать голосовой ввод");
         }
-        
+
         return await response.json() as AIProcessingResult;
       } catch (error: any) {
         clearTimeout(timeoutId);
@@ -88,20 +88,20 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mediaRecorder = new MediaRecorder(stream);
       mediaRecorderRef.current = mediaRecorder;
-      
+
       const chunks: BlobPart[] = [];
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
           chunks.push(e.data);
         }
       };
-      
+
       mediaRecorder.onstop = () => {
         const blob = new Blob(chunks, { type: "audio/webm" });
         setAudioBlob(blob);
         stream.getTracks().forEach(track => track.stop());
       };
-      
+
       mediaRecorder.start();
       setIsRecording(true);
     } catch (error) {
@@ -140,7 +140,7 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
             <div className={`flex h-32 w-32 items-center justify-center rounded-full ${isRecording ? "bg-destructive animate-pulse" : "bg-muted"}`}>
               <Mic className={`h-16 w-16 ${isRecording ? "text-destructive-foreground" : "text-muted-foreground"}`} />
             </div>
-            
+
             {!audioBlob ? (
               <Button
                 size="lg"

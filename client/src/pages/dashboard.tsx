@@ -1,12 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StatsCards } from "@/components/stats-cards";
 import { UpcomingEvents } from "@/components/upcoming-events";
 import { DebtorsList } from "@/components/debtors-list";
 import { ActionButtons } from "@/components/action-buttons";
 import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
+import { Button } from "@/components/ui/button";
+import { RefreshCw } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import type { DashboardStats, UpcomingEvent, Debtor } from "@shared/schema";
 
 export default function Dashboard() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ["/api/dashboard-stats"],
   });
@@ -19,6 +25,20 @@ export default function Dashboard() {
     queryKey: ["/api/debtors"],
   });
 
+  const handleRefresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/debtors"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] }),
+    ]);
+    
+    toast({
+      title: "✓ Обновлено",
+      description: "Данные успешно обновлены",
+    });
+  };
+
   return (
     <div className="space-y-8">
       <div>
@@ -30,7 +50,15 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button
+          variant="outline"
+          onClick={handleRefresh}
+          data-testid="button-refresh-dashboard"
+        >
+          <RefreshCw className="w-4 h-4 mr-2" />
+          Обновить
+        </Button>
         <GoogleSheetsConnect />
       </div>
 

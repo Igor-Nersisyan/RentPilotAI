@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Loader2, Send } from "lucide-react";
+import { Loader2, Send, RefreshCcw } from "lucide-react";
 import type { AIProcessingResult } from "@shared/schema";
 
 interface TextInputDialogProps {
@@ -26,6 +26,8 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
 
   const mutation = useMutation({
     mutationFn: async (text: string) => {
+      // This is a placeholder for the actual API call.
+      // In a real application, you would make a network request here.
       const res = await apiRequest("POST", "/api/process-text", { message: text });
       return await res.json();
     },
@@ -35,8 +37,11 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
           title: "Успешно",
           description: data.message,
         });
+        // Invalidate queries to refetch data after successful mutation
         queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
         queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+        // Also invalidate user settings if they are relevant to the AI response
+        queryClient.invalidateQueries({ queryKey: ["/api/user-settings/demo-user"] });
         setMessage("");
         onOpenChange(false);
       } else {
@@ -66,6 +71,16 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
       return;
     }
     mutation.mutate(message);
+  };
+
+  const handleRefresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/user-settings/demo-user"] });
+    toast({
+      title: "Обновлено",
+      description: "Данные были обновлены.",
+    });
   };
 
   return (
@@ -115,6 +130,13 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
           </div>
         </div>
       </DialogContent>
+      {/* Button to refresh data on the main dashboard */}
+      <div className="fixed bottom-4 right-4 z-50">
+        <Button onClick={handleRefresh} variant="outline" className="gap-2">
+          <RefreshCcw className="h-4 w-4" />
+          Обновить
+        </Button>
+      </div>
     </Dialog>
   );
 }
