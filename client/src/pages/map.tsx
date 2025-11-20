@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,28 @@ export default function MapPage() {
 
   useEffect(() => {
     const loadLeaflet = async () => {
-      if (typeof window === "undefined" || isMapReady) return;
+      if (typeof window === "undefined") return;
+
+      // Check if Leaflet is already loaded
+      if ((window as any).L) {
+        setIsMapReady(true);
+        return;
+      }
+
+      // Check if we already added the link/script tags
+      const existingLink = document.querySelector('link[href*="leaflet"]');
+      const existingScript = document.querySelector('script[src*="leaflet"]');
+      
+      if (existingLink && existingScript) {
+        // Wait for script to load
+        const checkLeaflet = setInterval(() => {
+          if ((window as any).L) {
+            setIsMapReady(true);
+            clearInterval(checkLeaflet);
+          }
+        }, 100);
+        return;
+      }
 
       const link = document.createElement("link");
       link.rel = "stylesheet";
@@ -46,7 +68,7 @@ export default function MapPage() {
     };
 
     loadLeaflet();
-  }, [isMapReady]);
+  }, []);
 
   useEffect(() => {
     const geocodeProperties = async () => {
@@ -88,11 +110,17 @@ export default function MapPage() {
   }, [properties]);
 
   useEffect(() => {
-    if (!isMapReady || !mapRef.current || mapInstanceRef.current) return;
+    if (!isMapReady || !mapRef.current) return;
     if (geocodedProperties.length === 0) return;
 
     const L = (window as any).L;
     if (!L) return;
+
+    // Clean up existing map instance
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.remove();
+      mapInstanceRef.current = null;
+    }
 
     const validProperties = geocodedProperties.filter(p => p.lat && p.lon);
     if (validProperties.length === 0) return;
