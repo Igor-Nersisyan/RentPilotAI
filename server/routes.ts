@@ -556,6 +556,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
           res.json(result);
         }
+      } else if (aiResult.action === "delete_property" && aiResult.data) {
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping
+        );
+        const propertyIndex = properties.findIndex(p => 
+          (aiResult.data.tenant && p.tenant.toLowerCase().includes(aiResult.data.tenant.toLowerCase())) ||
+          (aiResult.data.address && p.address.toLowerCase().includes(aiResult.data.address.toLowerCase()))
+        );
+        
+        if (propertyIndex >= 0) {
+          await deletePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            propertyIndex
+          );
+          
+          const result: AIProcessingResult = {
+            success: true,
+            message: `Объект удалён: ${properties[propertyIndex].address}`,
+          };
+          res.json(result);
+        } else {
+          const result: AIProcessingResult = {
+            success: false,
+            message: "",
+            error: `Объект не найден${aiResult.data.tenant ? ` (арендатор: ${aiResult.data.tenant})` : ''}${aiResult.data.address ? ` (адрес: ${aiResult.data.address})` : ''}`,
+          };
+          res.json(result);
+        }
       } else if (aiResult.action === "query") {
         const result: AIProcessingResult = {
           success: true,
@@ -727,6 +758,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
           res.json({
             success: false,
             error: "Объект не найден",
+          });
+        }
+      } else if (aiResponse.action === "delete_property" && aiResponse.data) {
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping
+        );
+        const propertyIndex = properties.findIndex(p => 
+          (aiResponse.data.tenant && p.tenant.toLowerCase().includes(aiResponse.data.tenant.toLowerCase())) ||
+          (aiResponse.data.address && p.address.toLowerCase().includes(aiResponse.data.address.toLowerCase()))
+        );
+        
+        if (propertyIndex >= 0) {
+          await deletePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            propertyIndex
+          );
+          
+          res.json({
+            success: true,
+            message: `Объект удалён: ${properties[propertyIndex].address}`,
+          });
+        } else {
+          res.json({
+            success: false,
+            error: `Объект не найден${aiResponse.data.tenant ? ` (арендатор: ${aiResponse.data.tenant})` : ''}${aiResponse.data.address ? ` (адрес: ${aiResponse.data.address})` : ''}`,
           });
         }
       } else if (aiResponse.action === "query") {

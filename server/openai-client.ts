@@ -41,6 +41,31 @@ export async function processTextWithAI(
           ? `Use these field names from user's table: ${JSON.stringify(fieldMapping)}`
           : `Standard fields: address, tenant, contractDate, rentAmount, paymentDueDate, paymentStatus, notes`;
 
+        const systemPrompt = `Вы - ассистент для управления недвижимостью. Ваша задача - анализировать запросы пользователя и извлекать структурированные данные.
+
+Вы можете выполнять следующие действия:
+1. "add_property" - добавление нового объекта недвижимости
+2. "batch_add_property" - массовое добавление объектов (когда пользователь указывает несколько объектов)
+3. "update_payment" - обновление статуса оплаты
+4. "delete_property" - удаление объекта по имени арендатора или адресу
+5. "query" - общий запрос или вопрос
+
+Формат ответа должен быть строго JSON без дополнительного текста:
+{
+  "action": "add_property" | "batch_add_property" | "update_payment" | "delete_property" | "query",
+  "data": { ... } или "entries": [ ... ] для batch_add_property
+}
+
+Для delete_property верните:
+{
+  "action": "delete_property",
+  "data": {
+    "tenant": "Имя арендатора" (если указано),
+    "address": "Адрес" (если указан)
+  }
+}
+`;
+
         const response = await openai.chat.completions.create({
           model: "gpt-4.1", // Changed from gpt-5 to gpt-4.1 as requested
           messages: [
@@ -57,6 +82,7 @@ ACTIONS:
 - "batch_add_property": when user wants to add MULTIPLE properties or test records
 - "update_payment": when user mentions payment was made, or status update for existing property
 - "query": when user asks questions or requests information
+- "delete_property": when user asks to remove a property/tenant
 
 Return JSON with this structure:
 
@@ -102,6 +128,15 @@ For payment update:
   }
 }
 
+For delete property:
+{
+  "action": "delete_property",
+  "data": {
+    "tenant": "string (if specified)",
+    "address": "string (if specified)"
+  }
+}
+
 For query:
 {
   "action": "query",
@@ -114,6 +149,7 @@ Examples:
 - "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
 - "Добавить 10 тестовых записей" / "Вставить несколько объектов" → action: "batch_add_property" with realistic test data
 - "Иванов оплатил" → action: "update_payment"
+- "Удалить квартиру на Пушкина 10" → action: "delete_property"
 - "Сколько объектов?" → action: "query"
 
 IMPORTANT: When user asks for multiple/test records, use "batch_add_property" and generate realistic Russian addresses, tenant names, and varying rent amounts (30000-150000).`,
