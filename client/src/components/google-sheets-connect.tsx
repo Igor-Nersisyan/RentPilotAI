@@ -39,17 +39,19 @@ export function GoogleSheetsConnect() {
     },
   });
 
-  const { data: spreadsheets, isLoading: isLoadingSpreadsheets } = useQuery<SpreadsheetInfo[]>({
+  const { data: spreadsheets, isLoading: isLoadingSpreadsheets, error: spreadsheetsError } = useQuery<SpreadsheetInfo[]>({
     queryKey: ["/api/google-sheets/list", DEMO_USER_ID],
     queryFn: async () => {
       const response = await fetch(`/api/google-sheets/list/${DEMO_USER_ID}`);
       if (!response.ok) {
         if (response.status === 401) return [];
-        throw new Error("Failed to load spreadsheets");
+        const errorData = await response.json().catch(() => ({ error: "Failed to load spreadsheets" }));
+        throw new Error(errorData.error || "Failed to load spreadsheets");
       }
       return response.json();
     },
     enabled: !!userSettings?.oauthTokens,
+    retry: false,
   });
 
   const connectMutation = useMutation({
@@ -166,7 +168,37 @@ export function GoogleSheetsConnect() {
 
             <div className="space-y-2">
               <label className="text-sm font-medium">Выберите таблицу</label>
-              {isLoadingSpreadsheets ? (
+              {spreadsheetsError ? (
+                <div className="p-4 border border-destructive/50 rounded-md bg-destructive/10 space-y-2">
+                  <div className="flex items-start space-x-3">
+                    <AlertCircle className="w-5 h-5 text-destructive mt-0.5" />
+                    <div className="text-sm space-y-2">
+                      <p className="font-medium text-destructive">Ошибка доступа к Google Drive API</p>
+                      <p className="text-muted-foreground">
+                        {(spreadsheetsError as Error).message}
+                      </p>
+                      <div className="text-xs text-muted-foreground space-y-1">
+                        <p className="font-medium">Как исправить:</p>
+                        <ol className="list-decimal list-inside space-y-1 ml-2">
+                          <li>Откройте <a href="https://console.cloud.google.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">Google Cloud Console</a></li>
+                          <li>Включите Google Drive API для вашего проекта</li>
+                          <li>Включите Google Sheets API для вашего проекта</li>
+                          <li>Вернитесь и нажмите "Повторить"</li>
+                        </ol>
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full mt-2"
+                    onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list", DEMO_USER_ID] })}
+                    data-testid="button-retry-spreadsheets"
+                  >
+                    Повторить
+                  </Button>
+                </div>
+              ) : isLoadingSpreadsheets ? (
                 <div className="py-4 text-center text-muted-foreground text-sm">
                   Загрузка таблиц...
                 </div>
@@ -198,25 +230,41 @@ export function GoogleSheetsConnect() {
               )}
             </div>
 
-            <div className="flex gap-2">
-              <Button
-                className="flex-1"
-                onClick={() => selectSpreadsheetMutation.mutate(selectedSpreadsheetId)}
-                disabled={!selectedSpreadsheetId || selectSpreadsheetMutation.isPending}
-                data-testid="button-select-spreadsheet"
-              >
-                Выбрать таблицу
-              </Button>
-
-              {hasSpreadsheet && (
+            <div className="space-y-2">
+              <div className="flex gap-2">
                 <Button
-                  variant="outline"
-                  onClick={() => setIsMappingDialogOpen(true)}
-                  data-testid="button-configure-fields"
+                  className="flex-1"
+                  onClick={() => selectSpreadsheetMutation.mutate(selectedSpreadsheetId)}
+                  disabled={!selectedSpreadsheetId || selectSpreadsheetMutation.isPending || !!spreadsheetsError}
+                  data-testid="button-select-spreadsheet"
                 >
-                  <Settings className="w-4 h-4" />
+                  Выбрать таблицу
                 </Button>
-              )}
+
+                {hasSpreadsheet && (
+                  <Button
+                    variant="outline"
+                    onClick={() => setIsMappingDialogOpen(true)}
+                    data-testid="button-configure-fields"
+                  >
+                    <Settings className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full text-muted-foreground"
+                onClick={() => {
+                  if (confirm("Вы уверены что хотите отключить Google Sheets? Вам придется войти заново.")) {
+                    window.location.href = `/api/google-sheets/auth/${DEMO_USER_ID}`;
+                  }
+                }}
+                data-testid="button-reconnect-oauth"
+              >
+                Войти с другим аккаунтом
+              </Button>
             </div>
           </div>
         )}
