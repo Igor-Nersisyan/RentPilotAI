@@ -84,9 +84,20 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
   let baseUrl: string;
 
   if (process.env.REPLIT_DOMAINS) {
-    // Production deployment - use the first domain from REPLIT_DOMAINS
-    const domains = process.env.REPLIT_DOMAINS.split(',');
-    baseUrl = `https://${domains[0].trim()}`;
+    // Check if we have a production domain (.replit.app)
+    const domains = process.env.REPLIT_DOMAINS.split(',').map(d => d.trim());
+    const productionDomain = domains.find(d => d.includes('.replit.app'));
+    
+    if (productionDomain) {
+      // Production deployment - use .replit.app domain
+      baseUrl = `https://${productionDomain}`;
+    } else if (process.env.REPLIT_DEV_DOMAIN) {
+      // Development mode - use Replit dev domain
+      baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
+    } else {
+      // Fallback to first domain
+      baseUrl = `https://${domains[0]}`;
+    }
   } else if (process.env.REPLIT_DEV_DOMAIN) {
     // Development mode - use Replit dev domain
     baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
@@ -100,6 +111,7 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
 
   const callbackUri = redirectUri || `${baseUrl}/api/google-sheets/callback`;
 
+  console.log(`[OAuth] Environment check - REPLIT_DOMAINS: ${process.env.REPLIT_DOMAINS}, REPLIT_DEV_DOMAIN: ${process.env.REPLIT_DEV_DOMAIN}`);
   console.log(`[OAuth] Using redirect URI: ${callbackUri}`);
 
   return new google.auth.OAuth2(clientId, clientSecret, callbackUri);
