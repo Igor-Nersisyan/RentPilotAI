@@ -507,20 +507,26 @@ export async function suggestFieldMapping(headers: string[]): Promise<Record<str
 
 ПРАВИЛА МАППИНГА ПО СМЫСЛУ:
 
-КРИТИЧЕСКИ ВАЖНО: Будьте ОЧЕНЬ ТОЧНЫ при маппинге. Если поле не подходит ТОЧНО под определение стандартного поля - создавайте custom поле!
+КРИТИЧЕСКИ ВАЖНО: ВСЕ 5 ОБЯЗАТЕЛЬНЫХ ПОЛЕЙ ДОЛЖНЫ БЫТЬ НАЗНАЧЕНЫ! Если нет точного совпадения - используйте НАИБОЛЕЕ ПОХОЖЕЕ поле из доступных.
 
-СТАНДАРТНЫЕ ПОЛЯ (используйте ТОЛЬКО если есть ТОЧНОЕ совпадение):
-1. address - ТОЛЬКО: "Адрес", "Объект", "Адрес объекта", "Местоположение"
-2. tenant - ТОЛЬКО: "Арендатор", "Наниматель", "Жилец", "Собственник", "ФИО"
-3. rentAmount - ТОЛЬКО: "Аренда", "Сумма аренды", "Стоимость аренды", "Плата", "Арендная плата"
-   НЕ ИСПОЛЬЗУЙТЕ rentAmount для: "Тариф ЖКУ", "Коммунальные", "Услуги", "ЖКХ"
-4. contractDate - ТОЛЬКО: "Дата договора", "Договор", "Дата контракта"
-5. paymentDueDate - ТОЛЬКО: "Дата оплаты", "Срок оплаты", "Оплатить до", "Дедлайн"
-6. paymentStatus - ТОЛЬКО: "Статус", "Статус оплаты", "Состояние"
-7. lastPaymentDate - ТОЛЬКО: "Последняя оплата", "Дата последней оплаты"
-8. notes - ТОЛЬКО: "Примечания", "Заметки", "Комментарии", "Описание"
+СТАНДАРТНЫЕ ПОЛЯ (назначайте по смыслу):
+1. address - "Адрес", "Объект", "Адрес объекта", "Местоположение", или любое поле с адресом
+2. tenant - "Арендатор", "Наниматель", "Жилец", "Собственник", "ФИО", или любое поле с именем человека/организации
+3. rentAmount - "Аренда", "Сумма аренды", "Стоимость аренды", "Плата", "Арендная плата"
+   ЕСЛИ НЕТ ТОЧНОГО СОВПАДЕНИЯ → используйте ЛЮБОЕ числовое поле с деньгами: "Тариф ЖКУ", "Коммунальные", "Задолженность", "Сумма", "Стоимость"
+4. contractDate - "Дата договора", "Договор", "Дата контракта"
+   ЕСЛИ НЕТ → используйте любую дату: "Дата проверки", "Дата создания", "Дата начала"
+5. paymentDueDate - "Дата оплаты", "Срок оплаты", "Оплатить до", "Дедлайн"
+   ЕСЛИ НЕТ → используйте любую дату (но НЕ ту же, что contractDate): "Дата проверки", "Следующая дата", "Срок"
+6. paymentStatus - "Статус", "Статус оплаты", "Состояние"
+7. lastPaymentDate - "Последняя оплата", "Дата последней оплаты" (необязательно)
+8. notes - "Примечания", "Заметки", "Комментарии", "Описание" (необязательно)
 
-ВСЕ ОСТАЛЬНЫЕ ПОЛЯ → custom_ИмяПоля
+ОСТАЛЬНЫЕ ПОЛЯ → custom_ИмяПоля
+
+ПРИОРИТЕТ: Сначала назначьте 5 обязательных полей (address, tenant, rentAmount, paymentDueDate, paymentStatus), ЗАТЕМ остальные.
+Если в таблице нет точного поля для rentAmount - используйте ПЕРВОЕ попавшееся числовое поле с деньгами.
+Если в таблице нет точного поля для paymentDueDate - используйте ПЕРВУЮ попавшуюся дату (кроме contractDate).
 
 ПРИМЕРЫ CUSTOM ПОЛЕЙ:
 - "Тариф ЖКУ" → custom_Тариф ЖКУ (НЕ rentAmount!)
@@ -538,6 +544,8 @@ export async function suggestFieldMapping(headers: string[]): Promise<Record<str
 }
 
 ПРИМЕРЫ ПРАВИЛЬНОГО МАППИНГА:
+
+Когда есть точные совпадения:
 {
   "Объект": "address",
   "Собственник": "tenant",
@@ -546,18 +554,28 @@ export async function suggestFieldMapping(headers: string[]): Promise<Record<str
   "Срок оплаты": "paymentDueDate",
   "Статус": "paymentStatus",
   "Примечания": "notes",
-  "Тариф ЖКУ": "custom_Тариф ЖКУ",
+  "Телефон": "custom_Телефон"
+}
+
+Когда НЕТ точных совпадений - используем похожие поля:
+{
+  "Объект": "address",              // Объект = адрес ✓
+  "Собственник": "tenant",           // Собственник = арендатор ✓
+  "Тариф ЖКУ": "rentAmount",         // НЕТ поля "Аренда" → используем "Тариф ЖКУ" для rentAmount ✓
+  "Дата проверки": "paymentDueDate", // НЕТ поля "Срок оплаты" → используем "Дата проверки" для paymentDueDate ✓
+  "Статус": "paymentStatus",         // Статус = статус оплаты ✓
   "Кол-во жильцов": "custom_Кол-во жильцов",
+  "Площадь (м²)": "custom_Площадь (м²)",
+  "Задолженность": "custom_Задолженность",
   "Телефон": "custom_Телефон",
-  "Дата проверки": "custom_Дата проверки"
+  "Заметки": "notes"
 }
 
 НЕПРАВИЛЬНО (НЕ ДЕЛАТЬ ТАК):
 {
-  "Объект": "custom_Объект",  // НЕПРАВИЛЬНО! Объект = address
-  "Собственник": "custom_Собственник",  // НЕПРАВИЛЬНО! Собственник = tenant
-  "Тариф ЖКУ": "rentAmount"  // НЕПРАВИЛЬНО! Тариф ЖКУ ≠ Аренда, это custom поле!
-  "Дата проверки": "paymentDueDate"  // НЕПРАВИЛЬНО! Дата проверки ≠ Срок оплаты!
+  "Объект": "custom_Объект",  // НЕПРАВИЛЬНО! Объект должен быть address!
+  "Тариф ЖКУ": "custom_Тариф ЖКУ", // НЕПРАВИЛЬНО если нет другого числового поля! Должен быть rentAmount!
+  "Дата проверки": "custom_Дата проверки" // НЕПРАВИЛЬНО если нет другой даты! Должна быть paymentDueDate!
 }`,
             },
             {
@@ -584,42 +602,59 @@ export async function suggestFieldMapping(headers: string[]): Promise<Record<str
           console.warn(`[AI Mapping] Available headers: ${headers.join(", ")}`);
           console.warn(`[AI Mapping] AI mapping result:`, mapping);
 
-          // FALLBACK: Попробуем назначить обязательные поля из доступных колонок
+          // FALLBACK: Семантический поиск подходящих полей
           const unmappedHeaders = headers.filter(h => !Object.keys(mapping).includes(h));
+          const allHeaders = [...unmappedHeaders, ...Object.keys(mapping).filter(k => mapping[k].startsWith('custom_'))];
           
-          if (missingRequired.includes("address") && unmappedHeaders.length > 0) {
-            // Первая доступная колонка → address
-            mapping[unmappedHeaders[0]] = "address";
-            unmappedHeaders.shift();
-            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "address")}" → address`);
+          if (missingRequired.includes("rentAmount")) {
+            // Ищем числовое поле с деньгами
+            const moneyFields = allHeaders.filter(h => 
+              h.toLowerCase().includes('тариф') || 
+              h.toLowerCase().includes('сумм') || 
+              h.toLowerCase().includes('стоимость') ||
+              h.toLowerCase().includes('плат') ||
+              h.toLowerCase().includes('задолженность') ||
+              h.toLowerCase().includes('аренд')
+            );
+            if (moneyFields.length > 0) {
+              // Удаляем старый custom_ маппинг если был
+              const oldKey = Object.keys(mapping).find(k => mapping[k] === `custom_${moneyFields[0]}`);
+              if (oldKey) delete mapping[oldKey];
+              mapping[moneyFields[0]] = "rentAmount";
+              console.log(`[AI Mapping] FALLBACK: Assigned "${moneyFields[0]}" → rentAmount`);
+            } else if (allHeaders.length > 0) {
+              mapping[allHeaders[0]] = "rentAmount";
+              console.log(`[AI Mapping] FALLBACK: Assigned "${allHeaders[0]}" → rentAmount`);
+            }
           }
 
-          if (missingRequired.includes("tenant") && unmappedHeaders.length > 0) {
-            // Вторая доступная колонка → tenant
-            mapping[unmappedHeaders[0]] = "tenant";
-            unmappedHeaders.shift();
-            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "tenant")}" → tenant`);
+          if (missingRequired.includes("paymentDueDate")) {
+            // Ищем поле с датой
+            const dateFields = allHeaders.filter(h => 
+              h.toLowerCase().includes('дата') || 
+              h.toLowerCase().includes('срок') ||
+              h.toLowerCase().includes('date')
+            );
+            if (dateFields.length > 0) {
+              // Удаляем старый custom_ маппинг если был
+              const oldKey = Object.keys(mapping).find(k => mapping[k] === `custom_${dateFields[0]}`);
+              if (oldKey) delete mapping[oldKey];
+              mapping[dateFields[0]] = "paymentDueDate";
+              console.log(`[AI Mapping] FALLBACK: Assigned "${dateFields[0]}" → paymentDueDate`);
+            } else if (allHeaders.length > 0) {
+              mapping[allHeaders[0]] = "paymentDueDate";
+              console.log(`[AI Mapping] FALLBACK: Assigned "${allHeaders[0]}" → paymentDueDate`);
+            }
           }
 
-          if (missingRequired.includes("rentAmount") && unmappedHeaders.length > 0) {
-            // Третья доступная колонка → rentAmount
-            mapping[unmappedHeaders[0]] = "rentAmount";
-            unmappedHeaders.shift();
-            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "rentAmount")}" → rentAmount`);
-          }
-
-          if (missingRequired.includes("paymentDueDate") && unmappedHeaders.length > 0) {
-            // Четвёртая доступная колонка → paymentDueDate
-            mapping[unmappedHeaders[0]] = "paymentDueDate";
-            unmappedHeaders.shift();
-            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "paymentDueDate")}" → paymentDueDate`);
-          }
-
-          if (missingRequired.includes("paymentStatus") && unmappedHeaders.length > 0) {
-            // Пятая доступная колонка → paymentStatus
-            mapping[unmappedHeaders[0]] = "paymentStatus";
-            unmappedHeaders.shift();
-            console.log(`[AI Mapping] FALLBACK: Assigned "${Object.keys(mapping).find(k => mapping[k] === "paymentStatus")}" → paymentStatus`);
+          // Для остальных обязательных полей
+          const remainingRequired = ["address", "tenant", "paymentStatus"].filter(f => missingRequired.includes(f));
+          for (const field of remainingRequired) {
+            const availableHeaders = headers.filter(h => !Object.keys(mapping).includes(h));
+            if (availableHeaders.length > 0) {
+              mapping[availableHeaders[0]] = field;
+              console.log(`[AI Mapping] FALLBACK: Assigned "${availableHeaders[0]}" → ${field}`);
+            }
           }
         }
 
