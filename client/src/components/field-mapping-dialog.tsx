@@ -109,11 +109,12 @@ export function FieldMappingDialog({
 
     setIsGeneratingMapping(true);
     try {
-      const data = await apiRequest(
+      const res = await apiRequest(
         "POST",
         "/api/field-mapping/suggest",
         { headers }
       );
+      const data = await res.json();
       
       // CRITICAL: Check if dialog is still open before applying AI result
       if (!openRef.current) {
