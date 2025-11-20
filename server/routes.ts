@@ -1141,13 +1141,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
                       req.file.mimetype === "application/vnd.ms-excel";
 
       if (isExcel) {
-        // For Excel files, return error for now - need XLSX parsing library
-        const result: DocumentProcessingResult = {
-          success: false,
-          message: "",
-          error: "Обработка Excel файлов временно недоступна. Используйте изображения или PDF.",
-        };
-        return res.json(result);
+        // Parse Excel file
+        const XLSX = await import('xlsx');
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        
+        // Get first sheet
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        
+        // Convert to JSON
+        const data = XLSX.utils.sheet_to_json(worksheet);
+        
+        if (data.length === 0) {
+          const result: DocumentProcessingResult = {
+            success: false,
+            message: "",
+            error: "Excel файл пуст или не содержит данных",
+          };
+          return res.json(result);
+        }
+
+        // Try to add properties from Excel
+        let addedCount = 0;
+        const errors: string[] = [];
+
+        for (const row of data as any[]) {
+          try {
+            // Try to extract property data from row
+            // Look for common column names (case-insensitive)
+            const getColumnValue = (possibleNames: string[]) => {
+              for (const name of possibleNames) {
+                for (const key of Object.keys(row)) {
+                  if (key.toLowerCase().includes(name.toLowerCase())) {
+                    return row[key];
+                  }
+                }
+              }
+              return undefined;
+            };
+
+            const address = getColumnValue(['адрес', 'address', 'объект', 'property']);
+            const tenant = getColumnValue(['арендатор', 'tenant', 'имя', 'name']);
+            const rentAmount = getColumnValue(['аренда', 'rent', 'сумма', 'amount', 'стоимость', 'цена']);
+            const paymentDueDate = getColumnValue(['дата оплаты', 'payment date', 'срок оплаты', 'оплата']);
+            const contractDate = getColumnValue(['дата договора', 'contract date', 'договор']);
+            const paymentStatus = getColumnValue(['статус', 'status']);
+
+            // Skip if no address or tenant
+            if (!address && !tenant) {
+              continue;
+            }
+
+            await writePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              {
+                address: address?.toString() || "",
+                tenant: tenant?.toString() || "",
+                contractDate: contractDate?.toString() || new Date().toISOString().split('T')[0],
+                rentAmount: rentAmount ? parseFloat(rentAmount.toString()) : 0,
+                paymentDueDate: paymentDueDate?.toString() || new Date().toISOString().split('T')[0],
+                paymentStatus: paymentStatus?.toString() || "ожидается",
+              }
+            );
+            addedCount++;
+          } catch (error: any) {
+            errors.push(`Ошибка добавления строки: ${error.message}`);
+          }
+        }
+
+        if (addedCount > 0) {
+          const result: DocumentProcessingResult = {
+            success: true,
+            message: `Добавлено объектов: ${addedCount}${errors.length > 0 ? `. Ошибки: ${errors.length}` : ''}`,
+            extractedData: {
+              payer: `${addedCount} объектов`,
+              amount: addedCount,
+            },
+          };
+          queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+          res.json(result);
+        } else {
+          const result: DocumentProcessingResult = {
+            success: false,
+            message: "",
+            error: `Не удалось распознать данные в Excel. ${errors.join('; ')}`,
+          };
+          res.json(result);
+        }
+        return;
       }
 
       // Process with AI vision (for images and PDFs)
