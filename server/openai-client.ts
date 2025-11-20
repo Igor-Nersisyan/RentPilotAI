@@ -37,6 +37,28 @@ export async function processTextWithAI(
   return await pRetry(
     async () => {
       try {
+        // Получаем текущее время по московскому часовому поясу
+        const moscowTime = new Date().toLocaleString('ru-RU', { 
+          timeZone: 'Europe/Moscow',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          weekday: 'long'
+        });
+        
+        // Получаем день недели отдельно для удобства
+        const weekday = new Date().toLocaleDateString('ru-RU', { 
+          timeZone: 'Europe/Moscow',
+          weekday: 'long'
+        });
+        
+        // Получаем дату в формате YYYY-MM-DD для использования в вычислениях
+        const moscowDate = new Date().toLocaleDateString('en-CA', { 
+          timeZone: 'Europe/Moscow'
+        });
+
         // Базовая схема с возможностью кастомных полей
         const schemaDescription = fieldMapping
           ? `Use these field names from user's table: ${JSON.stringify(fieldMapping)}`
@@ -50,6 +72,19 @@ export async function processTextWithAI(
           : '';
 
         const systemPrompt = `Вы - ассистент для управления недвижимостью. Анализируйте запросы и извлекайте данные.
+
+ТЕКУЩЕЕ ВРЕМЯ (Москва): ${moscowTime}
+ДЕНЬ НЕДЕЛИ: ${weekday}
+СЕГОДНЯШНЯЯ ДАТА: ${moscowDate}
+
+Используйте эту информацию для обработки относительных временных меток:
+- "завтра" = ${moscowDate} + 1 день
+- "послезавтра" = ${moscowDate} + 2 дня
+- "вчера" = ${moscowDate} - 1 день
+- "позавчера" = ${moscowDate} - 2 дня
+- "через неделю" = ${moscowDate} + 7 дней
+- "в понедельник/вторник/..." = вычислите ближайший такой день
+
 ${tableContext}
 
 ВАЖНО: Если пользователь НЕ указал явно арендатора или адрес, но указал характеристики (например, "аренда 80000"), 
