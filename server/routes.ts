@@ -1550,6 +1550,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // Get user settings to check if they have a spreadsheet connected
+      const userSettings = await getUserSettingsWithToken(userId);
+      
+      if (userSettings && userSettings.settings.spreadsheetId) {
+        const { settings, accessToken } = userSettings;
+        
+        // Get current custom fields to find new ones
+        const currentCustomFields = settings.customFields || [];
+        const newFields = customFields.filter(
+          field => !currentCustomFields.some(cf => cf.name === field.name)
+        );
+
+        // Add new columns to Google Sheets for new custom fields
+        const { addColumnToSheet } = await import("./google-oauth");
+        for (const field of newFields) {
+          try {
+            await addColumnToSheet(
+              accessToken,
+              settings.spreadsheetId,
+              field.name
+            );
+            console.log(`[CustomFields] Added column "${field.name}" to spreadsheet`);
+          } catch (error: any) {
+            console.error(`[CustomFields] Error adding column "${field.name}":`, error.message);
+          }
+        }
+
+        // Update field mapping to include new custom fields
+        if (settings.fieldMapping) {
+          const updatedMapping = { ...settings.fieldMapping };
+          for (const field of newFields) {
+            updatedMapping[field.name] = `custom_${field.name}`;
+          }
+          await userSettingsStorage.updateFieldMapping(userId, updatedMapping);
+        }
+      }
+
       await userSettingsStorage.updateCustomFields(userId, customFields);
 
       res.json({ success: true, customFields });
