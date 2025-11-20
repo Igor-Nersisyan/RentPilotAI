@@ -17,7 +17,7 @@ export default function Settings() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Настройки</h1>
         <p className="text-muted-foreground mt-2">
-          Подключите Google Sheets и настройте дополнительные поля
+          Подключите Google Sheets
         </p>
       </div>
 
