@@ -1355,9 +1355,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
             }
 
-            // Заполняем обязательные поля значениями по умолчанию (только если пустые)
-            if (!propertyData.address) propertyData.address = `Объект ${i + 1}`;
-            if (!propertyData.tenant) propertyData.tenant = `Арендатор ${i + 1}`;
+            // Заполняем обязательные поля данными из Excel (БЕЗ дефолтных значений)
+            // Если поля пустые - всё равно записываем (пустая строка лучше, чем "Объект 1")
+            if (!propertyData.address) propertyData.address = '';
+            if (!propertyData.tenant) propertyData.tenant = '';
             if (!propertyData.contractDate) propertyData.contractDate = new Date().toISOString().split('T')[0];
             if (propertyData.rentAmount === undefined) propertyData.rentAmount = 0;
             if (!propertyData.paymentDueDate) propertyData.paymentDueDate = new Date().toISOString().split('T')[0];
