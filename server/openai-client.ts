@@ -28,6 +28,7 @@ function isRateLimitError(error: any): boolean {
 export async function processTextWithAI(
   message: string,
   fieldMapping?: Record<string, string>,
+  allProperties?: Array<any>, // Вся таблица для контекста
 ): Promise<any> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY не настроен");
@@ -41,7 +42,15 @@ export async function processTextWithAI(
           ? `Use these field names from user's table: ${JSON.stringify(fieldMapping)}`
           : `Standard fields: address, tenant, contractDate, rentAmount, paymentDueDate, paymentStatus, notes`;
 
+        // Добавляем контекст таблицы в промпт
+        const tableContext = allProperties && allProperties.length > 0
+          ? `\n\nТекущие объекты в таблице (для поиска):\n${allProperties.map((p, i) => 
+              `${i + 1}. ${p.tenant} — ${p.address} (${p.rentAmount}₽)`
+            ).join('\n')}`
+          : '';
+
         const systemPrompt = `Вы - ассистент для управления недвижимостью. Ваша задача - анализировать запросы пользователя и извлекать структурированные данные.
+${tableContext}
 
 Вы можете выполнять следующие действия:
 1. "add_property" - добавление нового объекта недвижимости
@@ -61,8 +70,8 @@ export async function processTextWithAI(
 {
   "action": "update_field",
   "data": {
-    "tenant": "Имя арендатора" (для поиска),
-    "address": "Адрес" (для поиска, если tenant не указан),
+    "tenant": "Имя арендатора из таблицы" (для поиска),
+    "address": "Адрес из таблицы" (для поиска, если tenant не указан),
     "field": "название поля для обновления (rentAmount, paymentDueDate, notes, address, tenant, contractDate и т.д.)",
     "value": "новое значение"
   }
@@ -72,8 +81,9 @@ export async function processTextWithAI(
 {
   "action": "delete_property",
   "data": {
-    "tenant": "Имя арендатора" (если указано),
-    "address": "Адрес" (если указан)
+    "tenant": "Точное имя арендатора из таблицы выше" (если указано),
+    "address": "Точный адрес из таблицы выше" (если указан),
+    "rentAmount": число (если указано, для точного поиска)
   }
 }
 `;

@@ -464,8 +464,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
       
-      // Process with AI
-      const aiResult = await processTextWithAI(message);
+      // Get all properties first for AI context
+      const properties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping
+      );
+      
+      // Process with AI (передаём всю таблицу для контекста)
+      const aiResult = await processTextWithAI(message, validatedMapping, properties);
       
       console.log(`[AI Text] Received action: ${aiResult.action}`, JSON.stringify(aiResult).slice(0, 200));
       
@@ -557,12 +564,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           res.json(result);
         }
       } else if (aiResult.action === "update_field" && aiResult.data) {
-        const properties = await readPropertiesWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping
-        );
-        
+        // properties уже загружены выше
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
           
@@ -615,12 +617,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           res.json(result);
         }
       } else if (aiResult.action === "delete_property" && aiResult.data) {
-        const properties = await readPropertiesWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping
-        );
-        
+        // properties уже загружены выше
         // Flexible search function with partial matching and typo tolerance
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
@@ -748,9 +745,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const transcribedText = await transcribeAudio(req.file.buffer, "ru");
       console.log(`[Voice] ✅ Transcription completed in ${Date.now() - requestStartTime}ms:`, transcribedText.substring(0, 100));
 
-      // 2. Обрабатываем текст через OpenAI как обычный текстовый ввод
+      // 2. Получаем таблицу для контекста
+      const properties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping
+      );
+      
+      // 3. Обрабатываем текст через OpenAI как обычный текстовый ввод
       console.log(`[Voice] 🤖 Processing with AI...`);
-      const aiResponse = await processTextWithAI(transcribedText);
+      const aiResponse = await processTextWithAI(transcribedText, validatedMapping, properties);
 
       console.log(`[Voice AI] Received action: ${aiResponse.action}`, JSON.stringify(aiResponse).slice(0, 200));
 
@@ -802,11 +806,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: `Новый объект добавлен: ${aiResponse.data.address}`,
         });
       } else if (aiResponse.action === "update_payment" && aiResponse.data) {
-        const properties = await readPropertiesWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping
-        );
+        // properties уже загружены выше
         const propertyToUpdate = properties.find(p => 
           p.tenant.toLowerCase().includes((aiResponse.data.tenant || '').toLowerCase()) ||
           p.address.toLowerCase().includes((aiResponse.data.address || '').toLowerCase())
@@ -839,12 +839,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       } else if (aiResponse.action === "update_field" && aiResponse.data) {
-        const properties = await readPropertiesWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping
-        );
-        
+        // properties уже загружены выше
         // Advanced search with scoring
         const findBestMatch = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
@@ -918,12 +913,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       } else if (aiResponse.action === "delete_property" && aiResponse.data) {
-        const properties = await readPropertiesWithMapping(
-          accessToken,
-          settings.spreadsheetId,
-          validatedMapping
-        );
-        
+        // properties уже загружены выше
         // Advanced search with scoring: match by tenant, address, and rentAmount
         const findBestMatch = (searchTenant?: string, searchAddress?: string, searchRentAmount?: number) => {
           if (!searchTenant && !searchAddress && !searchRentAmount) return -1;
