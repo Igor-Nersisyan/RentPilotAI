@@ -60,6 +60,26 @@ export function GoogleSheetsConnect() {
     },
   });
 
+  const createTemplateMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", `/api/google-sheets/create-template/${DEMO_USER_ID}`, {});
+    },
+    onSuccess: (data: { id: string; name: string; url: string }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list", DEMO_USER_ID] });
+      toast({
+        title: "Таблица создана!",
+        description: `Создана таблица "${data.name}". Теперь выберите её для подключения.`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Ошибка создания таблицы",
+        description: "Не удалось создать шаблонную таблицу",
+        variant: "destructive",
+      });
+    },
+  });
+
   const selectSpreadsheetMutation = useMutation({
     mutationFn: async (spreadsheetId: string) => {
       const spreadsheet = spreadsheets?.find((s) => s.id === spreadsheetId);
@@ -250,6 +270,34 @@ export function GoogleSheetsConnect() {
                     <Settings className="w-4 h-4" />
                   </Button>
                 )}
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-background px-2 text-muted-foreground">или</span>
+                </div>
+              </div>
+
+              <div className="p-4 border rounded-md bg-muted/30 space-y-3">
+                <div className="text-sm">
+                  <p className="font-medium mb-1">Создать таблицу по шаблону</p>
+                  <p className="text-muted-foreground text-xs">
+                    Будет создана новая таблица со всеми необходимыми колонками
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => createTemplateMutation.mutate()}
+                  disabled={createTemplateMutation.isPending}
+                  data-testid="button-create-template"
+                >
+                  <FileSpreadsheet className="h-4 w-4 mr-2" />
+                  {createTemplateMutation.isPending ? "Создание..." : "Создать шаблонную таблицу"}
+                </Button>
               </div>
 
               <Button

@@ -1199,9 +1199,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update custom fields
-  app.post("/api/custom-fields", async (req, res) => {
+  app.post("/api/custom-fields/:userId", async (req, res) => {
     try {
-      const userId = "default_user";
+      const { userId } = req.params;
       const { customFields } = req.body;
 
       if (!Array.isArray(customFields)) {

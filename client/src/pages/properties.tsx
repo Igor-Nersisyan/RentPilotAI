@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { queryClient } from "@/lib/queryClient";
 import { PropertyDialog } from "@/components/property-dialog";
+import { CustomFieldsManager } from "@/components/custom-fields-manager";
 
 interface Property {
   id: string;
@@ -254,6 +255,8 @@ export default function PropertiesPage() {
           )}
         </CardContent>
       </Card>
+
+      <CustomFieldsManager />
 
       <PropertyDialog
         open={dialogOpen}
