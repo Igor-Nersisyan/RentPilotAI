@@ -69,11 +69,22 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
   });
 
   const handleFileSelect = useCallback((selectedFile: File) => {
-    if (!selectedFile.type.startsWith("image/") && selectedFile.type !== "application/pdf") {
+    const allowedTypes = [
+      "image/",
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+      "application/vnd.ms-excel" // .xls
+    ];
+    
+    const isAllowed = allowedTypes.some(type => 
+      type.endsWith("/") ? selectedFile.type.startsWith(type) : selectedFile.type === type
+    );
+    
+    if (!isAllowed) {
       toast({
         variant: "destructive",
         title: "Ошибка",
-        description: "Пожалуйста, выберите изображение или PDF файл",
+        description: "Пожалуйста, выберите изображение, PDF или Excel файл",
       });
       return;
     }
@@ -146,12 +157,12 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
                   Перетащите файл сюда или нажмите для выбора
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Поддерживаются: PNG, JPG, JPEG, PDF
+                  Поддерживаются: PNG, JPG, JPEG, PDF, Excel (.xlsx, .xls)
                 </p>
               </div>
               <input
                 type="file"
-                accept="image/*,application/pdf"
+                accept="image/*,application/pdf,.xlsx,.xls"
                 onChange={(e) => {
                   const selectedFile = e.target.files?.[0];
                   if (selectedFile) handleFileSelect(selectedFile);
