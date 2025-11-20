@@ -83,8 +83,10 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: PropertyFormValues) =>
-      apiRequest("POST", "/api/properties", data),
+    mutationFn: async (data: PropertyFormValues) => {
+      const res = await apiRequest("POST", "/api/properties", data);
+      return await res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       toast({
@@ -104,8 +106,10 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: PropertyFormValues) =>
-      apiRequest("PUT", `/api/properties/${property?.id}`, data),
+    mutationFn: async (data: PropertyFormValues) => {
+      const res = await apiRequest("PUT", `/api/properties/${property?.id}`, data);
+      return await res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       toast({

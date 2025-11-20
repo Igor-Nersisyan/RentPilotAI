@@ -37,7 +37,8 @@ export function CustomFieldsManager() {
   const addFieldMutation = useMutation({
     mutationFn: async (field: CustomField) => {
       const updatedFields = [...customFields, field];
-      return apiRequest("POST", `/api/custom-fields/${DEMO_USER_ID}`, { customFields: updatedFields });
+      const res = await apiRequest("POST", `/api/custom-fields/${DEMO_USER_ID}`, { customFields: updatedFields });
+      return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
@@ -53,7 +54,8 @@ export function CustomFieldsManager() {
   const removeFieldMutation = useMutation({
     mutationFn: async (fieldName: string) => {
       const updatedFields = customFields.filter((f) => f.name !== fieldName);
-      return apiRequest("POST", `/api/custom-fields/${DEMO_USER_ID}`, { customFields: updatedFields });
+      const res = await apiRequest("POST", `/api/custom-fields/${DEMO_USER_ID}`, { customFields: updatedFields });
+      return await res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });

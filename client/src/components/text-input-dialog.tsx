@@ -26,9 +26,10 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
 
   const mutation = useMutation({
     mutationFn: async (text: string) => {
-      return await apiRequest<AIProcessingResult>("POST", "/api/process-text", { message: text });
+      const res = await apiRequest("POST", "/api/process-text", { message: text });
+      return await res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: (data: AIProcessingResult) => {
       if (data.success) {
         toast({
           title: "Успешно",

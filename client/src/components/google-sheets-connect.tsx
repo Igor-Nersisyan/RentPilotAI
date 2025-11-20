@@ -62,7 +62,8 @@ export function GoogleSheetsConnect() {
 
   const createTemplateMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("POST", `/api/google-sheets/create-template/${DEMO_USER_ID}`, {});
+      const res = await apiRequest("POST", `/api/google-sheets/create-template/${DEMO_USER_ID}`, {});
+      return await res.json();
     },
     onSuccess: (data: { id: string; name: string; url: string }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list", DEMO_USER_ID] });
