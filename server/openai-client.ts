@@ -39,7 +39,7 @@ export async function processTextWithAI(
     async () => {
       try {
         // Получаем текущее время по московскому часовому поясу
-        const moscowTime = new Date().toLocaleString('ru-RU', { 
+        const moscowTime = new Date().toLocaleString('ru-RU', {
           timeZone: 'Europe/Moscow',
           year: 'numeric',
           month: '2-digit',
@@ -48,15 +48,15 @@ export async function processTextWithAI(
           minute: '2-digit',
           weekday: 'long'
         });
-        
+
         // Получаем день недели отдельно для удобства
-        const weekday = new Date().toLocaleDateString('ru-RU', { 
+        const weekday = new Date().toLocaleDateString('ru-RU', {
           timeZone: 'Europe/Moscow',
           weekday: 'long'
         });
-        
+
         // Получаем дату в формате YYYY-MM-DD для использования в вычислениях
-        const moscowDate = new Date().toLocaleDateString('en-CA', { 
+        const moscowDate = new Date().toLocaleDateString('en-CA', {
           timeZone: 'Europe/Moscow'
         });
 
@@ -67,7 +67,7 @@ export async function processTextWithAI(
 
         // Добавляем контекст таблицы в промпт
         const tableContext = allProperties && allProperties.length > 0
-          ? `\n\nТекущие объекты в таблице (для поиска):\n${allProperties.map((p, i) => 
+          ? `\n\nТекущие объекты в таблице (для поиска):\n${allProperties.map((p, i) =>
               `${i + 1}. ${p.tenant} — ${p.address} (${p.rentAmount}₽)`
             ).join('\n')}`
           : '';
@@ -75,18 +75,18 @@ export async function processTextWithAI(
         // Вычисляем конкретные даты для примеров
         // Парсим moscowDate напрямую как компоненты (год, месяц, день)
         const [year, month, day] = moscowDate.split('-').map(Number);
-        
+
         // Создаём Date в UTC с правильными компонентами
         const moscowDateObj = new Date(Date.UTC(year, month - 1, day));
-        
+
         const tomorrow = new Date(moscowDateObj);
         tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
         const tomorrowStr = tomorrow.toISOString().split('T')[0];
-        
+
         const yesterday = new Date(moscowDateObj);
         yesterday.setUTCDate(yesterday.getUTCDate() - 1);
         const yesterdayStr = yesterday.toISOString().split('T')[0];
-        
+
         const systemPrompt = `Вы - ассистент для управления недвижимостью. Анализируйте запросы и извлекайте данные.
 
 ТЕКУЩЕЕ ВРЕМЯ (Москва): ${moscowTime}
@@ -128,6 +128,7 @@ ${tableContext}
 6. "add_column" - добавление новой колонки в таблицу
 7. "delete_column" - удаление колонки из таблицы
 8. "query" - общий вопрос
+9. "update_column" - обновление значений в колонке
 
 Формат JSON (одно действие):
 {
@@ -170,11 +171,18 @@ ${tableContext}
 "удалить с арендой 80000" → найти объект с rentAmount=80000, вернуть его tenant для удаления
 "добавь колонку количество жильцов" → action: "add_column", columnName: "Количество жильцов"
 "удали колонку примечания" → action: "delete_column", columnName: "Примечания"
-"добавь колонку количество жильцов и поставь всем по 1" → 
+"добавь колонку количество жильцов и заполни её значениями 2,3,1,4" →
 {
   "actions": [
     { "action": "add_column", "data": { "columnName": "Количество жильцов", "columnType": "number" } },
-    { "action": "batch_update_field", "data": { "field": "Количество жильцов", "value": 1 } }
+    { "action": "update_column", "data": { "columnName": "Количество жильцов", "values": [2, 3, 1, 4] } }
+  ]
+}
+"добавь колонку количество жильцов и поставь всем по 1" →
+{
+  "actions": [
+    { "action": "add_column", "data": { "columnName": "Количество жильцов", "columnType": "number" } },
+    { "action": "update_column", "data": { "columnName": "Количество жильцов", "values": [1, 1, 1, 1] } }
   ]
 }
 `;
@@ -184,7 +192,7 @@ ${tableContext}
           messages: [
             {
               role: "system",
-              content: `You are an AI assistant for property management. Parse user messages in Russian or English and extract property information. 
+              content: `You are an AI assistant for property management. Parse user messages in Russian or English and extract property information.
 
 ${schemaDescription}
 
@@ -199,6 +207,7 @@ ACTIONS:
 - "delete_column": when user wants to remove a column from the spreadsheet
 - "query": when user asks questions or requests information
 - "delete_property": when user asks to remove a property/tenant
+- "update_column": when user wants to update values in a column
 
 Return JSON with this structure:
 
@@ -306,6 +315,15 @@ For query:
   }
 }
 
+For update column:
+{
+  "action": "update_column",
+  "data": {
+    "columnName": "string (название колонки для обновления)",
+    "values": ["value1", "value2", ...] (массив значений для обновления)
+  }
+}
+
 Examples:
 - "Добавить объект по адресу Москва ул. Ленина 5, арендатор Иванов, аренда 50000" → action: "add_property"
 - "Добавить 10 тестовых записей" → action: "batch_add_property"
@@ -315,7 +333,13 @@ Examples:
 - "стоимость аренды 80000" → find object with rentAmount=80000, could be update_field or delete_property
 - "Измени дату оплаты Сидорова на 25 число" → action: "update_field"
 - "Добавь колонку Количество жильцов" → action: "add_column", columnName: "Количество жильцов", columnType: "number"
-- "Добавь колонку Количество жильцов и заполни её значениями 2,3,1,4" → actions: ["add_column", "update_column"] with columnName and values array
+- "Добавь колонку Количество жильцов и заполни её значениями 2,3,1,4" →
+{
+  "actions": [
+    { "action": "add_column", "data": { "columnName": "Количество жильцов", "columnType": "number" } },
+    { "action": "update_column", "data": { "columnName": "Количество жильцов", "values": [2, 3, 1, 4] } }
+  ]
+}
 - "Удали колонку Примечания" → action: "delete_column", columnName: "Примечания"
 - "Удалить с арендой 80000" → action: "delete_property", find rentAmount=80000 in table, return tenant
 - "Удалить Зайцева" → action: "delete_property" with tenant from table
@@ -324,14 +348,7 @@ Examples:
 CRITICAL: When user mentions rent amount (e.g., "80000", "78000 до 80000") without naming tenant/address:
 1. Search the provided table context for matching rentAmount
 2. Return the tenant/address from that row
-3. Never leave tenant/address empty if table has matching data!
-
-For "update_column" action:
-- Return array of values matching the number of rows in the table
-- If user specifies values, use them; otherwise generate appropriate values based on columnType
-- Example: { "action": "update_column", "data": { "columnName": "Количество жильцов", "values": [2, 3, 1, 4] } }
-
-IMPORTANT: When user asks for multiple/test records, use "batch_add_property" and generate realistic Russian addresses, tenant names, and varying rent amounts (30000-150000).`,
+3. Never leave tenant/address empty if table has matching data!`,
             },
             { role: "user", content: message },
           ],

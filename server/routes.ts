@@ -534,6 +534,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
           
           return `Колонка "${columnName}" успешно заполнена значениями`;
+        }
+        
+        if (action.action === "update_column" && action.data) {
+          const { columnName, values } = action.data;
+          
+          // Get current headers to find column index
+          const { getSheetHeaders } = await import("./google-oauth");
+          const headers = await getSheetHeaders(accessToken, settings.spreadsheetId);
+          const columnIndex = headers.indexOf(columnName);
+          
+          if (columnIndex === -1) {
+            throw new Error(`Колонка "${columnName}" не найдена`);
+          }
+          
+          // Update column values
+          const { getSheetsClient } = await import("./google-oauth");
+          const sheets = await getSheetsClient(accessToken);
+          const columnLetter = String.fromCharCode(65 + columnIndex);
+          
+          // Prepare values array (skip header row)
+          const updateValues = values.map((v: any) => [v]);
+          
+          await sheets.spreadsheets.values.update({
+            spreadsheetId: settings.spreadsheetId,
+            range: `${columnLetter}2:${columnLetter}`,
+            valueInputOption: 'RAW',
+            requestBody: {
+              values: updateValues,
+            },
+          });
+          
+          return `Колонка "${columnName}" успешно заполнена значениями`;
           if (!customFields.some(f => f.name === action.data.columnName)) {
             customFields.push({
               name: action.data.columnName,
@@ -915,6 +947,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await userSettingsStorage.updateCustomFields(userId, customFields);
           }
           return `Колонка "${action.data.columnName}" добавлена`;
+        }
+        
+        if (action.action === "update_column" && action.data) {
+          const { columnName, values } = action.data;
+          
+          const { getSheetHeaders } = await import("./google-oauth");
+          const headers = await getSheetHeaders(accessToken, settings.spreadsheetId);
+          const columnIndex = headers.indexOf(columnName);
+          
+          if (columnIndex === -1) {
+            throw new Error(`Колонка "${columnName}" не найдена`);
+          }
+          
+          const { getSheetsClient } = await import("./google-oauth");
+          const sheets = await getSheetsClient(accessToken);
+          const columnLetter = String.fromCharCode(65 + columnIndex);
+          
+          const updateValues = values.map((v: any) => [v]);
+          
+          await sheets.spreadsheets.values.update({
+            spreadsheetId: settings.spreadsheetId,
+            range: `${columnLetter}2:${columnLetter}`,
+            valueInputOption: 'RAW',
+            requestBody: {
+              values: updateValues,
+            },
+          });
+          
+          return `Колонка "${columnName}" заполнена значениями`;
         }
 
         if (action.action === "batch_update_field" && action.data) {
