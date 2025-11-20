@@ -151,18 +151,13 @@ async function getUserSettingsWithToken(userId: string) {
 }
 
 // Helper function to read properties from sheet using mapping
-async function readPropertiesFromSheet(spreadsheetId: string, fieldMapping: Record<string, string> | undefined) {
+async function readPropertiesFromSheet(spreadsheetId: string, fieldMapping: Record<string, string> | undefined, userId: string) {
   const validatedMapping = getValidatedFieldMapping(fieldMapping);
   if (!validatedMapping) {
     const error = validateFieldMapping(fieldMapping);
     throw new Error(error || "Invalid field mapping");
   }
-  // Assuming accessToken is available in the calling context or passed as an argument
-  // For this example, we'll assume it's handled by getUserSettingsWithToken
-  // In a real scenario, accessToken would likely be passed down.
-  // For now, we simulate it by calling getUserSettingsWithToken to get it.
-  // This is a simplification and might need adjustment based on actual flow.
-  const userSettings = await getUserSettingsWithToken("temp-user-for-read"); // Placeholder userId
+  const userSettings = await getUserSettingsWithToken(userId);
   if (!userSettings) throw new Error("User settings not found");
   const { accessToken } = userSettings;
 
@@ -175,15 +170,15 @@ async function updatePropertyInSheet(
   propertyIndex: number,
   data: Partial<Property>,
   spreadsheetId: string,
-  fieldMapping: Record<string, string> | undefined
+  fieldMapping: Record<string, string> | undefined,
+  userId: string
 ) {
   const validatedMapping = getValidatedFieldMapping(fieldMapping);
   if (!validatedMapping) {
     const error = validateFieldMapping(fieldMapping);
     throw new Error(error || "Invalid field mapping");
   }
-  // Similar to readPropertiesFromSheet, assume accessToken is handled.
-  const userSettings = await getUserSettingsWithToken("temp-user-for-update"); // Placeholder userId
+  const userSettings = await getUserSettingsWithToken(userId);
   if (!userSettings) throw new Error("User settings not found");
   const { accessToken } = userSettings;
 
@@ -341,7 +336,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[Properties] Using spreadsheet: ${settings.spreadsheetId}`);
 
       // Update in Google Sheets
-      const properties = await readPropertiesFromSheet(settings.spreadsheetId, settings.fieldMapping);
+      const properties = await readPropertiesFromSheet(settings.spreadsheetId, settings.fieldMapping, userId);
       const propertyIndex = properties.findIndex(p => p.id === id);
 
       if (propertyIndex === -1) {
@@ -350,7 +345,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[Properties] Found property at index ${propertyIndex}, updating...`);
 
-      await updatePropertyInSheet(propertyIndex, req.body, settings.spreadsheetId, settings.fieldMapping);
+      await updatePropertyInSheet(propertyIndex, req.body, settings.spreadsheetId, settings.fieldMapping, userId);
 
       console.log(`[Properties] Property updated successfully`);
 
