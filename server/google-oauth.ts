@@ -328,12 +328,12 @@ export async function addColumnToSheet(
   columnName: string,
   afterColumn?: string
 ): Promise<void> {
-  const sheets = google.sheets({ version: 'v4', auth: createOAuth2Client(accessToken) });
+  const sheets = await getSheetsClient(accessToken);
   
   // Get current headers to find the position
   const headersResponse = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: 'Объекты!1:1',
+    range: 'A1:Z1',
   });
   
   const currentHeaders = headersResponse.data.values?.[0] || [];
@@ -347,7 +347,7 @@ export async function addColumnToSheet(
   
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: 'Объекты!1:1',
+    range: 'A1:Z1',
     valueInputOption: 'RAW',
     requestBody: {
       values: [newHeaders],
@@ -360,12 +360,12 @@ export async function deleteColumnFromSheet(
   spreadsheetId: string,
   columnName: string
 ): Promise<void> {
-  const sheets = google.sheets({ version: 'v4', auth: createOAuth2Client(accessToken) });
+  const sheets = await getSheetsClient(accessToken);
   
   // Get current headers to find the column index
   const headersResponse = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: 'Объекты!1:1',
+    range: 'A1:Z1',
   });
   
   const currentHeaders = headersResponse.data.values?.[0] || [];
