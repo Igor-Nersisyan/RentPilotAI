@@ -315,6 +315,7 @@ Examples:
 - "стоимость аренды 80000" → find object with rentAmount=80000, could be update_field or delete_property
 - "Измени дату оплаты Сидорова на 25 число" → action: "update_field"
 - "Добавь колонку Количество жильцов" → action: "add_column", columnName: "Количество жильцов", columnType: "number"
+- "Добавь колонку Количество жильцов и заполни её значениями 2,3,1,4" → actions: ["add_column", "update_column"] with columnName and values array
 - "Удали колонку Примечания" → action: "delete_column", columnName: "Примечания"
 - "Удалить с арендой 80000" → action: "delete_property", find rentAmount=80000 in table, return tenant
 - "Удалить Зайцева" → action: "delete_property" with tenant from table
@@ -324,6 +325,11 @@ CRITICAL: When user mentions rent amount (e.g., "80000", "78000 до 80000") wit
 1. Search the provided table context for matching rentAmount
 2. Return the tenant/address from that row
 3. Never leave tenant/address empty if table has matching data!
+
+For "update_column" action:
+- Return array of values matching the number of rows in the table
+- If user specifies values, use them; otherwise generate appropriate values based on columnType
+- Example: { "action": "update_column", "data": { "columnName": "Количество жильцов", "values": [2, 3, 1, 4] } }
 
 IMPORTANT: When user asks for multiple/test records, use "batch_add_property" and generate realistic Russian addresses, tenant names, and varying rent amounts (30000-150000).`,
             },

@@ -341,18 +341,58 @@ export async function addColumnToSheet(
     ? currentHeaders.indexOf(afterColumn) + 1 
     : currentHeaders.length;
   
-  // Insert column name in the header row
-  const newHeaders = [...currentHeaders];
-  newHeaders.splice(columnIndex, 0, columnName);
+  // Get sheet metadata for column insertion
+  const sheetMetadata = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheetId = sheetMetadata.data.sheets?.[0]?.properties?.sheetId;
   
-  await sheets.spreadsheets.values.update({
+  if (sheetId === undefined) {
+    throw new Error('Sheet ID не найден');
+  }
+  
+  // Insert a new column using batchUpdate
+  await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
-    range: 'A1:Z1',
-    valueInputOption: 'RAW',
     requestBody: {
-      values: [newHeaders],
+      requests: [
+        {
+          insertDimension: {
+            range: {
+              sheetId,
+              dimension: 'COLUMNS',
+              startIndex: columnIndex,
+              endIndex: columnIndex + 1,
+            },
+          },
+        },
+      ],
     },
   });
+  
+  // Add the column header
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `${String.fromCharCode(65 + columnIndex)}1`,
+    valueInputOption: 'RAW',
+    requestBody: {
+      values: [[columnName]],
+    },
+  });aders],
+    },
+  });
+}
+
+export async function getSheetHeaders(
+  accessToken: string,
+  spreadsheetId: string
+): Promise<string[]> {
+  const sheets = await getSheetsClient(accessToken);
+  
+  const headersResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: 'A1:Z1',
+  });
+  
+  return headersResponse.data.values?.[0] || [];
 }
 
 export async function deleteColumnFromSheet(
