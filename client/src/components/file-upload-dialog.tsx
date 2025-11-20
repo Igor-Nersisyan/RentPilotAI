@@ -34,17 +34,27 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
         body: formData,
       });
       
+      const data = await response.json() as DocumentProcessingResult;
+      
       if (!response.ok) {
-        throw new Error("Не удалось обработать документ");
+        const errorMessage = data.error || "Не удалось обработать документ";
+        
+        if (errorMessage.includes("Quota exceeded") || errorMessage.includes("quota")) {
+          throw new Error("Превышен лимит запросов к Google Sheets. Пожалуйста, подождите минуту и попробуйте снова.");
+        }
+        
+        throw new Error(errorMessage);
       }
       
-      return await response.json() as DocumentProcessingResult;
+      return data;
     },
     onSuccess: (data) => {
       if (data.success) {
+        const hasErrors = data.error && data.error.length > 0;
         toast({
-          title: "Успешно",
-          description: data.message,
+          title: hasErrors ? "Частично успешно" : "Успешно",
+          description: hasErrors ? `${data.message}\n\nНекоторые строки не были импортированы:\n${data.error}` : data.message,
+          variant: hasErrors ? "default" : "default",
         });
         queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
         queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
@@ -52,10 +62,13 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
         setPreview(null);
         onOpenChange(false);
       } else {
+        const errorMessage = data.error || "Не удалось обработать документ";
         toast({
           variant: "destructive",
           title: "Ошибка",
-          description: data.error || "Не удалось обработать документ",
+          description: errorMessage.includes("Quota exceeded") || errorMessage.includes("quota")
+            ? "Превышен лимит запросов к Google Sheets. Пожалуйста, подождите минуту и попробуйте снова."
+            : errorMessage,
         });
       }
     },
@@ -73,7 +86,9 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
       "image/",
       "application/pdf",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
-      "application/vnd.ms-excel" // .xls
+      "application/vnd.ms-excel", // .xls
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
+      "application/msword" // .doc
     ];
     
     const isAllowed = allowedTypes.some(type => 
@@ -84,7 +99,7 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
       toast({
         variant: "destructive",
         title: "Ошибка",
-        description: "Пожалуйста, выберите изображение, PDF или Excel файл",
+        description: "Пожалуйста, выберите изображение, PDF, Excel или Word файл",
       });
       return;
     }
@@ -157,12 +172,12 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
                   Перетащите файл сюда или нажмите для выбора
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Поддерживаются: PNG, JPG, JPEG, PDF, Excel (.xlsx, .xls)
+                  Поддерживаются: PNG, JPG, JPEG, PDF, Excel (.xlsx, .xls), Word (.doc, .docx)
                 </p>
               </div>
               <input
                 type="file"
-                accept="image/*,application/pdf,.xlsx,.xls"
+                accept="image/*,application/pdf,.xlsx,.xls,.doc,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                 onChange={(e) => {
                   const selectedFile = e.target.files?.[0];
                   if (selectedFile) handleFileSelect(selectedFile);

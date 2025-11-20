@@ -1229,6 +1229,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if file is Excel
       const isExcel = req.file.mimetype === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
                       req.file.mimetype === "application/vnd.ms-excel";
+      
+      // Check if file is Word
+      const isWord = req.file.mimetype === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                     req.file.mimetype === "application/msword";
 
       if (isExcel) {
         // Parse Excel file
@@ -1292,7 +1296,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Для НЕ-Excel файлов (изображения, PDF) требуется настроенный fieldMapping
+      // Check if file is Word
+      if (isWord) {
+        // Validate field mapping for Word files
+        const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+        if (!validatedMapping) {
+          const error = validateFieldMapping(settings.fieldMapping);
+          return res.status(400).json({ 
+            success: false,
+            error: error || "Настройте соответствие полей для обработки Word документов" 
+          });
+        }
+
+        // Import mammoth and extract text from Word document
+        const mammoth = await import('mammoth');
+        const extractRawText = mammoth.default?.extractRawText || mammoth.extractRawText;
+        
+        if (!extractRawText) {
+          return res.status(500).json({
+            success: false,
+            error: "Ошибка обработки Word файла"
+          });
+        }
+        
+        const textResult = await extractRawText({ buffer: req.file.buffer });
+        const documentText = textResult.value;
+        
+        if (!documentText || documentText.trim().length === 0) {
+          const result: DocumentProcessingResult = {
+            success: false,
+            message: "",
+            error: "Word файл пуст или не содержит текста",
+          };
+          return res.json(result);
+        }
+
+        // Get current table state for AI context
+        const currentHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
+        
+        // Get properties for AI context
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping
+        );
+
+        // Process the Word document content as text using already imported function
+        const aiResult = await processTextWithAI(documentText, properties);
+        
+        // Process AI actions (same as voice/text input)
+        const actionResult = await processAIActions(
+          aiResult,
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping,
+          userId,
+          properties
+        );
+
+        const result: DocumentProcessingResult = {
+          success: actionResult.success,
+          message: actionResult.message || "Word документ обработан",
+          extractedData: {
+            payer: "Данные из Word",
+            amount: 0,
+          },
+          error: actionResult.error,
+        };
+
+        res.json(result);
+        return;
+      }
+
+      // Для НЕ-Excel/Word файлов (изображения, PDF) требуется настроенный fieldMapping
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
@@ -1375,10 +1451,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       if (res.headersSent) return;
       console.error("Error processing document:", error);
+      
+      let errorMessage = error.message || "Failed to process document";
+      
+      if (errorMessage.includes("Quota exceeded") || errorMessage.includes("quota")) {
+        errorMessage = "Превышен лимит запросов к Google Sheets. Пожалуйста, подождите минуту и попробуйте снова.";
+      }
+      
       const result: DocumentProcessingResult = {
         success: false,
         message: "",
-        error: error.message || "Failed to process document",
+        error: errorMessage,
       };
       res.status(500).json(result);
     }
