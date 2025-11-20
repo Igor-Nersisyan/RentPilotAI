@@ -91,16 +91,14 @@ function validateFieldMapping(fieldMapping: Record<string, string> | undefined):
 
 /**
  * Type guard and validator that ensures fieldMapping is valid and not undefined
- * Throws Express error response if validation fails
+ * Returns null if validation fails (caller should check and return early)
  */
 function getValidatedFieldMapping(
-  fieldMapping: Record<string, string> | undefined,
-  res: express.Response
-): Record<string, string> {
+  fieldMapping: Record<string, string> | undefined
+): Record<string, string> | null {
   const error = validateFieldMapping(fieldMapping);
   if (error) {
-    res.status(400).json({ error });
-    throw new Error("Field mapping validation failed");
+    return null;
   }
   return fieldMapping!; // TypeScript knows it's not undefined after the check above
 }
@@ -170,19 +168,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const validationError = validateFieldMapping(settings.fieldMapping);
-      if (validationError) {
-        return res.status(400).json({ error: validationError });
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
       }
       
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
-        settings.fieldMapping
+        validatedMapping
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       res.json(properties);
     } catch (error: any) {
+      if (res.headersSent) return;
       console.error("Error reading properties:", error);
       res.status(500).json({ error: error.message || "Failed to read properties" });
     }
@@ -209,15 +209,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const validationError = validateFieldMapping(settings.fieldMapping);
-      if (validationError) {
-        return res.status(400).json({ error: validationError });
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
       }
       
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
-        settings.fieldMapping
+        validatedMapping
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       
@@ -230,6 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(stats);
     } catch (error: any) {
+      if (res.headersSent) return;
       console.error("Error getting stats:", error);
       res.status(500).json({ error: error.message || "Failed to get statistics" });
     }
@@ -256,15 +258,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const validationError = validateFieldMapping(settings.fieldMapping);
-      if (validationError) {
-        return res.status(400).json({ error: validationError });
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
       }
       
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
-        settings.fieldMapping
+        validatedMapping
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       
@@ -307,6 +310,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(events.slice(0, 10)); // Return top 10
     } catch (error: any) {
+      if (res.headersSent) return;
       console.error("Error getting events:", error);
       res.status(500).json({ error: error.message || "Failed to get events" });
     }
@@ -333,15 +337,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const validationError = validateFieldMapping(settings.fieldMapping);
-      if (validationError) {
-        return res.status(400).json({ error: validationError });
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
       }
       
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
-        settings.fieldMapping
+        validatedMapping
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
       
@@ -358,6 +363,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(debtors);
     } catch (error: any) {
+      if (res.headersSent) return;
       console.error("Error getting debtors:", error);
       res.status(500).json({ error: error.message || "Failed to get debtors" });
     }
@@ -394,9 +400,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const validationError = validateFieldMapping(settings.fieldMapping);
-      if (validationError) {
-        return res.status(400).json({ success: false, error: validationError });
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
       }
       
       // Process with AI
@@ -407,7 +414,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await writePropertyWithMapping(
           accessToken,
           settings.spreadsheetId,
-          settings.fieldMapping,
+          validatedMapping,
           {
             address: aiResult.data.address || "",
             tenant: aiResult.data.tenant || "",
@@ -428,7 +435,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const properties = await readPropertiesWithMapping(
           accessToken,
           settings.spreadsheetId,
-          settings.fieldMapping
+          validatedMapping
         );
         const propertyIndex = properties.findIndex(p => 
           p.id === aiResult.data.propertyId || 
@@ -440,7 +447,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await updatePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
-            settings.fieldMapping,
+            validatedMapping,
             propertyIndex,
             {
               paymentStatus: aiResult.data.paymentStatus || "оплачено",
@@ -476,6 +483,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json(result);
       }
     } catch (error: any) {
+      if (res.headersSent) return;
       console.error("Error processing text:", error);
       const result: AIProcessingResult = {
         success: false,
@@ -523,9 +531,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const validationError = validateFieldMapping(settings.fieldMapping);
-      if (validationError) {
-        return res.status(400).json({ success: false, error: validationError });
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
       }
 
       // 1. Транскрибируем аудио в текст через AssemblyAI
@@ -540,7 +549,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await writePropertyWithMapping(
           accessToken,
           settings.spreadsheetId,
-          settings.fieldMapping,
+          validatedMapping,
           {
             address: aiResponse.data.address || '',
             tenant: aiResponse.data.tenant || '',
@@ -561,7 +570,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const properties = await readPropertiesWithMapping(
           accessToken,
           settings.spreadsheetId,
-          settings.fieldMapping
+          validatedMapping
         );
         const propertyToUpdate = properties.find(p => 
           p.tenant.toLowerCase().includes((aiResponse.data.tenant || '').toLowerCase()) ||
@@ -575,7 +584,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await updatePropertyWithMapping(
               accessToken,
               settings.spreadsheetId,
-              settings.fieldMapping,
+              validatedMapping,
               rowIndex,
               {
                 paymentStatus: 'оплачено',
@@ -601,6 +610,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
     } catch (error: any) {
+      if (res.headersSent) return;
       console.error("Error processing voice:", error);
       const result: AIProcessingResult = {
         success: false,
@@ -641,9 +651,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const validationError = validateFieldMapping(settings.fieldMapping);
-      if (validationError) {
-        return res.status(400).json({ success: false, error: validationError });
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
       }
       
       // Process with AI vision
@@ -654,7 +665,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const properties = await readPropertiesWithMapping(
           accessToken,
           settings.spreadsheetId,
-          settings.fieldMapping
+          validatedMapping
         );
         const propertyIndex = properties.findIndex(p => 
           (aiResult.data.propertyAddress && p.address.includes(aiResult.data.propertyAddress)) ||
@@ -665,7 +676,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await updatePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
-            settings.fieldMapping,
+            validatedMapping,
             propertyIndex,
             {
               paymentStatus: "оплачено",
@@ -692,7 +703,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await writePropertyWithMapping(
           accessToken,
           settings.spreadsheetId,
-          settings.fieldMapping,
+          validatedMapping,
           {
             address: aiResult.data.address || "",
             tenant: aiResult.data.tenant || "",
@@ -718,6 +729,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json(result);
       }
     } catch (error: any) {
+      if (res.headersSent) return;
       console.error("Error processing document:", error);
       const result: DocumentProcessingResult = {
         success: false,
@@ -1113,6 +1125,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Geocoding error:", error);
       res.status(500).json({ error: error.message || "Failed to geocode address" });
+    }
+  });
+
+  // Get user settings (for frontend to read customFields)
+  app.get("/api/user-settings", async (req, res) => {
+    try {
+      const userId = "default_user";
+      const settings = await userSettingsStorage.getUserSettings(userId);
+      
+      if (!settings) {
+        return res.json({
+          userId,
+          customFields: [],
+          spreadsheetId: null,
+          fieldMapping: null,
+        });
+      }
+
+      res.json({
+        userId: settings.userId,
+        customFields: settings.customFields || [],
+        spreadsheetId: settings.spreadsheetId,
+        fieldMapping: settings.fieldMapping,
+      });
+    } catch (error: any) {
+      console.error("Error getting user settings:", error);
+      res.status(500).json({ error: error.message || "Failed to get user settings" });
+    }
+  });
+
+  // Update custom fields
+  app.post("/api/custom-fields", async (req, res) => {
+    try {
+      const userId = "default_user";
+      const { customFields } = req.body;
+
+      if (!Array.isArray(customFields)) {
+        return res.status(400).json({ error: "customFields должен быть массивом" });
+      }
+
+      // Validate custom fields structure
+      for (const field of customFields) {
+        if (!field.name || typeof field.name !== "string") {
+          return res.status(400).json({ error: "Каждое поле должно иметь название" });
+        }
+        if (!field.type || !["text", "number", "date"].includes(field.type)) {
+          return res.status(400).json({ error: "Недопустимый тип поля" });
+        }
+      }
+
+      await userSettingsStorage.updateCustomFields(userId, customFields);
+      
+      res.json({ success: true, customFields });
+    } catch (error: any) {
+      console.error("Error updating custom fields:", error);
+      res.status(500).json({ error: error.message || "Failed to update custom fields" });
     }
   });
 

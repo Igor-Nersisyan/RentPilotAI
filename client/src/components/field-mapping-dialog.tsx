@@ -28,7 +28,7 @@ interface FieldMappingDialogProps {
   spreadsheetId: string;
 }
 
-const CANONICAL_FIELDS = [
+const BASE_CANONICAL_FIELDS = [
   { value: "address", label: "Адрес объекта" },
   { value: "tenant", label: "Арендатор" },
   { value: "contractDate", label: "Дата договора" },
@@ -37,7 +37,6 @@ const CANONICAL_FIELDS = [
   { value: "paymentStatus", label: "Статус оплаты" },
   { value: "lastPaymentDate", label: "Последняя оплата (необязательно)" },
   { value: "notes", label: "Примечания (необязательно)" },
-  { value: "UNUSED", label: "Не использовать" },
 ];
 
 export function FieldMappingDialog({
@@ -53,7 +52,7 @@ export function FieldMappingDialog({
   const mappingSourceRef = useRef<"none" | "existing" | "ai" | "manual">("none");
   const openRef = useRef(open);
 
-  // Fetch user settings to get existing field mapping
+  // Fetch user settings to get existing field mapping and custom fields
   const { 
     data: userSettings, 
     isLoading: isLoadingSettings,
@@ -68,22 +67,35 @@ export function FieldMappingDialog({
     data: headersData, 
     isLoading: isLoadingHeaders,
     isSuccess: isHeadersSuccess,
-  } = useQuery({
-    queryKey: ["/api/google-sheets/headers", userId, spreadsheetId],
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/google-sheets/headers/${userId}/${spreadsheetId}`
-      );
-      if (!response.ok) throw new Error("Failed to fetch headers");
-      return response.json() as Promise<{ headers: string[] }>;
-    },
+  } = useQuery<{ headers: string[] }>({
+    queryKey: [`/api/google-sheets/headers/${userId}/${spreadsheetId}`],
     enabled: open && !!spreadsheetId,
   });
 
   const headers = headersData?.headers || [];
-  const existingMapping = (userSettings as any)?.fieldMapping || {};
+  
+  interface UserSettings {
+    userId: string;
+    customFields?: Array<{ name: string; type: string }>;
+    spreadsheetId?: string | null;
+    fieldMapping?: Record<string, string> | null;
+  }
+  
+  const typedUserSettings = userSettings as UserSettings | undefined;
+  const existingMapping = typedUserSettings?.fieldMapping || {};
+  const customFields = typedUserSettings?.customFields || [];
   const isLoading = isLoadingHeaders || isLoadingSettings;
   const bothLoaded = isSettingsSuccess && isHeadersSuccess;
+
+  // Build canonical fields list including custom fields
+  const CANONICAL_FIELDS = [
+    ...BASE_CANONICAL_FIELDS,
+    ...customFields.map((field) => ({
+      value: `custom_${field.name}`,
+      label: `${field.name} (пользовательское)`,
+    })),
+    { value: "UNUSED", label: "Не использовать" },
+  ];
 
   // Track open state in ref for async checks
   useEffect(() => {
@@ -96,12 +108,11 @@ export function FieldMappingDialog({
 
     setIsGeneratingMapping(true);
     try {
-      const response = await apiRequest(
+      const data = await apiRequest(
         "POST",
         "/api/field-mapping/suggest",
         { headers }
       );
-      const data = await response.json();
       
       // CRITICAL: Check if dialog is still open before applying AI result
       if (!openRef.current) {

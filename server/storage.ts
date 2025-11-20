@@ -118,6 +118,23 @@ class UserSettingsStorage {
   }
 
   /**
+   * Update custom fields (creates user settings if not exists)
+   */
+  async updateCustomFields(
+    userId: string,
+    customFields: Array<{ name: string; type: "text" | "number" | "date" }>
+  ): Promise<UserSettingsDB> {
+    await this.getOrCreateUserSettings(userId);
+    const result = await this.updateUserSettings(userId, {
+      customFields,
+    });
+    if (!result) {
+      throw new Error("Failed to update custom fields");
+    }
+    return result;
+  }
+
+  /**
    * Delete user settings
    */
   async deleteUserSettings(userId: string): Promise<boolean> {
