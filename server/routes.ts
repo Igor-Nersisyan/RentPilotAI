@@ -41,17 +41,17 @@ function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
   const today = new Date();
   const diffTime = today.getTime() - paymentDue.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  
+
   let paymentStatus: "paid" | "pending" | "overdue" = "pending";
   let daysOverdue = 0;
-  
+
   if (sheetProp.paymentStatus === "оплачено" || sheetProp.paymentStatus === "paid") {
     paymentStatus = "paid";
   } else if (diffDays > 0) {
     paymentStatus = "overdue";
     daysOverdue = diffDays;
   }
-  
+
   return {
     id: sheetProp.id,
     address: sheetProp.address,
@@ -81,13 +81,13 @@ function validateFieldMapping(fieldMapping: Record<string, string> | undefined):
   if (!fieldMapping) {
     return "Маппинг полей не настроен";
   }
-  
+
   const mappedFields = Object.values(fieldMapping);
   const missingFields = REQUIRED_FIELDS.filter(field => !mappedFields.includes(field));
   if (missingFields.length > 0) {
     return `Не настроены обязательные поля: ${missingFields.join(", ")}. Пожалуйста, настройте соответствие полей`;
   }
-  
+
   return null;
 }
 
@@ -122,13 +122,13 @@ async function getUserSettingsWithToken(userId: string) {
     if (settings.oauthTokens.refresh_token) {
       console.log(`[OAuth] Refreshing expired token for user ${userId}`);
       const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
-      
+
       await userSettingsStorage.updateOAuthTokens(userId, {
         access_token: newTokens.access_token!,
         refresh_token: newTokens.refresh_token,
         expiry_date: newTokens.expiry_date,
       });
-      
+
       accessToken = newTokens.access_token!;
       console.log(`[OAuth] Token refreshed for user ${userId}`);
     } else {
@@ -148,55 +148,55 @@ async function getUserSettingsWithToken(userId: string) {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  
+
   // Delete property
   app.delete("/api/properties/:propertyId", async (req, res) => {
     try {
       const { propertyId } = req.params;
       const userId = (req.query.userId as string) || "demo-user";
-      
+
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
-      
+
       // Get all properties to find the row index
       const properties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
         validatedMapping
       );
-      
+
       const propertyIndex = properties.findIndex(p => p.id === propertyId);
-      
+
       if (propertyIndex === -1) {
         return res.status(404).json({ error: "Объект не найден" });
       }
-      
+
       // Delete the row from Google Sheets
       await deletePropertyWithMapping(
         accessToken,
         settings.spreadsheetId,
         propertyIndex
       );
-      
+
       res.json({ success: true, message: "Объект удален" });
     } catch (error: any) {
       if (res.headersSent) return;
@@ -209,29 +209,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/properties", async (req, res) => {
     try {
       const userId = (req.query.userId as string) || "demo-user";
-      
+
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
-      
+
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
@@ -250,43 +250,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/dashboard-stats", async (req, res) => {
     try {
       const userId = (req.query.userId as string) || "demo-user";
-      
+
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
-      
+
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
         validatedMapping
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
-      
+
       const stats: DashboardStats = {
         totalProperties: properties.length,
         totalRevenue: properties.reduce((sum, p) => sum + p.rentAmount, 0),
         occupancyRate: properties.length > 0 ? 100 : 0,
         pendingPayments: properties.filter(p => p.paymentStatus !== "paid").length,
       };
-      
+
       res.json(stats);
     } catch (error: any) {
       if (res.headersSent) return;
@@ -299,43 +299,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/upcoming-events", async (req, res) => {
     try {
       const userId = (req.query.userId as string) || "demo-user";
-      
+
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
-      
+
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
         validatedMapping
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
-      
+
       const events: UpcomingEvent[] = [];
       const today = new Date();
       const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-      
+
       properties.forEach((property, index) => {
         const paymentDue = new Date(property.paymentDueDate);
-        
+
         // Add payment due events within next 30 days
         if (paymentDue >= today && paymentDue <= thirtyDaysFromNow && property.paymentStatus !== "paid") {
           events.push({
@@ -346,12 +346,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             description: `Платеж ${property.rentAmount.toLocaleString()} ₽ от ${property.tenant}`,
           });
         }
-        
+
         // Add contract renewal events (6 months from contract date)
         const contractDate = new Date(property.contractDate);
         const renewalDate = new Date(contractDate);
         renewalDate.setMonth(renewalDate.getMonth() + 6);
-        
+
         if (renewalDate >= today && renewalDate <= thirtyDaysFromNow) {
           events.push({
             id: `renewal-${property.id}`,
@@ -362,10 +362,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       });
-      
+
       // Sort by date
       events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-      
+
       res.json(events.slice(0, 10)); // Return top 10
     } catch (error: any) {
       if (res.headersSent) return;
@@ -378,36 +378,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/debtors", async (req, res) => {
     try {
       const userId = (req.query.userId as string) || "demo-user";
-      
+
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
-      
+
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
         validatedMapping
       );
       const properties = sheetProperties.map(convertSheetPropertyToProperty);
-      
+
       const debtors: Debtor[] = properties
         .filter(p => p.paymentStatus === "overdue")
         .map(p => ({
@@ -418,7 +418,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           daysOverdue: p.daysOverdue || 0,
         }))
         .sort((a, b) => b.daysOverdue - a.daysOverdue);
-      
+
       res.json(debtors);
     } catch (error: any) {
       if (res.headersSent) return;
@@ -432,7 +432,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { message } = req.body;
       const userId = (req.body.userId as string) || "demo-user";
-      
+
       if (!message) {
         return res.status(400).json({ 
           success: false, 
@@ -441,41 +441,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           success: false, 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           success: false, 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
-      
+
       // Get all properties first for AI context
       const properties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
         validatedMapping
       );
-      
+
       // Process with AI (передаём всю таблицу для контекста)
       const aiResult = await processTextWithAI(message, validatedMapping, properties);
-      
+
       console.log(`[AI Text] Received action: ${aiResult.action}`, JSON.stringify(aiResult).slice(0, 200));
-      
+
       // Handle different actions
       if (aiResult.action === "batch_add_property" && aiResult.entries && Array.isArray(aiResult.entries)) {
         // Массовое добавление объектов
@@ -498,7 +498,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
           addedCount++;
         }
-        
+
         const result: AIProcessingResult = {
           success: true,
           message: `Добавлено объектов: ${addedCount}`,
@@ -520,7 +520,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             notes: aiResult.data.notes,
           }
         );
-        
+
         const result: AIProcessingResult = {
           success: true,
           message: `Добавлен новый объект: ${aiResult.data.address}`,
@@ -530,17 +530,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // properties уже загружены выше
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
-          
+
           let bestScore = 0;
           let bestIndex = -1;
-          
+
           properties.forEach((p, index) => {
             let score = 0;
-            
+
             if (searchTenant) {
               const tenant = p.tenant.toLowerCase();
               const search = searchTenant.toLowerCase();
-              
+
               if (tenant === search) {
                 score += 100;
               } else if (tenant.includes(search) || search.includes(tenant)) {
@@ -551,31 +551,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 score += matchedWords.length * 20;
               }
             }
-            
+
             if (searchAddress) {
               const address = p.address.toLowerCase();
               const search = searchAddress.toLowerCase();
-              
+
               if (address.includes(search) || search.includes(address)) {
                 score += 30;
               }
             }
-            
+
             if (score > bestScore) {
               bestScore = score;
               bestIndex = index;
             }
           });
-          
+
           return bestScore >= 20 ? bestIndex : -1;
         };
-        
+
         const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
-        
+
         if (propertyIndex >= 0) {
           const property = properties[propertyIndex];
           const paymentDate = aiResult.data.paymentDate || new Date().toISOString().split('T')[0];
-          
+
           await updatePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
@@ -586,7 +586,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               lastPaymentDate: paymentDate,
             }
           );
-          
+
           const result: AIProcessingResult = {
             success: true,
             message: `Обновлен статус оплаты для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`,
@@ -605,7 +605,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // properties уже загружены выше
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
-          
+
           return properties.findIndex(p => {
             const tenantMatch = searchTenant && 
               (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
@@ -613,26 +613,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
                searchTenant.toLowerCase().split(/\s+/).some(word => 
                  word.length > 2 && p.tenant.toLowerCase().includes(word)
                ));
-            
+
             const addressMatch = searchAddress && 
               (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
                searchAddress.toLowerCase().includes(p.address.toLowerCase()));
-            
+
             return tenantMatch || addressMatch;
           });
         };
-        
+
         const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
-        
+
         if (propertyIndex >= 0) {
           const property = properties[propertyIndex];
           const fieldName = aiResult.data.field;
           const newValue = aiResult.data.value;
-          
+
           // Map canonical field name to update
           const updateData: any = {};
           updateData[fieldName] = newValue;
-          
+
           await updatePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
@@ -640,7 +640,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             propertyIndex,
             updateData
           );
-          
+
           const result: AIProcessingResult = {
             success: true,
             message: `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`,
@@ -659,7 +659,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Flexible search function with partial matching and typo tolerance
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
-          
+
           return properties.findIndex(p => {
             const tenantMatch = searchTenant && 
               (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
@@ -668,17 +668,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
                searchTenant.toLowerCase().split(/\s+/).some(word => 
                  word.length > 2 && p.tenant.toLowerCase().includes(word)
                ));
-            
+
             const addressMatch = searchAddress && 
               (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
                searchAddress.toLowerCase().includes(p.address.toLowerCase()));
-            
+
             return tenantMatch || addressMatch;
           });
         };
-        
+
         const propertyIndex = findProperty(aiResult.data.tenant, aiResult.data.address);
-        
+
         if (propertyIndex >= 0) {
           const deletedProperty = properties[propertyIndex];
           await deletePropertyWithMapping(
@@ -686,7 +686,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             settings.spreadsheetId,
             propertyIndex
           );
-          
+
           const result: AIProcessingResult = {
             success: true,
             message: `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`,
@@ -700,12 +700,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
           res.json(result);
         }
+      } else if (aiResult.action === "add_column" && aiResult.data) {
+        const { addColumnToSheet } = await import("./google-oauth");
+        await addColumnToSheet(
+          accessToken,
+          settings.spreadsheetId,
+          aiResult.data.columnName
+        );
+
+        // Добавляем кастомное поле в настройки пользователя
+        const customFields = settings.customFields || [];
+        const fieldType = aiResult.data.columnType || "text";
+        if (!customFields.some(f => f.name === aiResult.data.columnName)) {
+          customFields.push({
+            name: aiResult.data.columnName,
+            type: fieldType as "text" | "number" | "date",
+          });
+          await userSettingsStorage.updateCustomFields(userId, customFields);
+        }
+
+        res.json({
+          success: true,
+          message: `Колонка "${aiResult.data.columnName}" добавлена в таблицу`,
+        });
+      } else if (aiResult.action === "delete_column" && aiResult.data) {
+        const { deleteColumnFromSheet } = await import("./google-oauth");
+        await deleteColumnFromSheet(
+          accessToken,
+          settings.spreadsheetId,
+          aiResult.data.columnName
+        );
+
+        // Удаляем из кастомных полей, если есть
+        const customFields = settings.customFields || [];
+        const updatedFields = customFields.filter(f => f.name !== aiResult.data.columnName);
+        if (updatedFields.length !== customFields.length) {
+          await userSettingsStorage.updateCustomFields(userId, updatedFields);
+        }
+
+        res.json({
+          success: true,
+          message: `Колонка "${aiResult.data.columnName}" удалена из таблицы`,
+        });
       } else if (aiResult.action === "query") {
-        const result: AIProcessingResult = {
+        res.json({
           success: true,
           message: `Запрос обработан: ${aiResult.data?.query || message}`,
-        };
-        res.json(result);
+        });
       } else {
         // Неизвестное действие - показываем что AI распознал
         const result: AIProcessingResult = {
@@ -732,7 +773,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/process-voice", upload.single("audio"), async (req, res) => {
     const requestStartTime = Date.now();
     console.log(`[Voice] 🎤 Request received at ${new Date().toISOString()}`);
-    
+
     try {
       const userId = (req.body.userId as string) || "demo-user";
 
@@ -750,28 +791,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error(`[Voice] ❌ ASSEMBLYAI_API_KEY not configured`);
         return res.status(400).json({
           success: false,
-          error: "ASSEMBLYAI_API_KEY не настроен. Добавьте ключ в Secrets для использования голосового ввода.",
+          error: "ASSEMBLYAI_API_KEY not configured. Add the key in Secrets to use voice input.",
         });
       }
 
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           success: false, 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           success: false, 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
@@ -798,7 +839,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         settings.spreadsheetId,
         validatedMapping
       );
-      
+
       // 3. Обрабатываем текст через OpenAI как обычный текстовый ввод
       console.log(`[Voice] 🤖 Processing with AI...`);
       const aiResponse = await processTextWithAI(transcribedText, validatedMapping, properties);
@@ -826,7 +867,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
           addedCount++;
         }
-        
+
         res.json({
           success: true,
           message: `Добавлено объектов: ${addedCount}`,
@@ -847,7 +888,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             notes: aiResponse.data.notes || '',
           }
         );
-        
+
         res.json({
           success: true,
           message: `Новый объект добавлен: ${aiResponse.data.address}`,
@@ -857,17 +898,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Advanced search with partial matching
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
-          
+
           let bestScore = 0;
           let bestIndex = -1;
-          
+
           properties.forEach((p, index) => {
             let score = 0;
-            
+
             if (searchTenant) {
               const tenant = p.tenant.toLowerCase();
               const search = searchTenant.toLowerCase();
-              
+
               if (tenant === search) {
                 score += 100;
               } else if (tenant.includes(search) || search.includes(tenant)) {
@@ -878,31 +919,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 score += matchedWords.length * 20;
               }
             }
-            
+
             if (searchAddress) {
               const address = p.address.toLowerCase();
               const search = searchAddress.toLowerCase();
-              
+
               if (address.includes(search) || search.includes(address)) {
                 score += 30;
               }
             }
-            
+
             if (score > bestScore) {
               bestScore = score;
               bestIndex = index;
             }
           });
-          
+
           return bestScore >= 20 ? bestIndex : -1;
         };
-        
+
         const propertyIndex = findProperty(aiResponse.data.tenant, aiResponse.data.address);
-        
+
         if (propertyIndex >= 0) {
           const property = properties[propertyIndex];
           const paymentDate = aiResponse.data.paymentDate || new Date().toISOString().split('T')[0];
-          
+
           await updatePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
@@ -913,7 +954,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               lastPaymentDate: paymentDate,
             }
           );
-          
+
           res.json({
             success: true,
             message: `Статус оплаты обновлен для ${property.address} (${property.tenant}). Дата оплаты: ${paymentDate}`,
@@ -930,17 +971,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Advanced search with scoring
         const findBestMatch = (searchTenant?: string, searchAddress?: string) => {
           if (!searchTenant && !searchAddress) return -1;
-          
+
           let bestScore = 0;
           let bestIndex = -1;
-          
+
           properties.forEach((p, index) => {
             let score = 0;
-            
+
             if (searchTenant) {
               const tenant = p.tenant.toLowerCase();
               const search = searchTenant.toLowerCase();
-              
+
               if (tenant === search) {
                 score += 100;
               } else if (tenant.includes(search) || search.includes(tenant)) {
@@ -951,35 +992,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 score += matchedWords.length * 20;
               }
             }
-            
+
             if (searchAddress) {
               const address = p.address.toLowerCase();
               const search = searchAddress.toLowerCase();
-              
+
               if (address.includes(search) || search.includes(address)) {
                 score += 30;
               }
             }
-            
+
             if (score > bestScore) {
               bestScore = score;
               bestIndex = index;
             }
           });
-          
+
           return bestScore >= 20 ? bestIndex : -1;
         };
-        
+
         const propertyIndex = findBestMatch(aiResponse.data.tenant, aiResponse.data.address);
-        
+
         if (propertyIndex >= 0) {
           const property = properties[propertyIndex];
           const fieldName = aiResponse.data.field;
           const newValue = aiResponse.data.value;
-          
+
           const updateData: any = {};
           updateData[fieldName] = newValue;
-          
+
           await updatePropertyWithMapping(
             accessToken,
             settings.spreadsheetId,
@@ -987,7 +1028,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             propertyIndex,
             updateData
           );
-          
+
           res.json({
             success: true,
             message: `Обновлено поле "${fieldName}" для ${property.address} (${property.tenant}): ${newValue}`,
@@ -1004,18 +1045,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Advanced search with scoring: match by tenant, address, and rentAmount
         const findBestMatch = (searchTenant?: string, searchAddress?: string, searchRentAmount?: number) => {
           if (!searchTenant && !searchAddress && !searchRentAmount) return -1;
-          
+
           let bestScore = 0;
           let bestIndex = -1;
-          
+
           properties.forEach((p, index) => {
             let score = 0;
-            
+
             // Tenant matching (highest priority)
             if (searchTenant) {
               const tenant = p.tenant.toLowerCase();
               const search = searchTenant.toLowerCase();
-              
+
               if (tenant === search) {
                 score += 100; // Exact match
               } else if (tenant.includes(search) || search.includes(tenant)) {
@@ -1027,38 +1068,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 score += matchedWords.length * 20;
               }
             }
-            
+
             // Address matching
             if (searchAddress) {
               const address = p.address.toLowerCase();
               const search = searchAddress.toLowerCase();
-              
+
               if (address.includes(search) || search.includes(address)) {
                 score += 30;
               }
             }
-            
+
             // Rent amount matching (exact match gives bonus)
             if (searchRentAmount && p.rentAmount === searchRentAmount) {
               score += 40;
             }
-            
+
             if (score > bestScore) {
               bestScore = score;
               bestIndex = index;
             }
           });
-          
+
           // Return match only if score is significant (at least 20 points)
           return bestScore >= 20 ? bestIndex : -1;
         };
-        
+
         const propertyIndex = findBestMatch(
           aiResponse.data.tenant, 
           aiResponse.data.address,
           aiResponse.data.rentAmount
         );
-        
+
         if (propertyIndex >= 0) {
           const deletedProperty = properties[propertyIndex];
           await deletePropertyWithMapping(
@@ -1066,7 +1107,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             settings.spreadsheetId,
             propertyIndex
           );
-          
+
           res.json({
             success: true,
             message: `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`,
@@ -1079,6 +1120,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
             error: `Объект не найден. Искали: ${aiResponse.data.tenant || 'не указано'}, адрес: ${aiResponse.data.address || 'не указано'}, аренда: ${aiResponse.data.rentAmount || 'не указано'}. Доступные объекты: ${tenantsList}`,
           });
         }
+      } else if (aiResponse.action === "add_column" && aiResponse.data) {
+        const { addColumnToSheet } = await import("./google-oauth");
+        await addColumnToSheet(
+          accessToken,
+          settings.spreadsheetId,
+          aiResponse.data.columnName
+        );
+
+        // Добавляем кастомное поле в настройки пользователя
+        const customFields = settings.customFields || [];
+        const fieldType = aiResponse.data.columnType || "text";
+        if (!customFields.some(f => f.name === aiResult.data.columnName)) {
+          customFields.push({
+            name: aiResponse.data.columnName,
+            type: fieldType as "text" | "number" | "date",
+          });
+          await userSettingsStorage.updateCustomFields(userId, customFields);
+        }
+
+        res.json({
+          success: true,
+          message: `Колонка "${aiResponse.data.columnName}" добавлена в таблицу`,
+        });
+      } else if (aiResponse.action === "delete_column" && aiResponse.data) {
+        const { deleteColumnFromSheet } = await import("./google-oauth");
+        await deleteColumnFromSheet(
+          accessToken,
+          settings.spreadsheetId,
+          aiResponse.data.columnName
+        );
+
+        // Удаляем из кастомных полей, если есть
+        const customFields = settings.customFields || [];
+        const updatedFields = customFields.filter(f => f.name !== aiResponse.data.columnName);
+        if (updatedFields.length !== customFields.length) {
+          await userSettingsStorage.updateCustomFields(userId, updatedFields);
+        }
+
+        res.json({
+          success: true,
+          message: `Колонка "${aiResponse.data.columnName}" удалена из таблицы`,
+        });
       } else if (aiResponse.action === "query") {
         res.json({
           success: true,
@@ -1121,32 +1204,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const userSettings = await getUserSettingsWithToken(userId);
-      
+
       if (!userSettings) {
         return res.status(401).json({ 
           success: false, 
           error: "Пожалуйста, подключите Google Sheets через настройки" 
         });
       }
-      
+
       const { settings, accessToken } = userSettings;
-      
+
       if (!settings.spreadsheetId) {
         return res.status(400).json({ 
           success: false, 
           error: "Таблица не выбрана. Выберите таблицу в настройках" 
         });
       }
-      
+
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
-      
+
       // Process with AI vision
       const aiResult = await processDocumentWithAI(req.file.buffer);
-      
+
       if (aiResult.documentType === "payment_receipt" && aiResult.data) {
         // Find property and update payment status
         const properties = await readPropertiesWithMapping(
@@ -1158,7 +1241,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           (aiResult.data.propertyAddress && p.address.includes(aiResult.data.propertyAddress)) ||
           (aiResult.data.payer && p.tenant.includes(aiResult.data.payer))
         );
-        
+
         if (propertyIndex >= 0) {
           await updatePropertyWithMapping(
             accessToken,
@@ -1170,7 +1253,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               lastPaymentDate: aiResult.data.date || new Date().toISOString().split('T')[0],
             }
           );
-          
+
           const result: DocumentProcessingResult = {
             success: true,
             message: `Платеж обработан: ${aiResult.data.amount} ₽ от ${aiResult.data.payer}`,
@@ -1200,7 +1283,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             paymentStatus: "ожидается",
           }
         );
-        
+
         const result: DocumentProcessingResult = {
           success: true,
           message: `Новый договор добавлен: ${aiResult.data.address}`,
@@ -1228,7 +1311,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Google Sheets OAuth flow
-  
+
   // Initiate OAuth flow
   app.get("/api/google-sheets/auth/:userId", (req, res) => {
     try {
@@ -1328,16 +1411,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (settings.oauthTokens.refresh_token) {
           console.log(`[OAuth] Refreshing expired token for user ${userId}`);
           const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
-          
+
           accessToken = newTokens.access_token!;
-          
+
           // Update stored tokens
           await userSettingsStorage.updateOAuthTokens(userId, {
             access_token: accessToken,
             refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
             expiry_date: newTokens.expiry_date || undefined,
           });
-          
+
           console.log(`[OAuth] Token refreshed for user ${userId}`);
         } else {
           return res.status(401).json({ error: "Token expired and no refresh token available" });
@@ -1370,15 +1453,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (settings.oauthTokens.refresh_token) {
           console.log(`[Template] Refreshing expired token for user ${userId}`);
           const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
-          
+
           accessToken = newTokens.access_token!;
-          
+
           await userSettingsStorage.updateOAuthTokens(userId, {
             access_token: accessToken,
             refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
             expiry_date: newTokens.expiry_date || undefined,
           });
-          
+
           console.log(`[Template] Token refreshed for user ${userId}`);
         } else {
           return res.status(401).json({ error: "Token expired and no refresh token available" });
@@ -1387,7 +1470,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const spreadsheet = await createTemplateSpreadsheet(accessToken);
       console.log(`[Template] Created template spreadsheet ${spreadsheet.id} for user ${userId}`);
-      
+
       res.json(spreadsheet);
     } catch (error: any) {
       console.error("Error creating template spreadsheet:", error);
@@ -1411,7 +1494,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (settings.oauthTokens.refresh_token) {
           const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
           accessToken = newTokens.access_token!;
-          
+
           await userSettingsStorage.updateOAuthTokens(userId, {
             access_token: accessToken,
             refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
@@ -1424,7 +1507,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { getSheetHeaders } = await import("./google-oauth");
       const headers = await getSheetHeaders(accessToken, spreadsheetId);
-      
+
       console.log(`[Headers] Found ${headers.length} headers for spreadsheet ${spreadsheetId}`);
       res.json({ headers });
     } catch (error: any) {
@@ -1454,7 +1537,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // User Settings API endpoints
-  
+
   // Get user settings
   app.get("/api/user-settings/:userId", async (req, res) => {
     try {
@@ -1471,7 +1554,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/user-settings/:userId/spreadsheet", async (req, res) => {
     try {
       const { userId } = req.params;
-      
+
       // Validate request body
       const validation = updateSpreadsheetRequestSchema.safeParse(req.body);
       if (!validation.success) {
@@ -1500,7 +1583,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/user-settings/:userId/field-mapping", async (req, res) => {
     try {
       const { userId } = req.params;
-      
+
       // Validate request body
       const validation = updateFieldMappingRequestSchema.safeParse(req.body);
       if (!validation.success) {
@@ -1528,7 +1611,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/user-settings/:userId/oauth-tokens", async (req, res) => {
     try {
       const { userId } = req.params;
-      
+
       // Validate request body
       const validation = updateOAuthTokensRequestSchema.safeParse(req.body);
       if (!validation.success) {
@@ -1574,7 +1657,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/geocode", async (req, res) => {
     try {
       const { address } = req.query;
-      
+
       if (!address || typeof address !== "string") {
         return res.status(400).json({ error: "Address is required" });
       }
@@ -1597,7 +1680,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Try exact address first
       let encodedAddress = encodeURIComponent(cleanedAddress + ", Россия");
       let nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
-      
+
       let response = await fetch(nominatimUrl, {
         headers: {
           "User-Agent": "RentalManagement/1.0"
@@ -1609,7 +1692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       let data = await response.json();
-      
+
       // Fallback: try city only if exact address not found
       if (data.length === 0) {
         // Extract city name from address (usually after comma)
@@ -1619,24 +1702,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           !p.match(/^ул\.|^пр\.|^пер\.|^наб\./i) && // not street prefix
           p.length > 2
         );
-        
+
         if (cityGuess) {
           console.log(`[Geocode] Exact address not found, trying city: ${cityGuess}`);
           encodedAddress = encodeURIComponent(cityGuess + ", Россия");
           nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
-          
+
           response = await fetch(nominatimUrl, {
             headers: {
               "User-Agent": "RentalManagement/1.0"
             }
           });
-          
+
           if (response.ok) {
             data = await response.json();
           }
         }
       }
-      
+
       if (data.length === 0) {
         return res.status(404).json({ 
           error: "Адрес не найден. Попробуйте указать адрес в формате: ул. Название, номер дома, Город",
@@ -1662,7 +1745,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = "default_user";
       const settings = await userSettingsStorage.getUserSettings(userId);
-      
+
       if (!settings) {
         return res.json({
           userId,
@@ -1705,7 +1788,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await userSettingsStorage.updateCustomFields(userId, customFields);
-      
+
       res.json({ success: true, customFields });
     } catch (error: any) {
       console.error("Error updating custom fields:", error);

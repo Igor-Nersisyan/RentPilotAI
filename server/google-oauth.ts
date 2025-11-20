@@ -322,6 +322,87 @@ export async function updatePropertyWithMapping(
 /**
  * Delete a property from Google Sheets with dynamic field mapping
  */
+export async function addColumnToSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  columnName: string,
+  afterColumn?: string
+): Promise<void> {
+  const sheets = google.sheets({ version: 'v4', auth: createOAuth2Client(accessToken) });
+  
+  // Get current headers to find the position
+  const headersResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: 'Объекты!1:1',
+  });
+  
+  const currentHeaders = headersResponse.data.values?.[0] || [];
+  const columnIndex = afterColumn 
+    ? currentHeaders.indexOf(afterColumn) + 1 
+    : currentHeaders.length;
+  
+  // Insert column name in the header row
+  const newHeaders = [...currentHeaders];
+  newHeaders.splice(columnIndex, 0, columnName);
+  
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: 'Объекты!1:1',
+    valueInputOption: 'RAW',
+    requestBody: {
+      values: [newHeaders],
+    },
+  });
+}
+
+export async function deleteColumnFromSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  columnName: string
+): Promise<void> {
+  const sheets = google.sheets({ version: 'v4', auth: createOAuth2Client(accessToken) });
+  
+  // Get current headers to find the column index
+  const headersResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: 'Объекты!1:1',
+  });
+  
+  const currentHeaders = headersResponse.data.values?.[0] || [];
+  const columnIndex = currentHeaders.indexOf(columnName);
+  
+  if (columnIndex === -1) {
+    throw new Error(`Колонка "${columnName}" не найдена`);
+  }
+  
+  // Get sheet ID
+  const sheetMetadata = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheetId = sheetMetadata.data.sheets?.[0]?.properties?.sheetId;
+  
+  if (sheetId === undefined) {
+    throw new Error('Sheet ID не найден');
+  }
+  
+  // Delete the column using batchUpdate
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          deleteDimension: {
+            range: {
+              sheetId,
+              dimension: 'COLUMNS',
+              startIndex: columnIndex,
+              endIndex: columnIndex + 1,
+            },
+          },
+        },
+      ],
+    },
+  });
+}
+
 export async function deletePropertyWithMapping(
   accessToken: string,
   spreadsheetId: string,

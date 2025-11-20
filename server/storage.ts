@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "./db";
-import { userSettings, type UserSettingsDB, type UserSettingsInsert, type FieldMapping } from "@shared/schema";
+import { userSettings, type UserSettingsDB, type UserSettingsInsert, type FieldMapping, type CustomField } from "@shared/schema";
 
 /**
  * Storage service for user settings using PostgreSQL via Drizzle ORM
@@ -97,6 +97,24 @@ class UserSettingsStorage {
   }
 
   /**
+   * Update custom fields (creates user settings if not exists)
+   */
+  async updateCustomFields(userId: string, customFields: CustomField[]) {
+    const settings = await this.getUserSettings(userId);
+    if (!settings) {
+      throw new Error("User settings not found");
+    }
+
+    await db
+      .update(userSettings)
+      .set({
+        customFields,
+        updatedAt: new Date(),
+      })
+      .where(eq(userSettings.userId, userId));
+  }
+
+  /**
    * Update OAuth tokens (creates user settings if not exists)
    */
   async updateOAuthTokens(
@@ -113,23 +131,6 @@ class UserSettingsStorage {
     });
     if (!result) {
       throw new Error("Failed to update OAuth tokens");
-    }
-    return result;
-  }
-
-  /**
-   * Update custom fields (creates user settings if not exists)
-   */
-  async updateCustomFields(
-    userId: string,
-    customFields: Array<{ name: string; type: "text" | "number" | "date" }>
-  ): Promise<UserSettingsDB> {
-    await this.getOrCreateUserSettings(userId);
-    const result = await this.updateUserSettings(userId, {
-      customFields,
-    });
-    if (!result) {
-      throw new Error("Failed to update custom fields");
     }
     return result;
   }

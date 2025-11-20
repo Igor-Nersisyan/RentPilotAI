@@ -124,7 +124,9 @@ ${tableContext}
 3. "update_payment" - обновление статуса оплаты
 4. "update_field" - изменение поля (аренда, дата, заметки)
 5. "delete_property" - удаление объекта
-6. "query" - общий вопрос
+6. "add_column" - добавление новой колонки в таблицу
+7. "delete_column" - удаление колонки из таблицы
+8. "query" - общий вопрос
 
 Формат JSON:
 {
@@ -157,6 +159,8 @@ ${tableContext}
 "78000 до 80000" → найти в таблице объект с rentAmount=78000, вернуть его tenant/address + field="rentAmount", value=80000
 "стоимость аренды 80000" → найти объект с rentAmount=80000 в таблице, вернуть его данные
 "удалить с арендой 80000" → найти объект с rentAmount=80000, вернуть его tenant для удаления
+"добавь колонку количество жильцов" → action: "add_column", columnName: "Количество жильцов"
+"удали колонку примечания" → action: "delete_column", columnName: "Примечания"
 `;
 
         const response = await openai.chat.completions.create({
@@ -175,6 +179,8 @@ ACTIONS:
 - "batch_add_property": when user wants to add MULTIPLE properties or test records
 - "update_payment": when user mentions payment was made, or status update for existing property
 - "update_field": when user wants to change ANY field value (rent, date, notes, address, tenant name, etc.)
+- "add_column": when user wants to add a new column to the spreadsheet
+- "delete_column": when user wants to remove a column from the spreadsheet
 - "query": when user asks questions or requests information
 - "delete_property": when user asks to remove a property/tenant
 
@@ -240,6 +246,23 @@ For field update (any field like rent amount, dates, notes, addresses, tenant na
   }
 }
 
+For add column:
+{
+  "action": "add_column",
+  "data": {
+    "columnName": "string (название новой колонки)",
+    "columnType": "text" | "number" | "date" (тип данных, по умолчанию text)
+  }
+}
+
+For delete column:
+{
+  "action": "delete_column",
+  "data": {
+    "columnName": "string (название колонки для удаления)"
+  }
+}
+
 For delete property (extract tenant name, address, and rent amount from free-form text):
 {
   "action": "delete_property",
@@ -266,6 +289,8 @@ Examples:
 - "78000 до 80000" → action: "update_field", find rentAmount=78000 in table, return that tenant, field: "rentAmount", value: 80000
 - "стоимость аренды 80000" → find object with rentAmount=80000, could be update_field or delete_property
 - "Измени дату оплаты Сидорова на 25 число" → action: "update_field"
+- "Добавь колонку Количество жильцов" → action: "add_column", columnName: "Количество жильцов", columnType: "number"
+- "Удали колонку Примечания" → action: "delete_column", columnName: "Примечания"
 - "Удалить с арендой 80000" → action: "delete_property", find rentAmount=80000 in table, return tenant
 - "Удалить Зайцева" → action: "delete_property" with tenant from table
 - "Сколько объектов?" → action: "query"
