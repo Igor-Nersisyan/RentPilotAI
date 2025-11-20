@@ -57,7 +57,7 @@ export default function AnalyticsPage() {
 
   const revenueByProperty = properties
     ?.map((property) => ({
-      name: property.address.split(",")[0], // First part of address
+      name: property.address, // Full address
       amount: property.rentAmount,
       status: property.paymentStatus,
     }))
