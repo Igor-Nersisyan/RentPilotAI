@@ -476,7 +476,7 @@ Return in Russian if the document is in Russian.`,
   );
 }
 
-// Process Excel import with full AI control
+// Process Excel import with intelligent column mapping
 export async function processExcelImportWithAI(params: {
   excelData: any[];
   excelHeaders: string[];
@@ -509,7 +509,18 @@ export async function processExcelImportWithAI(params: {
   return await pRetry(
     async () => {
       try {
-        // Ask AI to analyze the data and plan the import
+        // Use smart column mapping to match with standard fields first
+        const { smartMapExcelColumns, CANONICAL_FIELDS } = await import("@shared/columnResolver");
+        const smartMapping = smartMapExcelColumns(excelHeaders, currentFieldMapping);
+        
+        console.log(`[Excel Import] Smart mapping:`, smartMapping);
+
+        // Build field description for AI
+        const fieldDescriptions = CANONICAL_FIELDS.map(f => 
+          `- ${f.canonical} (${f.type}): ${f.synonyms.slice(0, 3).join(', ')}`
+        ).join('\n');
+
+        // Ask AI to validate the mapping and provide default values
         const response = await openai.chat.completions.create({
           model: "gpt-4.1",
           messages: [
@@ -517,55 +528,51 @@ export async function processExcelImportWithAI(params: {
               role: "system",
               content: `Вы - эксперт по импорту данных в систему управления недвижимостью.
 
-ВАША ЗАДАЧА:
-1. Проанализировать данные из загруженного файла
-2. Определить, какие колонки нужно создать в таблице
-3. Создать маппинг полей (какая колонка файла → какая колонка таблицы)
-4. Вернуть структурированный план импорта
+СТАНДАРТНЫЕ ПОЛЯ СИСТЕМЫ:
+${fieldDescriptions}
 
-ТЕКУЩЕЕ СОСТОЯНИЕ ТАБЛИЦЫ:
-Колонки: ${currentTableHeaders.join(", ") || "таблица пустая"}
-Существующий маппинг: ${JSON.stringify(currentFieldMapping)}
+ВАША ЗАДАЧА:
+1. Проверить предложенный маппинг полей
+2. Определить значения по умолчанию для обязательных полей
+3. Вернуть финальный план импорта
+
+ПРЕДЛОЖЕННЫЙ МАППИНГ:
+${JSON.stringify(smartMapping.fieldMapping, null, 2)}
 
 ДАННЫЕ ИЗ ФАЙЛА:
 Колонки: ${excelHeaders.join(", ")}
 Пример строки: ${JSON.stringify(excelData[0])}
 
-ПРАВИЛА МАППИНГА:
-1. Стандартные поля системы: address, tenant, rentAmount, contractDate, paymentDueDate, paymentStatus, lastPaymentDate, notes
-2. ВСЕ ОСТАЛЬНЫЕ ПОЛЯ → custom_ИмяПоля (не пытайтесь "подогнать" их под стандартные!)
-3. Если в файле есть "Тариф ЖКУ" - это НЕ rentAmount, это custom_Тариф ЖКУ
-4. Если в файле нет точного поля "Аренда" или "Стоимость аренды" - НЕ используйте rentAmount, создайте custom поле
-
-ОБЯЗАТЕЛЬНЫЕ ПОЛЯ (должны быть заполнены):
-- address, tenant, rentAmount, paymentDueDate, paymentStatus
-- Если в файле нет этих полей → используйте значения по умолчанию (пустая строка, 0, текущая дата)
-
 ФОРМАТ ОТВЕТА (JSON):
 {
-  "columnsToCreate": ["Название колонки 1", "Название колонки 2"],
-  "fieldMapping": {
-    "Колонка из файла": "canonical_field_name"
-  },
   "defaultValues": {
-    "address": "значение по умолчанию если не указано",
-    "tenant": "...",
+    "address": "",
+    "tenant": "",
     "rentAmount": 0,
     "paymentDueDate": "2025-01-20",
     "paymentStatus": "ожидается"
   }
-}`,
+}
+
+Укажите значения по умолчанию для полей, которые отсутствуют в файле.`,
             },
             {
               role: "user",
-              content: `Проанализируй данные и создай план импорта для ${excelData.length} записей.`,
+              content: `Проанализируй данные и определи значения по умолчанию для ${excelData.length} записей.`,
             },
           ],
           response_format: { type: "json_object" },
         });
 
-        const plan = JSON.parse(response.choices[0]?.message?.content || "{}");
-        console.log(`[AI Excel Import] Plan created:`, plan);
+        const aiResponse = JSON.parse(response.choices[0]?.message?.content || "{}");
+        
+        const plan = {
+          columnsToCreate: smartMapping.columnsToCreate,
+          fieldMapping: smartMapping.fieldMapping,
+          defaultValues: aiResponse.defaultValues || {},
+        };
+        
+        console.log(`[AI Excel Import] Final plan:`, plan);
 
         // Execute the plan: create columns
         const { addColumnToSheet, writePropertyDirectWithMapping } = await import("./google-oauth");
