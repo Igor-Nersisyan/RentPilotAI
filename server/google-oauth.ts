@@ -329,6 +329,18 @@ export async function deletePropertyWithMapping(
 ): Promise<void> {
   const sheets = await getSheetsClient(accessToken);
 
+  // Get the spreadsheet metadata to find the correct sheetId
+  const metadata = await sheets.spreadsheets.get({
+    spreadsheetId,
+  });
+
+  // Get the first sheet's ID (or you could make this configurable)
+  const sheetId = metadata.data.sheets?.[0]?.properties?.sheetId;
+
+  if (sheetId === undefined) {
+    throw new Error("Не удалось найти лист в таблице");
+  }
+
   // Delete the row (rowIndex + 2 because of 1-based indexing and header row)
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
@@ -337,7 +349,7 @@ export async function deletePropertyWithMapping(
         {
           deleteDimension: {
             range: {
-              sheetId: 0,
+              sheetId: sheetId,
               dimension: "ROWS",
               startIndex: rowIndex + 1, // +1 for header row
               endIndex: rowIndex + 2, // +2 to delete one row
