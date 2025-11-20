@@ -620,8 +620,8 @@ export async function processExcelImportWithAI(params: {
         let nextId = existingProperties.length + 1;
         console.log(`[Excel Import] Starting import with nextId=${nextId} (found ${existingProperties.length} existing records)`);
 
-        // Import data row by row
-        let recordsAdded = 0;
+        // Prepare all rows for batch import
+        const rowsToInsert: any[] = [];
         const errors: string[] = [];
 
         for (let i = 0; i < excelData.length; i++) {
@@ -629,7 +629,7 @@ export async function processExcelImportWithAI(params: {
           
           try {
             const propertyData: any = {
-              id: String(nextId), // Set ID directly here instead of in writePropertyWithMapping
+              id: String(nextId + i), // Set ID for this row
               customFields: {},
               ...(plan.defaultValues || {}),
             };
@@ -646,14 +646,21 @@ export async function processExcelImportWithAI(params: {
               }
             }
 
-            // Use direct write without ID lookup
-            await writePropertyDirectWithMapping(accessToken, spreadsheetId, newMapping, propertyData);
-            recordsAdded++;
-            nextId++; // Increment for next row
+            rowsToInsert.push(propertyData);
           } catch (error: any) {
             errors.push(`Строка ${i + 1}: ${error.message}`);
           }
         }
+
+        // Batch insert all rows at once
+        const { batchWritePropertiesWithMapping } = await import("./google-oauth");
+        const recordsAdded = await batchWritePropertiesWithMapping(
+          accessToken,
+          spreadsheetId,
+          newMapping,
+          rowsToInsert
+        );
+        console.log(`[Excel Import] Batch inserted ${recordsAdded} records`);
 
         // Force cache clear after bulk import to ensure fresh data is read
         clearCacheForSpreadsheet(spreadsheetId);
