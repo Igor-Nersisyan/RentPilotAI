@@ -1169,52 +1169,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         if (data.length === 0) {
           const result: DocumentProcessingResult = {
-            success: false,
-            message: "",
-            error: "Excel файл пуст или не содержит данных",
+            success: true,
+            message: "Excel файл пуст",
+            extractedData: {
+              payer: "0 объектов",
+              amount: 0,
+            },
           };
           return res.json(result);
         }
 
-        // Try to add properties from Excel
-        let addedCount = 0;
-        const errors: string[] = [];
+        // Get Excel headers for AI mapping
+        const excelHeaders = Object.keys(data[0] as any).filter(h => h && h.trim().length > 0);
+        console.log(`[Excel] Found headers:`, excelHeaders);
 
-        // Helper to find column value with better matching
-        const getColumnValue = (row: any, possibleNames: string[]) => {
-          // First try exact match (case-insensitive)
-          for (const key of Object.keys(row)) {
-            for (const name of possibleNames) {
-              if (key.toLowerCase() === name.toLowerCase()) {
-                const value = row[key];
-                return value !== null && value !== undefined && value !== '' ? value : undefined;
-              }
+        // Use AI to create field mapping
+        const { suggestFieldMapping } = await import("./openai-client");
+        const aiMapping = await suggestFieldMapping(excelHeaders);
+        console.log(`[Excel] AI suggested mapping:`, aiMapping);
+
+        // Get current sheet headers to check what columns exist
+        const currentHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
+        console.log(`[Excel] Current Google Sheets headers:`, currentHeaders);
+
+        // Find which columns need to be created
+        const { addColumnToSheet } = await import("./google-oauth");
+        const newColumns: string[] = [];
+
+        for (const excelHeader of excelHeaders) {
+          const canonicalField = aiMapping[excelHeader];
+          if (!canonicalField || canonicalField === "UNUSED") continue;
+
+          // Check if this is a custom field that doesn't exist in Google Sheets
+          let targetHeader = excelHeader;
+          
+          // Find the Google Sheets header that maps to this canonical field
+          const existingMapping = Object.entries(validatedMapping).find(
+            ([_, canonical]) => canonical === canonicalField
+          );
+
+          if (existingMapping) {
+            targetHeader = existingMapping[0];
+          }
+
+          // If header doesn't exist in Google Sheets, create it
+          if (!currentHeaders.includes(targetHeader)) {
+            try {
+              await addColumnToSheet(accessToken, settings.spreadsheetId, targetHeader);
+              newColumns.push(targetHeader);
+              console.log(`[Excel] Created new column: ${targetHeader}`);
+            } catch (error: any) {
+              console.error(`[Excel] Error creating column ${targetHeader}:`, error.message);
             }
           }
-          
-          // Then try partial match
-          for (const key of Object.keys(row)) {
-            for (const name of possibleNames) {
-              if (key.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(key.toLowerCase())) {
-                const value = row[key];
-                return value !== null && value !== undefined && value !== '' ? value : undefined;
-              }
+        }
+
+        // Update field mapping with new columns
+        const updatedMapping = { ...validatedMapping };
+        for (const excelHeader of excelHeaders) {
+          const canonicalField = aiMapping[excelHeader];
+          if (canonicalField && canonicalField !== "UNUSED") {
+            // Map Excel header to canonical field
+            if (!Object.values(updatedMapping).includes(canonicalField)) {
+              updatedMapping[excelHeader] = canonicalField;
             }
           }
-          
-          return undefined;
-        };
+        }
+
+        // Save updated mapping
+        if (newColumns.length > 0) {
+          await storage.updateFieldMapping(userId, updatedMapping);
+          console.log(`[Excel] Updated field mapping with ${newColumns.length} new columns`);
+        }
 
         // Helper to parse date from Excel
-        const parseExcelDate = (value: any): string | undefined => {
-          if (!value) return undefined;
+        const parseExcelDate = (value: any): string => {
+          if (!value) return new Date().toISOString().split('T')[0];
           
-          // If it's already a string in YYYY-MM-DD format, return it
           if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
             return value;
           }
           
-          // If it's a string in DD.MM.YYYY or DD/MM/YYYY format
           if (typeof value === 'string') {
             const match = value.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
             if (match) {
@@ -1223,10 +1258,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
           
-          // If it's an Excel serial date number (days since 1900-01-01)
           if (typeof value === 'number') {
             const excelEpoch = new Date(1900, 0, 1);
-            const daysOffset = value > 60 ? value - 2 : value - 1; // Excel leap year bug
+            const daysOffset = value > 60 ? value - 2 : value - 1;
             const date = new Date(excelEpoch.getTime() + daysOffset * 24 * 60 * 60 * 1000);
             const year = date.getFullYear();
             const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -1234,109 +1268,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return `${year}-${month}-${day}`;
           }
           
-          return undefined;
+          return new Date().toISOString().split('T')[0];
         };
+
+        // Add all rows to Google Sheets
+        let addedCount = 0;
+        const skippedRows: number[] = [];
 
         for (let i = 0; i < data.length; i++) {
           const row = data[i] as any;
+          
           try {
-            const address = getColumnValue(row, ['адрес', 'address', 'объект', 'property']);
-            const tenant = getColumnValue(row, ['арендатор', 'tenant', 'имя', 'name', 'фио']);
-            const rentAmount = getColumnValue(row, ['сумма аренды', 'аренда', 'rent', 'сумма', 'amount', 'стоимость', 'цена', 'платеж']);
-            const paymentDueDate = getColumnValue(row, ['дата оплаты', 'срок оплаты', 'оплата до', 'payment date', 'due date']);
-            const contractDate = getColumnValue(row, ['дата договора', 'договор от', 'contract date', 'дата контракта']);
-            const paymentStatus = getColumnValue(row, ['статус оплаты', 'статус', 'status', 'состояние']);
-            const lastPaymentDate = getColumnValue(row, ['последняя оплата', 'дата последней оплаты', 'last payment', 'оплачено']);
-            const notes = getColumnValue(row, ['примечания', 'заметки', 'notes', 'комментарий']);
+            // Build property object from AI mapping
+            const propertyData: any = {
+              customFields: {},
+            };
 
-            // Skip if no address or tenant
-            if (!address && !tenant) {
-              errors.push(`Строка ${i + 2}: пропущена (нет адреса и арендатора)`);
-              continue;
-            }
+            for (const excelHeader of excelHeaders) {
+              const canonicalField = aiMapping[excelHeader];
+              if (!canonicalField || canonicalField === "UNUSED") continue;
 
-            // Validate required fields
-            if (!address || String(address).trim() === '') {
-              errors.push(`Строка ${i + 2}: нет адреса`);
-              continue;
-            }
+              const value = row[excelHeader];
+              if (value === undefined || value === null || String(value).trim() === '') continue;
 
-            if (!tenant || String(tenant).trim() === '') {
-              errors.push(`Строка ${i + 2}: нет арендатора`);
-              continue;
-            }
-
-            // Parse amount - handle various number formats
-            let parsedAmount = 0;
-            if (rentAmount !== undefined && rentAmount !== null && String(rentAmount).trim() !== '') {
-              try {
-                const amountStr = String(rentAmount).replace(/\s/g, '').replace(',', '.');
+              // Handle different field types
+              if (canonicalField === "rentAmount") {
+                const amountStr = String(value).replace(/\s/g, '').replace(',', '.');
                 const parsed = parseFloat(amountStr);
-                if (!isNaN(parsed) && parsed > 0) {
-                  parsedAmount = parsed;
+                propertyData.rentAmount = !isNaN(parsed) && parsed > 0 ? parsed : 0;
+              } else if (canonicalField === "contractDate" || canonicalField === "paymentDueDate" || canonicalField === "lastPaymentDate") {
+                propertyData[canonicalField] = parseExcelDate(value);
+              } else if (canonicalField === "paymentStatus") {
+                const statusStr = String(value).toLowerCase();
+                if (statusStr.includes('оплачен') || statusStr.includes('paid')) {
+                  propertyData.paymentStatus = 'оплачено';
+                } else if (statusStr.includes('просрочен') || statusStr.includes('overdue')) {
+                  propertyData.paymentStatus = 'просрочено';
+                } else {
+                  propertyData.paymentStatus = 'ожидается';
                 }
-              } catch (e) {
-                errors.push(`Строка ${i + 2}: неверный формат суммы аренды`);
+              } else if (canonicalField.startsWith("custom_")) {
+                const customFieldName = canonicalField.replace("custom_", "");
+                propertyData.customFields[customFieldName] = String(value).trim();
+              } else {
+                propertyData[canonicalField] = String(value).trim();
               }
             }
 
-            // Parse dates with fallback
-            const parsedContractDate = parseExcelDate(contractDate) || new Date().toISOString().split('T')[0];
-            const parsedPaymentDueDate = parseExcelDate(paymentDueDate) || new Date().toISOString().split('T')[0];
-            const parsedLastPaymentDate = parseExcelDate(lastPaymentDate);
+            // Fill required fields with defaults if missing
+            if (!propertyData.address) propertyData.address = `Объект ${i + 1}`;
+            if (!propertyData.tenant) propertyData.tenant = `Арендатор ${i + 1}`;
+            if (!propertyData.contractDate) propertyData.contractDate = new Date().toISOString().split('T')[0];
+            if (!propertyData.rentAmount) propertyData.rentAmount = 0;
+            if (!propertyData.paymentDueDate) propertyData.paymentDueDate = new Date().toISOString().split('T')[0];
+            if (!propertyData.paymentStatus) propertyData.paymentStatus = 'ожидается';
 
-            // Parse status
-            let parsedStatus = 'ожидается';
-            if (paymentStatus) {
-              const statusStr = String(paymentStatus).toLowerCase();
-              if (statusStr.includes('оплачен') || statusStr.includes('paid')) {
-                parsedStatus = 'оплачено';
-              } else if (statusStr.includes('просрочен') || statusStr.includes('overdue')) {
-                parsedStatus = 'просрочено';
-              } else if (statusStr.includes('ожидается') || statusStr.includes('pending')) {
-                parsedStatus = 'ожидается';
-              }
-            }
-
+            // Write to Google Sheets
             await writePropertyWithMapping(
               accessToken,
               settings.spreadsheetId,
-              validatedMapping,
-              {
-                address: String(address).trim(),
-                tenant: String(tenant).trim(),
-                contractDate: parsedContractDate,
-                rentAmount: parsedAmount,
-                paymentDueDate: parsedPaymentDueDate,
-                paymentStatus: parsedStatus,
-                lastPaymentDate: parsedLastPaymentDate,
-                notes: notes ? String(notes).trim() : undefined,
-              }
+              updatedMapping,
+              propertyData
             );
+            
             addedCount++;
           } catch (error: any) {
-            errors.push(`Строка ${i + 2}: ${error.message}`);
+            console.error(`[Excel] Error adding row ${i + 2}:`, error.message);
+            skippedRows.push(i + 2);
           }
         }
 
-        if (addedCount > 0) {
-          const result: DocumentProcessingResult = {
-            success: true,
-            message: `Добавлено объектов: ${addedCount}${errors.length > 0 ? `. Ошибки: ${errors.length}` : ''}`,
-            extractedData: {
-              payer: `${addedCount} объектов`,
-              amount: addedCount,
-            },
-          };
-          res.json(result);
-        } else {
-          const result: DocumentProcessingResult = {
-            success: false,
-            message: "",
-            error: `Не удалось распознать данные в Excel. ${errors.join('; ')}`,
-          };
-          res.json(result);
-        }
+        const result: DocumentProcessingResult = {
+          success: true,
+          message: `Добавлено: ${addedCount} из ${data.length} записей${newColumns.length > 0 ? `. Создано колонок: ${newColumns.length}` : ''}${skippedRows.length > 0 ? `. Пропущено строк: ${skippedRows.join(', ')}` : ''}`,
+          extractedData: {
+            payer: `${addedCount} объектов`,
+            amount: addedCount,
+          },
+        };
+        res.json(result);
         return;
       }
 
