@@ -448,12 +448,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Unified action processing function
     const processAction = async (action: any): Promise<string> => {
         if (action.action === "add_column" && action.data) {
-          const { addColumnToSheet } = await import("./google-oauth");
-          await addColumnToSheet(
-            accessToken,
-            spreadsheetId,
-            action.data.columnName
-          );
+          const { addColumnToSheet, getSheetHeaders } = await import("./google-oauth");
+          
+          // Check if column already exists
+          const existingHeaders = await getSheetHeaders(accessToken, spreadsheetId);
+          const columnExists = existingHeaders.includes(action.data.columnName);
+          
+          if (!columnExists) {
+            await addColumnToSheet(
+              accessToken,
+              spreadsheetId,
+              action.data.columnName
+            );
+          }
 
           // Add to custom fields
           const customFields = settings.customFields || [];
@@ -481,7 +488,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             Object.assign(validatedMapping, updatedSettings.fieldMapping);
           }
           
-          return `Колонка "${action.data.columnName}" успешно добавлена в таблицу`;
+          return columnExists 
+            ? `Колонка "${action.data.columnName}" уже существует, продолжаем обработку`
+            : `Колонка "${action.data.columnName}" успешно добавлена в таблицу`;
         }
         
         if (action.action === "update_column" && action.data) {
