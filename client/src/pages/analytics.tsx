@@ -1,0 +1,277 @@
+import { useQuery } from "@tanstack/react-query";
+import {
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts";
+import { TrendingUp, DollarSign, AlertTriangle, CheckCircle } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+
+interface Property {
+  id: string;
+  address: string;
+  tenant: string;
+  rentAmount: number;
+  paymentStatus: "paid" | "pending" | "overdue";
+  daysOverdue?: number;
+}
+
+interface DashboardStats {
+  totalProperties: number;
+  totalRevenue: number;
+  paidCount: number;
+  pendingCount: number;
+  overdueCount: number;
+}
+
+export default function AnalyticsPage() {
+  const { data: properties, isLoading: propertiesLoading } = useQuery<Property[]>({
+    queryKey: ["/api/properties"],
+  });
+
+  const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
+    queryKey: ["/api/dashboard-stats"],
+  });
+
+  const isLoading = propertiesLoading || statsLoading;
+
+  // Prepare chart data
+  const statusData = [
+    { name: "Оплачено", value: stats?.paidCount || 0, color: "hsl(var(--primary))" },
+    { name: "Ожидается", value: stats?.pendingCount || 0, color: "hsl(var(--muted))" },
+    { name: "Просрочено", value: stats?.overdueCount || 0, color: "hsl(var(--destructive))" },
+  ];
+
+  const revenueByProperty = properties
+    ?.map((property) => ({
+      name: property.address.split(",")[0], // First part of address
+      amount: property.rentAmount,
+      status: property.paymentStatus,
+    }))
+    .slice(0, 10) || []; // Top 10 properties
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat("ru-RU", {
+      style: "currency",
+      currency: "RUB",
+      minimumFractionDigits: 0,
+    }).format(value);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Аналитика</h1>
+          <p className="text-muted-foreground">Статистика и графики по объектам</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-32" data-testid={`skeleton-stat-${i}`} />
+          ))}
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {[...Array(2)].map((_, i) => (
+            <Skeleton key={i} className="h-80" data-testid={`skeleton-chart-${i}`} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-analytics">Аналитика</h1>
+        <p className="text-muted-foreground">Статистика и графики по объектам недвижимости</p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card data-testid="card-total-revenue">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Общий доход</CardTitle>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-revenue">
+              {formatCurrency(stats?.totalRevenue || 0)}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Ежемесячная арендная плата
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-paid-count">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Оплачено</CardTitle>
+            <CheckCircle className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-paid-count">
+              {stats?.paidCount || 0}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Объектов с оплаченной арендой
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-pending-count">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Ожидается</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-pending-count">
+              {stats?.pendingCount || 0}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Платежей ожидается
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-overdue-count">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Просрочено</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-destructive" data-testid="text-overdue-count">
+              {stats?.overdueCount || 0}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Платежей просрочено
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card data-testid="card-status-chart">
+          <CardHeader>
+            <CardTitle>Распределение статусов</CardTitle>
+            <CardDescription>
+              Статистика платежей по всем объектам
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex justify-center">
+            <ResponsiveContainer width="100%" height={300}>
+              <PieChart>
+                <Pie
+                  data={statusData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={(entry) => `${entry.name}: ${entry.value}`}
+                  outerRadius={100}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {statusData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-revenue-chart">
+          <CardHeader>
+            <CardTitle>Доход по объектам</CardTitle>
+            <CardDescription>
+              Топ-10 объектов по сумме аренды
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={revenueByProperty}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="name"
+                  angle={-45}
+                  textAnchor="end"
+                  height={100}
+                  tick={{ fontSize: 12 }}
+                />
+                <YAxis tickFormatter={(value) => `${value / 1000}k`} />
+                <Tooltip
+                  formatter={(value: number) => formatCurrency(value)}
+                  labelStyle={{ color: "hsl(var(--foreground))" }}
+                  contentStyle={{
+                    backgroundColor: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
+                  }}
+                />
+                <Legend />
+                <Bar dataKey="amount" fill="hsl(var(--primary))" name="Сумма аренды" />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      {properties && properties.length > 0 && (
+        <Card data-testid="card-top-debtors">
+          <CardHeader>
+            <CardTitle>Должники</CardTitle>
+            <CardDescription>
+              Объекты с просроченными платежами
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {properties
+                .filter((p) => p.paymentStatus === "overdue")
+                .sort((a, b) => (b.daysOverdue || 0) - (a.daysOverdue || 0))
+                .slice(0, 5)
+                .map((property) => (
+                  <div
+                    key={property.id}
+                    className="flex items-center justify-between p-3 rounded-md border"
+                    data-testid={`debtor-item-${property.id}`}
+                  >
+                    <div className="space-y-1">
+                      <p className="font-medium" data-testid={`debtor-address-${property.id}`}>
+                        {property.address}
+                      </p>
+                      <p className="text-sm text-muted-foreground" data-testid={`debtor-tenant-${property.id}`}>
+                        {property.tenant}
+                      </p>
+                    </div>
+                    <div className="text-right space-y-1">
+                      <p className="font-medium text-destructive" data-testid={`debtor-amount-${property.id}`}>
+                        {formatCurrency(property.rentAmount)}
+                      </p>
+                      <p className="text-xs text-muted-foreground" data-testid={`debtor-days-${property.id}`}>
+                        Просрочка: {property.daysOverdue} дн.
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              {properties.filter((p) => p.paymentStatus === "overdue").length === 0 && (
+                <p className="text-center text-muted-foreground py-6">
+                  Нет просроченных платежей
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

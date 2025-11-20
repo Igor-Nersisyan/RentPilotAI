@@ -1,0 +1,332 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+
+const propertyFormSchema = z.object({
+  address: z.string().min(1, "Адрес обязателен"),
+  tenant: z.string().min(1, "Арендатор обязателен"),
+  contractDate: z.string().min(1, "Дата договора обязательна"),
+  rentAmount: z.coerce.number().min(0, "Сумма аренды должна быть положительной"),
+  paymentDueDate: z.string().min(1, "Дата платежа обязательна"),
+  paymentStatus: z.enum(["paid", "pending", "overdue"]),
+  lastPaymentDate: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+type PropertyFormValues = z.infer<typeof propertyFormSchema>;
+
+interface Property {
+  id: string;
+  address: string;
+  tenant: string;
+  contractDate: string;
+  rentAmount: number;
+  paymentDueDate: string;
+  paymentStatus: "paid" | "pending" | "overdue";
+  lastPaymentDate?: string;
+  notes?: string;
+}
+
+interface PropertyDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  property?: Property | null;
+}
+
+export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogProps) {
+  const { toast } = useToast();
+  const isEditing = !!property;
+
+  const form = useForm<PropertyFormValues>({
+    resolver: zodResolver(propertyFormSchema),
+    defaultValues: {
+      address: property?.address || "",
+      tenant: property?.tenant || "",
+      contractDate: property?.contractDate || "",
+      rentAmount: property?.rentAmount || 0,
+      paymentDueDate: property?.paymentDueDate || "",
+      paymentStatus: property?.paymentStatus || "pending",
+      lastPaymentDate: property?.lastPaymentDate || "",
+      notes: property?.notes || "",
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: PropertyFormValues) =>
+      apiRequest("POST", "/api/properties", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Успех",
+        description: "Объект успешно создан",
+      });
+      onOpenChange(false);
+      form.reset();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось создать объект",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (data: PropertyFormValues) =>
+      apiRequest("PUT", `/api/properties/${property?.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Успех",
+        description: "Объект успешно обновлен",
+      });
+      onOpenChange(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось обновить объект",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: PropertyFormValues) => {
+    if (isEditing) {
+      updateMutation.mutate(data);
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  const isPending = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-property">
+        <DialogHeader>
+          <DialogTitle data-testid="dialog-title">
+            {isEditing ? "Редактировать объект" : "Добавить объект"}
+          </DialogTitle>
+          <DialogDescription>
+            {isEditing
+              ? "Измените данные объекта недвижимости"
+              : "Добавьте новый объект недвижимости в Google Sheets"}
+          </DialogDescription>
+        </DialogHeader>
+
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="address"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Адрес</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="ул. Вертковская, 20, Новосибирск"
+                      {...field}
+                      data-testid="input-address"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Формат: улица, номер дома, город
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="tenant"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Арендатор</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Иванов И.П."
+                      {...field}
+                      data-testid="input-tenant"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="contractDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Дата договора</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        {...field}
+                        data-testid="input-contract-date"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="rentAmount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Сумма аренды (₽)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        placeholder="30000"
+                        {...field}
+                        data-testid="input-rent-amount"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="paymentDueDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Дата платежа</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        {...field}
+                        data-testid="input-payment-due-date"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="paymentStatus"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Статус платежа</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-payment-status">
+                          <SelectValue placeholder="Выберите статус" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="paid">Оплачено</SelectItem>
+                        <SelectItem value="pending">Ожидается</SelectItem>
+                        <SelectItem value="overdue">Просрочено</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="lastPaymentDate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Последний платеж (необязательно)</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="date"
+                      {...field}
+                      data-testid="input-last-payment-date"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Примечания (необязательно)</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Дополнительная информация"
+                      {...field}
+                      data-testid="input-notes"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={isPending}
+                data-testid="button-cancel"
+              >
+                Отмена
+              </Button>
+              <Button
+                type="submit"
+                disabled={isPending}
+                data-testid="button-save"
+              >
+                {isPending ? "Сохранение..." : isEditing ? "Сохранить" : "Создать"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

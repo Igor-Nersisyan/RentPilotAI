@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { queryClient } from "@/lib/queryClient";
+import { PropertyDialog } from "@/components/property-dialog";
 
 interface Property {
   id: string;
@@ -29,6 +31,9 @@ interface Property {
 }
 
 export default function PropertiesPage() {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+
   const { data: properties, isLoading, error, refetch } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
     refetchInterval: 30000, // Auto-refresh every 30 seconds
@@ -37,6 +42,16 @@ export default function PropertiesPage() {
   const handleRefresh = () => {
     queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
     refetch();
+  };
+
+  const handleAddProperty = () => {
+    setSelectedProperty(null);
+    setDialogOpen(true);
+  };
+
+  const handleEditProperty = (property: Property) => {
+    setSelectedProperty(property);
+    setDialogOpen(true);
   };
 
   const getPaymentStatusBadge = (status: string) => {
@@ -115,15 +130,25 @@ export default function PropertiesPage() {
             {properties && ` • ${properties.length} объектов`}
           </p>
         </div>
-        <Button
-          onClick={handleRefresh}
-          disabled={isLoading}
-          variant="outline"
-          data-testid="button-refresh"
-        >
-          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-          Обновить
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={handleAddProperty}
+            variant="default"
+            data-testid="button-add-property"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Добавить объект
+          </Button>
+          <Button
+            onClick={handleRefresh}
+            disabled={isLoading}
+            variant="outline"
+            data-testid="button-refresh"
+          >
+            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+            Обновить
+          </Button>
+        </div>
       </div>
 
       <Alert data-testid="alert-address-format">
@@ -165,6 +190,7 @@ export default function PropertiesPage() {
                     <TableHead>Статус</TableHead>
                     <TableHead>Последний платеж</TableHead>
                     <TableHead>Примечания</TableHead>
+                    <TableHead className="text-right">Действия</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -199,6 +225,16 @@ export default function PropertiesPage() {
                       <TableCell className="text-muted-foreground max-w-xs truncate" data-testid={`cell-notes-${property.id}`}>
                         {property.notes || "—"}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => handleEditProperty(property)}
+                          data-testid={`button-edit-${property.id}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -218,6 +254,12 @@ export default function PropertiesPage() {
           )}
         </CardContent>
       </Card>
+
+      <PropertyDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        property={selectedProperty}
+      />
     </div>
   );
 }

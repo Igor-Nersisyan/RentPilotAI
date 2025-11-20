@@ -160,7 +160,8 @@ export function FieldMappingDialog({
       setHasInitialized(true);
       generateAIMapping();
     }
-  }, [open, bothLoaded, headers, existingMapping, hasInitialized]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, bothLoaded, hasInitialized]);
 
   // Save mapping mutation
   const saveMappingMutation = useMutation({
