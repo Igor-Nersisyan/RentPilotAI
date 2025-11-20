@@ -31,7 +31,7 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
       formData.append("audio", audio, "recording.webm");
       
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 120000); // 2 минуты таймаут
+      const timeoutId = setTimeout(() => controller.abort(), 150000); // 2.5 минуты таймаут
       
       try {
         const response = await fetch("/api/process-voice", {
