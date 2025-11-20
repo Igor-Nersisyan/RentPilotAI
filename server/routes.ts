@@ -1368,16 +1368,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Для НЕ-Excel/Word файлов (изображения, PDF) требуется настроенный fieldMapping
+      // Check if file is PDF
+      const isPDF = req.file.mimetype === "application/pdf";
+      
+      if (isPDF) {
+        // Extract text from PDF
+        const pdfParse = (await import("pdf-parse")).default;
+        const pdfData = await pdfParse(req.file.buffer);
+        const documentText = pdfData.text;
+        
+        console.log(`[PDF Processing] Extracted ${documentText.length} characters from PDF`);
+        
+        // Для PDF требуется настроенный fieldMapping
+        const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+        if (!validatedMapping) {
+          const error = validateFieldMapping(settings.fieldMapping);
+          return res.status(400).json({ 
+            error: error || "Настройте соответствие полей для обработки PDF" 
+          });
+        }
+
+        const properties = await readPropertiesWithMapping(
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping
+        );
+
+        // Process PDF text with AI (same as voice/text input)
+        const { processTextWithAI } = await import("./openai-client");
+        const aiResult = await processTextWithAI(documentText, properties);
+        
+        // Process AI actions (same as voice/text input)
+        const actionResult = await processAIActions(
+          aiResult,
+          accessToken,
+          settings.spreadsheetId,
+          validatedMapping,
+          userId,
+          properties
+        );
+
+        const result: DocumentProcessingResult = {
+          success: actionResult.success,
+          message: actionResult.message || "PDF документ обработан",
+          extractedData: {
+            payer: "Данные из PDF",
+            amount: 0,
+          },
+          error: actionResult.error,
+        };
+
+        res.json(result);
+        return;
+      }
+
+      // Для изображений требуется настроенный fieldMapping
       const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
       if (!validatedMapping) {
         const error = validateFieldMapping(settings.fieldMapping);
         return res.status(400).json({ 
-          error: error || "Настройте соответствие полей для обработки изображений и PDF" 
+          error: error || "Настройте соответствие полей для обработки изображений" 
         });
       }
 
-      // Process with AI vision (for images and PDFs)
+      // Process with AI vision (for images only)
       console.log(`[Document Processing] Processing ${req.file.mimetype} file (${(req.file.buffer.length / 1024).toFixed(2)} KB)`);
       const aiResult = await processDocumentWithAI(req.file.buffer);
       console.log(`[Document Processing] AI result:`, aiResult);
