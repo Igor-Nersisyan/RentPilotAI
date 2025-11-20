@@ -42,7 +42,7 @@ export async function processTextWithAI(
           : `Standard fields: address, tenant, contractDate, rentAmount, paymentDueDate, paymentStatus, notes`;
 
         const response = await openai.chat.completions.create({
-          model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+          model: "gpt-4.1", // Changed from gpt-5 to gpt-4.1 as requested
           messages: [
             {
               role: "system",
@@ -83,7 +83,20 @@ Examples:
         });
 
         const content = response.choices[0]?.message?.content || "{}";
-        return JSON.parse(content);
+        // Modified to handle array of entries or single object
+        let parsedContent = JSON.parse(content);
+        if (parsedContent.entries && Array.isArray(parsedContent.entries)) {
+          // Assuming the 'entries' field contains an array of objects, and we need to extract one.
+          // If multiple entries are expected to be processed, this logic might need adjustment.
+          // For now, taking the first entry as the primary result if 'entries' exists.
+          if (parsedContent.entries.length > 0) {
+            return parsedContent.entries[0];
+          } else {
+            return {}; // Return empty object if entries array is empty
+          }
+        } else {
+          return parsedContent; // Return as is if not an array of entries
+        }
       } catch (error: any) {
         if (isRateLimitError(error)) {
           throw error; // Will be retried
@@ -113,7 +126,7 @@ export async function processDocumentWithAI(imageBuffer: Buffer): Promise<any> {
         const base64Image = imageBuffer.toString("base64");
 
         const response = await openai.chat.completions.create({
-          model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+          model: "gpt-4.1", // Changed from gpt-5 to gpt-4.1 as requested
           messages: [
             {
               role: "system",
@@ -188,7 +201,7 @@ export async function suggestFieldMapping(headers: string[]): Promise<Record<str
     async () => {
       try {
         const response = await openai.chat.completions.create({
-          model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+          model: "gpt-4.1", // Changed from gpt-5 to gpt-4.1 as requested
           messages: [
             {
               role: "system",

@@ -410,10 +410,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Process with AI
       const aiResult = await processTextWithAI(message);
       
-      console.log(`[AI Text] Received action: ${aiResult.action}`, JSON.stringify(aiResult.data || {}).slice(0, 100));
+      console.log(`[AI Text] Received action: ${aiResult.action}`, JSON.stringify(aiResult).slice(0, 200));
       
       // Handle different actions
-      if (aiResult.action === "add_property" && aiResult.data) {
+      if (aiResult.action === "batch_add_property" && aiResult.entries && Array.isArray(aiResult.entries)) {
+        // Массовое добавление объектов
+        let addedCount = 0;
+        for (const entry of aiResult.entries) {
+          await writePropertyWithMapping(
+            accessToken,
+            settings.spreadsheetId,
+            validatedMapping,
+            {
+              address: entry.address || "",
+              tenant: entry.tenant || "",
+              contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
+              rentAmount: entry.rentAmount || 0,
+              paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
+              paymentStatus: entry.paymentStatus || "ожидается",
+              notes: entry.notes,
+            }
+          );
+          addedCount++;
+        }
+        
+        const result: AIProcessingResult = {
+          success: true,
+          message: `Добавлено объектов: ${addedCount}`,
+        };
+        res.json(result);
+      } else if (aiResult.action === "add_property" && aiResult.data) {
         await writePropertyWithMapping(
           accessToken,
           settings.spreadsheetId,
