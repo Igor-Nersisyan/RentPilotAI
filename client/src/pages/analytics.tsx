@@ -219,8 +219,7 @@ export default function AnalyticsPage() {
                     border: "1px solid hsl(var(--border))",
                   }}
                 />
-                <Legend />
-                <Bar dataKey="amount" fill="hsl(var(--primary))" name="Сумма аренды" />
+                <Bar dataKey="amount" fill="hsl(var(--primary))" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
