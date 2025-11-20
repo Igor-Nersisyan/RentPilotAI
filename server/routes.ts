@@ -1195,52 +1195,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Find which columns need to be created
         const { addColumnToSheet } = await import("./google-oauth");
         const newColumns: string[] = [];
+        const updatedMapping = { ...validatedMapping };
 
+        // Process each Excel header and ensure column exists
         for (const excelHeader of excelHeaders) {
           const canonicalField = aiMapping[excelHeader];
-          if (!canonicalField || canonicalField === "UNUSED") continue;
-
-          // Check if this is a custom field that doesn't exist in Google Sheets
-          let targetHeader = excelHeader;
           
-          // Find the Google Sheets header that maps to this canonical field
+          // Skip if AI marked as unused
+          if (canonicalField === "UNUSED") {
+            console.log(`[Excel] Skipping unused column: ${excelHeader}`);
+            continue;
+          }
+
+          // Determine target column name in Google Sheets
+          let targetHeader = excelHeader;
+          let finalCanonicalField = canonicalField || `custom_${excelHeader}`;
+
+          // Check if this canonical field is already mapped
           const existingMapping = Object.entries(validatedMapping).find(
-            ([_, canonical]) => canonical === canonicalField
+            ([_, canonical]) => canonical === finalCanonicalField
           );
 
           if (existingMapping) {
+            // Use existing header name from mapping
             targetHeader = existingMapping[0];
+            console.log(`[Excel] Found existing mapping: ${excelHeader} -> ${targetHeader} (${finalCanonicalField})`);
+          } else {
+            // New field - use Excel header as column name
+            targetHeader = excelHeader;
+            updatedMapping[targetHeader] = finalCanonicalField;
+            console.log(`[Excel] Creating new mapping: ${targetHeader} -> ${finalCanonicalField}`);
           }
 
-          // If header doesn't exist in Google Sheets, create it
+          // Create column if it doesn't exist
           if (!currentHeaders.includes(targetHeader)) {
             try {
               await addColumnToSheet(accessToken, settings.spreadsheetId, targetHeader);
               newColumns.push(targetHeader);
-              console.log(`[Excel] Created new column: ${targetHeader}`);
+              console.log(`[Excel] ✓ Created column: ${targetHeader}`);
+              
+              // Add to custom fields if it's a custom field
+              if (finalCanonicalField.startsWith('custom_')) {
+                const customFieldName = finalCanonicalField.replace('custom_', '');
+                const existingCustomFields = settings.customFields || [];
+                
+                if (!existingCustomFields.some(f => f.name === customFieldName)) {
+                  existingCustomFields.push({
+                    name: customFieldName,
+                    type: 'text',
+                  });
+                  await storage.updateCustomFields(userId, existingCustomFields);
+                  console.log(`[Excel] ✓ Added custom field: ${customFieldName}`);
+                }
+              }
             } catch (error: any) {
-              console.error(`[Excel] Error creating column ${targetHeader}:`, error.message);
+              console.error(`[Excel] ✗ Error creating column ${targetHeader}:`, error.message);
+              // Continue anyway - we'll skip this field during data import
             }
-          }
-        }
-
-        // Update field mapping with new columns
-        const updatedMapping = { ...validatedMapping };
-        for (const excelHeader of excelHeaders) {
-          const canonicalField = aiMapping[excelHeader];
-          if (canonicalField && canonicalField !== "UNUSED") {
-            // Map Excel header to canonical field
-            if (!Object.values(updatedMapping).includes(canonicalField)) {
-              updatedMapping[excelHeader] = canonicalField;
-            }
+          } else {
+            console.log(`[Excel] Column already exists: ${targetHeader}`);
           }
         }
 
         // Save updated mapping
-        if (newColumns.length > 0) {
-          await storage.updateFieldMapping(userId, updatedMapping);
-          console.log(`[Excel] Updated field mapping with ${newColumns.length} new columns`);
-        }
+        await storage.updateFieldMapping(userId, updatedMapping);
+        console.log(`[Excel] Final mapping:`, updatedMapping);
+        console.log(`[Excel] Created ${newColumns.length} new columns: ${newColumns.join(', ')}`);
 
         // Helper to parse date from Excel
         const parseExcelDate = (value: any): string => {
@@ -1271,35 +1291,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return new Date().toISOString().split('T')[0];
         };
 
+        // Refresh headers after creating new columns
+        const finalHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
+        console.log(`[Excel] Final headers in Google Sheets:`, finalHeaders);
+
         // Add all rows to Google Sheets
         let addedCount = 0;
         const skippedRows: number[] = [];
+        const errors: string[] = [];
 
         for (let i = 0; i < data.length; i++) {
           const row = data[i] as any;
           
           try {
-            // Build property object from AI mapping
+            // Build property object from updated mapping
             const propertyData: any = {
               customFields: {},
             };
 
             for (const excelHeader of excelHeaders) {
-              const canonicalField = aiMapping[excelHeader];
+              const canonicalField = updatedMapping[excelHeader] || aiMapping[excelHeader];
               if (!canonicalField || canonicalField === "UNUSED") continue;
 
               const value = row[excelHeader];
-              if (value === undefined || value === null || String(value).trim() === '') continue;
+              if (value === undefined || value === null) continue;
+
+              const trimmedValue = String(value).trim();
+              if (trimmedValue === '') continue;
 
               // Handle different field types
               if (canonicalField === "rentAmount") {
-                const amountStr = String(value).replace(/\s/g, '').replace(',', '.');
+                const amountStr = trimmedValue.replace(/\s/g, '').replace(',', '.');
                 const parsed = parseFloat(amountStr);
                 propertyData.rentAmount = !isNaN(parsed) && parsed > 0 ? parsed : 0;
               } else if (canonicalField === "contractDate" || canonicalField === "paymentDueDate" || canonicalField === "lastPaymentDate") {
                 propertyData[canonicalField] = parseExcelDate(value);
               } else if (canonicalField === "paymentStatus") {
-                const statusStr = String(value).toLowerCase();
+                const statusStr = trimmedValue.toLowerCase();
                 if (statusStr.includes('оплачен') || statusStr.includes('paid')) {
                   propertyData.paymentStatus = 'оплачено';
                 } else if (statusStr.includes('просрочен') || statusStr.includes('overdue')) {
@@ -1309,9 +1337,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 }
               } else if (canonicalField.startsWith("custom_")) {
                 const customFieldName = canonicalField.replace("custom_", "");
-                propertyData.customFields[customFieldName] = String(value).trim();
+                propertyData.customFields[customFieldName] = trimmedValue;
               } else {
-                propertyData[canonicalField] = String(value).trim();
+                propertyData[canonicalField] = trimmedValue;
               }
             }
 
@@ -1319,9 +1347,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (!propertyData.address) propertyData.address = `Объект ${i + 1}`;
             if (!propertyData.tenant) propertyData.tenant = `Арендатор ${i + 1}`;
             if (!propertyData.contractDate) propertyData.contractDate = new Date().toISOString().split('T')[0];
-            if (!propertyData.rentAmount) propertyData.rentAmount = 0;
+            if (propertyData.rentAmount === undefined) propertyData.rentAmount = 0;
             if (!propertyData.paymentDueDate) propertyData.paymentDueDate = new Date().toISOString().split('T')[0];
             if (!propertyData.paymentStatus) propertyData.paymentStatus = 'ожидается';
+
+            console.log(`[Excel] Adding row ${i + 1}:`, { address: propertyData.address, tenant: propertyData.tenant });
 
             // Write to Google Sheets
             await writePropertyWithMapping(
@@ -1333,18 +1363,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
             
             addedCount++;
           } catch (error: any) {
-            console.error(`[Excel] Error adding row ${i + 2}:`, error.message);
+            const errorMsg = `Строка ${i + 2}: ${error.message}`;
+            console.error(`[Excel] ${errorMsg}`);
             skippedRows.push(i + 2);
+            errors.push(errorMsg);
           }
         }
 
         const result: DocumentProcessingResult = {
-          success: true,
-          message: `Добавлено: ${addedCount} из ${data.length} записей${newColumns.length > 0 ? `. Создано колонок: ${newColumns.length}` : ''}${skippedRows.length > 0 ? `. Пропущено строк: ${skippedRows.join(', ')}` : ''}`,
+          success: addedCount > 0,
+          message: `Добавлено: ${addedCount} из ${data.length} записей${newColumns.length > 0 ? `. Создано колонок: ${newColumns.length} (${newColumns.join(', ')})` : ''}${skippedRows.length > 0 ? `. Ошибки в строках: ${skippedRows.join(', ')}` : ''}`,
           extractedData: {
             payer: `${addedCount} объектов`,
             amount: addedCount,
           },
+          error: errors.length > 0 ? errors.slice(0, 3).join('; ') : undefined,
         };
         res.json(result);
         return;
