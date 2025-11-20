@@ -568,7 +568,7 @@ export async function processExcelImportWithAI(params: {
         console.log(`[AI Excel Import] Plan created:`, plan);
 
         // Execute the plan: create columns
-        const { addColumnToSheet, writePropertyWithMapping } = await import("./google-oauth");
+        const { addColumnToSheet, writePropertyDirectWithMapping } = await import("./google-oauth");
         const { userSettingsStorage } = await import("./storage");
         
         const columnsCreated: string[] = [];
@@ -611,6 +611,11 @@ export async function processExcelImportWithAI(params: {
 
         await userSettingsStorage.updateFieldMapping(userId, newMapping);
 
+        // Get current row count to determine starting ID
+        const { readPropertiesWithMapping } = await import("./google-oauth");
+        const existingProperties = await readPropertiesWithMapping(accessToken, spreadsheetId, newMapping);
+        let nextId = existingProperties.length + 1;
+
         // Import data row by row
         let recordsAdded = 0;
         const errors: string[] = [];
@@ -620,6 +625,7 @@ export async function processExcelImportWithAI(params: {
           
           try {
             const propertyData: any = {
+              id: String(nextId), // Set ID directly here instead of in writePropertyWithMapping
               customFields: {},
               ...(plan.defaultValues || {}),
             };
@@ -636,8 +642,10 @@ export async function processExcelImportWithAI(params: {
               }
             }
 
-            await writePropertyWithMapping(accessToken, spreadsheetId, newMapping, propertyData);
+            // Use direct write without ID lookup
+            await writePropertyDirectWithMapping(accessToken, spreadsheetId, newMapping, propertyData);
             recordsAdded++;
+            nextId++; // Increment for next row
           } catch (error: any) {
             errors.push(`Строка ${i + 1}: ${error.message}`);
           }

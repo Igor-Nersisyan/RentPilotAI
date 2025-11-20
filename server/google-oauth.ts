@@ -299,6 +299,72 @@ export async function readPropertiesWithMapping(
 }
 
 /**
+ * Write a new property to Google Sheets with dynamic field mapping (direct write with ID already set)
+ */
+export async function writePropertyDirectWithMapping(
+  accessToken: string,
+  spreadsheetId: string,
+  fieldMapping: FieldMapping,
+  property: SheetProperty
+): Promise<void> {
+  const sheets = await getSheetsClient(accessToken);
+
+  // Read headers to determine column order
+  const headersResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: "A1:Z1",
+  });
+
+  const headers: string[] = headersResponse.data.values?.[0] || [];
+
+  // Create reverse mapping: canonical field -> column index
+  const canonicalToIndex: Record<string, number> = {};
+  Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
+    const index = headers.findIndex((h) => h === sheetHeader);
+    if (index !== -1) {
+      canonicalToIndex[canonicalField] = index;
+    }
+  });
+
+  // Create row array matching column order
+  const row: any[] = new Array(headers.length).fill("");
+
+  // Set values based on mapping
+  const setValueAt = (field: string, value: any) => {
+    const colIndex = canonicalToIndex[field];
+    if (colIndex !== undefined) {
+      row[colIndex] = value;
+    }
+  };
+
+  setValueAt("id", property.id);
+  setValueAt("address", property.address || "");
+  setValueAt("tenant", property.tenant || "");
+  setValueAt("contractDate", property.contractDate || "");
+  setValueAt("rentAmount", property.rentAmount || 0);
+  setValueAt("paymentDueDate", property.paymentDueDate || "");
+  setValueAt("paymentStatus", property.paymentStatus || "pending");
+  setValueAt("lastPaymentDate", property.lastPaymentDate || "");
+  setValueAt("notes", property.notes || "");
+
+  // Set custom fields
+  if (property.customFields) {
+    Object.entries(property.customFields).forEach(([customFieldName, value]) => {
+      setValueAt(`custom_${customFieldName}`, value);
+    });
+  }
+
+  await sheets.spreadsheets.values.append({
+    spreadsheetId,
+    range: "A:Z",
+    valueInputOption: "RAW",
+    requestBody: { values: [row] },
+  });
+
+  // Note: Don't clear cache on each write during bulk import - will be cleared at the end
+}
+
+/**
  * Write a new property to Google Sheets with dynamic field mapping
  */
 export async function writePropertyWithMapping(
