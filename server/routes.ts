@@ -1136,7 +1136,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: error || "Invalid field mapping" });
       }
 
-      // Process with AI vision
+      // Check if file is Excel
+      const isExcel = req.file.mimetype === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+                      req.file.mimetype === "application/vnd.ms-excel";
+
+      if (isExcel) {
+        // For Excel files, return error for now - need XLSX parsing library
+        const result: DocumentProcessingResult = {
+          success: false,
+          message: "",
+          error: "Обработка Excel файлов временно недоступна. Используйте изображения или PDF.",
+        };
+        return res.json(result);
+      }
+
+      // Process with AI vision (for images and PDFs)
       const aiResult = await processDocumentWithAI(req.file.buffer);
 
       if (aiResult.documentType === "payment_receipt" && aiResult.data) {
