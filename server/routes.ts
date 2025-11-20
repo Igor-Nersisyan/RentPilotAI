@@ -1021,8 +1021,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Address is required" });
       }
 
+      // Clean address: remove postal code, "Россия", region suffixes
+      let cleanedAddress = address
+        .replace(/,?\s*Россия\s*/gi, '') // Remove "Россия"
+        .replace(/,?\s*\d{6}\s*$/gi, '') // Remove 6-digit postal code at end
+        .replace(/,?\s*[А-Яа-я\s]+\s+обл\.?\s*/gi, (match) => {
+          // Remove region suffixes like "Новосибирская обл."
+          // But keep city names that might contain "обл"
+          const parts = match.split(',');
+          return parts.length > 1 ? ',' : '';
+        })
+        .replace(/,?\s*[А-Яа-я\s]+\s+край\s*/gi, '') // Remove "край"
+        .trim();
+
+      console.log(`[Geocode] Original: "${address}" → Cleaned: "${cleanedAddress}"`);
+
       // Try exact address first
-      let encodedAddress = encodeURIComponent(address + ", Россия");
+      let encodedAddress = encodeURIComponent(cleanedAddress + ", Россия");
       let nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
       
       let response = await fetch(nominatimUrl, {

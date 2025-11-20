@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Table,
   TableBody,
@@ -124,6 +125,15 @@ export default function PropertiesPage() {
           Обновить
         </Button>
       </div>
+
+      <Alert data-testid="alert-address-format">
+        <Info className="h-4 w-4" />
+        <AlertDescription>
+          <strong>Формат адресов для отображения на карте:</strong> Используйте формат{" "}
+          <code className="text-sm bg-muted px-1 py-0.5 rounded">ул. Название, номер дома, Город</code>
+          {" "}(например: "ул. Вертковская, 20, Новосибирск"). Индекс и область указывать не обязательно — система автоматически их удалит.
+        </AlertDescription>
+      </Alert>
 
       <Card>
         <CardHeader>
