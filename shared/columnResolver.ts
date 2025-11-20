@@ -183,9 +183,13 @@ export function smartMapExcelColumns(
     // Only preserve if:
     // 1. It's a custom field
     // 2. The column name is not in the new Excel import
+    // 3. The column name doesn't match any standard field synonym
+    const isStandardField = findCanonicalField(oldCol) !== null;
+    
     if (typeof canonicalField === 'string' && 
         canonicalField.startsWith('custom_') && 
-        !fieldMapping[oldCol]) {
+        !fieldMapping[oldCol] &&
+        !isStandardField) {
       fieldMapping[oldCol] = canonicalField;
       console.log(`[Smart Mapping] "${oldCol}" → ${canonicalField} (preserved custom)`);
     }
