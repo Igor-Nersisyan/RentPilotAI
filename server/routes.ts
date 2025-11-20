@@ -636,12 +636,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // 1. Транскрибируем аудио в текст через AssemblyAI
       console.log(`[Voice] 🎤 Starting transcription...`);
-      const transcriptionPromise = transcribeAudio(req.file.buffer, "ru");
-      const timeoutPromise = new Promise<never>((_, reject) => 
-        setTimeout(() => reject(new Error("Превышен таймаут транскрипции (90 сек)")), 90000)
-      );
-      
-      const transcribedText = await Promise.race([transcriptionPromise, timeoutPromise]);
+      const transcribedText = await transcribeAudio(req.file.buffer, "ru");
       console.log(`[Voice] ✅ Transcription completed in ${Date.now() - requestStartTime}ms:`, transcribedText.substring(0, 100));
 
       // 2. Обрабатываем текст через OpenAI как обычный текстовый ввод
