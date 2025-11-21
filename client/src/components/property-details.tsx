@@ -1,10 +1,19 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Calendar, Home, Users, DollarSign, FileText, Phone, Check, Clock, AlertCircle } from "lucide-react";
+import { Calendar, Home, Users, DollarSign, FileText, Check, Clock, AlertCircle } from "lucide-react";
 import { convertCurrency } from "@/lib/currency-converter";
-import { formatDate } from "@/lib/date-utils";
 import type { Property } from "@shared/schema";
+
+const formatDate = (dateString: string) => {
+  if (!dateString) return "—";
+  try {
+    const date = new Date(dateString);
+    return date.toLocaleDateString("ru-RU", { year: "numeric", month: "long", day: "numeric" });
+  } catch {
+    return dateString;
+  }
+};
 
 interface PropertyDetailsProps {
   property: Property | null;
