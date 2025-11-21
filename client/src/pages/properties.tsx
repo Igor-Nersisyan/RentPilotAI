@@ -64,8 +64,6 @@ interface CustomField {
   type: "text" | "number" | "date";
 }
 
-const DEMO_USER_ID = "demo-user";
-
 export default function PropertiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);

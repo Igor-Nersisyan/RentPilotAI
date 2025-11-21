@@ -9,8 +9,6 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Plus, Trash2, List } from "lucide-react";
 
-const DEMO_USER_ID = "demo-user";
-
 interface CustomField {
   name: string;
   type: "text" | "number" | "date";
