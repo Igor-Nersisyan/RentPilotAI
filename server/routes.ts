@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
@@ -2042,11 +2043,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user settings
   app.get("/api/user-settings", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
-      const settings = await storage.getOrCreateUserSettings(userId); // Use `storage` alias
+      let userId = req.session.userId;
+      
+      // Create new session for new users
+      if (!userId) {
+        userId = "user_" + randomUUID();
+        req.session.userId = userId;
+      }
+      
+      const settings = await storage.getOrCreateUserSettings(userId);
       res.json(settings);
     } catch (error: any) {
       console.error("Error getting user settings:", error);
