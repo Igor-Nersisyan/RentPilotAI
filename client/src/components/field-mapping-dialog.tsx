@@ -24,7 +24,6 @@ import { Loader2, Sparkles, Plus, X } from "lucide-react";
 interface FieldMappingDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  userId: string;
   spreadsheetId: string;
 }
 
@@ -48,7 +47,6 @@ const getHeaderOptions = (headers: string[]) => [
 export function FieldMappingDialog({
   open,
   onOpenChange,
-  userId,
   spreadsheetId,
 }: FieldMappingDialogProps) {
   const { toast } = useToast();
@@ -65,7 +63,7 @@ export function FieldMappingDialog({
     isLoading: isLoadingSettings,
     isSuccess: isSettingsSuccess,
   } = useQuery({
-    queryKey: ["/api/user-settings", userId],
+    queryKey: ["/api/user-settings"],
     enabled: open,
   });
 
@@ -75,7 +73,7 @@ export function FieldMappingDialog({
     isLoading: isLoadingHeaders,
     isSuccess: isHeadersSuccess,
   } = useQuery<{ headers: string[] }>({
-    queryKey: [`/api/google-sheets/headers/${userId}/${spreadsheetId}`],
+    queryKey: [`/api/google-sheets/headers/${spreadsheetId}`],
     enabled: open && !!spreadsheetId,
   });
 
@@ -188,12 +186,12 @@ export function FieldMappingDialog({
     mutationFn: async (fieldMapping: Record<string, string>) => {
       return apiRequest(
         "POST",
-        `/api/user-settings/${userId}/field-mapping`,
+        `/api/user-settings/field-mapping`,
         { fieldMapping }
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", userId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       toast({
         title: "Сохранено",
         description: "Маппинг полей успешно настроен",

@@ -83,14 +83,14 @@ export default function PropertiesPage() {
   });
 
   const { data: userSettings } = useQuery({
-    queryKey: ["/api/user-settings", DEMO_USER_ID],
+    queryKey: ["/api/user-settings"],
   });
 
   const customFields = (userSettings as any)?.customFields || [];
 
   const deleteMutation = useMutation({
     mutationFn: async (propertyId: string) => {
-      const response = await fetch(`/api/properties/${propertyId}?userId=demo-user`, {
+      const response = await fetch(`/api/properties/${propertyId}`, {
         method: "DELETE",
       });
       
@@ -123,7 +123,7 @@ export default function PropertiesPage() {
   const addColumnMutation = useMutation({
     mutationFn: async (field: CustomField) => {
       const updatedFields = [...customFields, field];
-      const response = await fetch(`/api/custom-fields/${DEMO_USER_ID}`, {
+      const response = await fetch(`/api/custom-fields`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ customFields: updatedFields }),
@@ -137,7 +137,7 @@ export default function PropertiesPage() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       setNewColumnName("");
       setNewColumnType("text");
@@ -159,7 +159,7 @@ export default function PropertiesPage() {
   const removeColumnMutation = useMutation({
     mutationFn: async (fieldName: string) => {
       const updatedFields = customFields.filter((f: CustomField) => f.name !== fieldName);
-      const response = await fetch(`/api/custom-fields/${DEMO_USER_ID}`, {
+      const response = await fetch(`/api/custom-fields`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ customFields: updatedFields }),
@@ -173,7 +173,7 @@ export default function PropertiesPage() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       toast({
         title: "Колонка удалена",
@@ -191,7 +191,7 @@ export default function PropertiesPage() {
 
   const clearAllMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch(`/api/properties/clear-all?userId=demo-user`, {
+      const response = await fetch(`/api/properties/clear-all`, {
         method: "POST",
       });
       
