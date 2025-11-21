@@ -116,12 +116,11 @@ export default function PropertiesPage() {
     date: true,
     notes: true,
   };
-  const loadedVisibleColumns = (appSettings as any)?.columnVisibility || defaultVisibleColumns;
-
   // Sync loaded columns to local state
   useEffect(() => {
+    const loadedVisibleColumns = (appSettings as any)?.columnVisibility || defaultVisibleColumns;
     setColumnVisibility(loadedVisibleColumns);
-  }, [loadedVisibleColumns]);
+  }, [appSettings]);
 
   // Calculate days until payment due
   const getDaysUntilDue = (dueDate: string): number => {
