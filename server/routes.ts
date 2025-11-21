@@ -7,7 +7,7 @@ import {
   processDocumentWithAI
 } from "./openai-client";
 import { transcribeAudio } from "./assemblyai-client";
-import { userSettingsStorage } from "./storage";
+import { userSettingsStorage, appSettingsStorage } from "./storage";
 import {
   getAuthUrl,
   getTokensFromCode,

@@ -15,6 +15,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Download, Bell, Calendar, DollarSign, Sheet, Save } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { exportToCSV, exportToJSON, exportToHTML } from "@/lib/export-utils";
+import type { Property } from "@shared/schema";
 
 export default function Settings() {
   const { toast } = useToast();
@@ -25,6 +27,10 @@ export default function Settings() {
 
   const { data: appSettings } = useQuery({
     queryKey: ["/api/app-settings"],
+  });
+
+  const { data: properties = [] } = useQuery<Property[]>({
+    queryKey: ["/api/properties"],
   });
 
   const [currency, setCurrency] = useState("RUB");
@@ -209,6 +215,12 @@ export default function Settings() {
             variant="outline" 
             className="w-full justify-start gap-2"
             data-testid="button-export-pdf"
+            onClick={() => {
+              toast({
+                title: "Информация",
+                description: "Экспорт в PDF будет добавлен в следующей версии",
+              });
+            }}
           >
             <Download className="h-4 w-4" />
             Экспортировать в PDF
@@ -217,6 +229,17 @@ export default function Settings() {
             variant="outline" 
             className="w-full justify-start gap-2"
             data-testid="button-export-excel"
+            onClick={() => {
+              exportToJSON({ 
+                properties: properties || [], 
+                format: "json",
+                filename: `properties_${new Date().toISOString().split('T')[0]}`
+              });
+              toast({
+                title: "Экспорт завершён",
+                description: "Данные скачаны в формате Excel JSON",
+              });
+            }}
           >
             <Download className="h-4 w-4" />
             Экспортировать в Excel
@@ -225,6 +248,17 @@ export default function Settings() {
             variant="outline" 
             className="w-full justify-start gap-2"
             data-testid="button-export-csv"
+            onClick={() => {
+              exportToCSV({ 
+                properties: properties || [], 
+                format: "csv",
+                filename: `properties_${new Date().toISOString().split('T')[0]}`
+              });
+              toast({
+                title: "Экспорт завершён",
+                description: "Данные скачаны в формате CSV",
+              });
+            }}
           >
             <Download className="h-4 w-4" />
             Экспортировать в CSV
