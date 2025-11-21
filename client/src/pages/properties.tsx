@@ -671,12 +671,13 @@ export default function PropertiesPage() {
             <Button
               onClick={async () => {
                 try {
+                  const today = new Date().toISOString().split('T')[0];
                   const pendingProps = properties.filter(p => p.paymentStatus === "pending");
                   for (const prop of pendingProps) {
                     await fetch(`/api/properties/${prop.id}`, {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ ...prop, paymentStatus: "paid" }),
+                      body: JSON.stringify({ ...prop, paymentStatus: "paid", lastPaymentDate: today }),
                     });
                   }
                   queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
@@ -952,7 +953,8 @@ export default function PropertiesPage() {
                               variant="ghost"
                               onClick={async () => {
                                 try {
-                                  const updated = { ...property, paymentStatus: "paid" as const };
+                                  const today = new Date().toISOString().split('T')[0];
+                                  const updated = { ...property, paymentStatus: "paid" as const, lastPaymentDate: today };
                                   const response = await fetch(`/api/properties/${property.id}`, {
                                     method: "PATCH",
                                     headers: { "Content-Type": "application/json" },
@@ -963,7 +965,7 @@ export default function PropertiesPage() {
                                     queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
                                     toast({
                                       title: "Платёж отмечен",
-                                      description: "Статус обновлён на оплачено",
+                                      description: "Статус обновлён на оплачено, дата установлена на сегодня",
                                     });
                                   }
                                 } catch (error: any) {
@@ -976,7 +978,7 @@ export default function PropertiesPage() {
                               }}
                               className="text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-950"
                               data-testid={`button-mark-paid-${property.id}`}
-                              title="Отметить как оплачено"
+                              title="Отметить как оплачено (дата - сегодня)"
                             >
                               <CheckCircle2 className="h-4 w-4" />
                             </Button>
