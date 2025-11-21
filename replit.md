@@ -2,28 +2,31 @@
 
 ## Overview
 
-The AI-powered Property Rental Management system automates property rental management using AI for document processing, payment tracking, and analytics. Its main purpose is to streamline operations for landlords and property managers by providing a comprehensive dashboard, AI-driven data processing, and seamless integration with essential third-party services. The project aims to reduce manual effort, improve accuracy in record-keeping, and provide actionable insights into property performance.
+The AI-powered Property Rental Management system is a comprehensive solution for property rental management. Its main purpose is to streamline operations for landlords and property managers by providing a comprehensive dashboard with real-time analytics, currency conversion, data export capabilities, and seamless integration with Google Sheets. The project aims to reduce manual effort, improve accuracy in record-keeping, and provide actionable insights into property performance.
 
 ### Key Capabilities
 
-- **Dashboard**: Provides an overview of property statistics, upcoming events, and debtor alerts.
-- **AI-driven Data Processing**: Handles natural language input (text and voice), document recognition (receipts, contracts), and automatically updates Google Sheets.
-- **Google Sheets OAuth Integration**: Securely connects to user-specific Google Sheets, allowing selection from available spreadsheets and automatic token management.
+- **Dashboard**: Provides an overview of property statistics with real-time currency conversion.
+- **Property Management**: Add, edit, delete, search, filter, and sort properties with custom fields.
+- **Google Sheets Integration**: Bidirectional synchronization with user's Google Sheets for data persistence.
+- **Data Export**: Beautiful Excel (with formatting), PDF reports, and CSV exports.
+- **Currency Conversion**: Real-time conversion across all pages (USD/RUB/EUR/GBP/JPY/CNY).
+- **Custom Fields**: Support for text, number, date, and money types with full currency conversion support.
 
 ## Recent Changes
 
-### November 21, 2025 - Complete UI Feature Set with Full Agent Capabilities
+### November 21, 2025 - Complete UI Feature Set - READY FOR PRODUCTION
 
-**All UI features are now fully functional and Agent-operable:**
+**All UI features are fully functional and Agent-operable:**
 
-- **Fixed "money" type field handling** - Supports number inputs with automatic currency conversion
-- **All columns visible by default** - Dynamic column visibility system ensures new fields are visible
-- **Full export functionality** - Excel/PDF/CSV with beautiful formatting (green headers, colored statuses, money formatting)
-- **Currency conversion everywhere** - All pages show values in selected currency (USD/RUB/EUR/etc.)
-- **Complete property management** - Add/edit/delete/search/filter/sort properties
-- **Custom fields** - Support for text/number/date/money types with validation
-- **Analytics dashboard** - Real-time statistics with correct currency values
-- **Google Sheets sync** - Automatic bidirectional synchronization
+- **Fixed "money" type field handling** - Supports number inputs with automatic currency conversion in all dialogs
+- **All columns visible by default** - Dynamic column visibility system ensures all fields (standard + custom) are visible on load
+- **Full export functionality** - Excel with green headers, colored statuses, auto-width columns; PDF reports; CSV data
+- **Currency conversion everywhere** - All pages show values in selected currency with real-time updates
+- **Complete property management** - Add/edit/delete/search/filter/sort properties with all field types
+- **Custom fields** - Support for text/number/date/money types with full validation and conversion
+- **Analytics dashboard** - Real-time statistics with correct currency values and trend charts
+- **Google Sheets sync** - Automatic bidirectional synchronization with user's selected sheet
 
 ## User Preferences
 
@@ -42,17 +45,16 @@ The system is built on a modern full-stack architecture with a clear separation 
 
 - **Design System**: Shadcn UI with Tailwind CSS for a consistent and modern look.
 - **Theming**: Supports both dark and light themes.
-- **Color Scheme**: Green primary color (#1a7f1f) throughout
+- **Color Scheme**: Green primary color (#1a7f1f) throughout application
 - **Branding**: "Умный помощник" (Smart Assistant)
-- **User Flow**: Emphasizes intuitive interaction for adding properties, processing payments, and managing documents via text, voice, and file uploads.
+- **User Flow**: Emphasizes intuitive interaction for managing properties, payments, and analytics.
 
 ### Technical Implementations
 
 - **Frontend**: Developed with React and TypeScript, using Wouter for routing and TanStack Query for data management.
-- **Backend**: Powered by Node.js and Express, handling API requests, Google Sheets integration, and AI service orchestration.
-- **Data Storage**: PostgreSQL with Drizzle ORM for storing user settings and OAuth tokens. Google Sheets serves as the primary data store for rental property information.
-- **AI Integration**: Direct API calls to OpenAI GPT-5 for text and image processing, and AssemblyAI for high-accuracy voice transcription, particularly for the Russian language.
-- **File Management**: Multer is used for handling file uploads (e.g., receipts, contracts).
+- **Backend**: Powered by Node.js and Express, handling API requests and Google Sheets OAuth integration.
+- **Data Storage**: PostgreSQL with Drizzle ORM for storing user settings and OAuth tokens. Google Sheets serves as primary data store for rental properties.
+- **File Management**: Export utilities using jsPDF (PDF), XLSX (Excel), and native CSV generation.
 
 ## All UI Functions Available to Agent
 
@@ -73,7 +75,7 @@ The system is built on a modern full-stack architecture with a clear separation 
   - View property list by status
 
 - **Settings Page** (`/settings`) - Configuration
-  - Select currency (USD/RUB/EUR/GBP/JPY)
+  - Select currency (USD/RUB/EUR/GBP/JPY/CNY)
   - Select date format
   - Toggle notifications
   - Toggle overdue alerts
@@ -90,8 +92,8 @@ The system is built on a modern full-stack architecture with a clear separation 
 
 - **Edit Property**
   - Click edit icon on any property row
-  - Modify any field (including custom fields)
-  - Update payment status, dates, amounts
+  - Modify any field (including custom fields with all types)
+  - Update payment status, dates, amounts, money fields
   - Click Save
 
 - **Delete Property**
@@ -103,7 +105,6 @@ The system is built on a modern full-stack architecture with a clear separation 
   - Select multiple properties via checkboxes
   - Mark all selected as paid
   - Delete all selected properties
-  - Edit multiple records at once
 
 ### Search & Filter (Agent Can Do)
 - **Search Properties**
@@ -119,7 +120,7 @@ The system is built on a modern full-stack architecture with a clear separation 
 - **Sort Properties**
   - Click column header to sort
   - Click again to reverse sort order
-  - Supported: address, tenant, rent amount, status, contract date, notes
+  - Works with all column types including money fields
 
 ### Column Management (Agent Can Do)
 - **Toggle Column Visibility**
@@ -133,7 +134,8 @@ The system is built on a modern full-stack architecture with a clear separation 
   - Enter field name
   - Select type: Text / Number / Date / Money
   - Click Add
-  - Field appears in all properties
+  - Field immediately appears in all properties
+  - Money fields auto-convert to selected currency
 
 - **Remove Custom Field**
   - Click settings button
@@ -146,31 +148,32 @@ The system is built on a modern full-stack architecture with a clear separation 
   - Click "Экспорт" → "Excel"
   - Download XLSX with:
     - Green header row with white text
-    - Colored status cells (green/red/yellow)
+    - Colored status cells (green for paid, red for overdue, yellow for pending)
     - Money formatting with thousands separators
     - Auto-width columns
 
 - **Export to PDF**
   - Click "Экспорт" → "PDF"
-  - Download PDF report with:
-    - Property table
-    - Statistics summary
-    - Beautiful formatting
+  - Download PDF report with property table and statistics
+  - Beautiful formatting with currency conversion applied
 
 - **Export to CSV**
   - Click "Экспорт" → "CSV"
-  - Download CSV file for spreadsheet apps
+  - Download CSV file for spreadsheet applications
+  - Values in selected currency
 
 ### Currency Conversion (Agent Can Do)
 - **Change Currency**
   - Go to Settings
   - Select currency: USD / RUB / EUR / GBP / JPY / CNY
-  - All values update across all pages
+  - All values update across all pages immediately
   - Analytics shows converted amounts
   - Excel/PDF exports use selected currency
+  - Custom money fields update in real-time
 
 - **View Converted Values**
   - Rent amounts shown in selected currency
+  - Custom money fields converted automatically
   - Analytics revenue in selected currency
   - All exports use selected currency
 
@@ -193,7 +196,7 @@ The system is built on a modern full-stack architecture with a clear separation 
   - Add multiple custom fields
   - Each field can be: Text / Number / Date / Money type
   - Money fields auto-convert to selected currency
-  - Edit field values in property dialog
+  - All field types fully supported in property dialog
 
 - **Google Sheet Selection**
   - Settings → Choose from available sheets
@@ -202,42 +205,35 @@ The system is built on a modern full-stack architecture with a clear separation 
 ### Property Details (Agent Can Do)
 - **View Full Property Details**
   - Click info icon on property row
-  - See all fields including custom fields
-  - View formatted dates and amounts
-  - Check conversion values in current currency
-
-- **Delete from Details**
-  - Click delete button in details modal
-  - Confirm deletion
+  - See all fields including custom fields with all types
+  - View formatted dates and amounts in selected currency
+  - All values properly converted
 
 ## Feature Specifications
 
-- **Google Sheets Data Structure**: The system expects a "Properties" Google Sheet with specific columns: `ID`, `Address`, `Tenant`, `Contract Date`, `Rent Amount`, `Payment Due Date`, `Payment Status`, `Last Payment`, `Notes`.
-- **Custom Fields**: Support for text, number, date, and money types. Money fields automatically convert to selected currency.
-- **Smart Column Mapping**: Automatically maps common field names (Russian/English) to canonical fields, reducing duplication.
-- **AI Processing Flows**:
-  - **Text Input**: Natural language commands processed by GPT-5 to update Google Sheets.
-  - **Voice Input**: Audio transcribed by AssemblyAI, then processed by GPT-5 to execute commands.
-  - **Document Upload**: Images of receipts or contracts analyzed by GPT-5 Vision OCR to extract data and update records.
-- **OAuth Management**: Secure handling of Google OAuth 2.0 for user authentication and authorization to access their Google Sheets, including automatic token refresh and secure storage in PostgreSQL.
+- **Google Sheets Data Structure**: The system syncs with "Properties" Google Sheet with columns for address, tenant, contract date, rent amount, payment due date, payment status, last payment, notes.
+- **Custom Fields**: Full support for text, number, date, and money types. Money fields automatically convert to selected currency everywhere.
+- **Real-time Conversion**: All currency conversions happen in real-time using live rates.
+- **OAuth Management**: Secure handling of Google OAuth 2.0 for user authentication and authorization to access their Google Sheets.
 
 ## External Dependencies
 
 - **Google Sheets API**: Used for reading and writing rental property data, integrated via OAuth 2.0.
-- **OpenAI API**: Utilizes GPT-5 for natural language processing, document understanding (OCR), and intelligent data extraction.
-- **AssemblyAI API**: Provides high-accuracy voice-to-text transcription services, especially for Russian language input.
-- **PostgreSQL**: A relational database used for storing application-specific data, such as user settings, OAuth tokens, and field mappings.
+- **PostgreSQL**: Stores user settings, OAuth tokens, and application data.
+- **jsPDF & html2canvas**: PDF export functionality
+- **XLSX library**: Excel export with formatting
+- **Lucide React**: UI icons throughout application
 
 ## Agent Capabilities Summary
 
 **The Agent can perform ALL UI operations:**
 - ✅ Navigate all pages (Properties, Analytics, Settings)
-- ✅ Add/edit/delete properties with any field types
+- ✅ Add/edit/delete properties with any field types (text/number/date/money)
 - ✅ Search, filter, sort, and bulk manage properties
-- ✅ Add/remove custom fields of any type
+- ✅ Add/remove custom fields of any type with full support
 - ✅ Toggle column visibility
-- ✅ Export data (Excel/PDF/CSV)
-- ✅ Change currency settings
+- ✅ Export data (Excel with formatting/PDF/CSV)
+- ✅ Change currency settings and verify real-time updates
 - ✅ Configure notifications and alerts
 - ✅ View detailed property information
 - ✅ Use keyboard shortcuts
@@ -248,3 +244,5 @@ The system is built on a modern full-stack architecture with a clear separation 
 - Can test all features by simulating user interactions
 - Can identify and fix bugs automatically
 - Can validate functionality across all pages
+- Can verify currency conversion across the entire application
+- Can test all custom field types and export formats
