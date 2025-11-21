@@ -1,14 +1,19 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Building2, DollarSign, Users, AlertCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { convertCurrency } from "@/lib/currency-converter";
 import type { DashboardStats } from "@shared/schema";
 
 interface StatsCardsProps {
   stats: DashboardStats | undefined;
   isLoading: boolean;
+  currency?: string;
 }
 
-export function StatsCards({ stats, isLoading }: StatsCardsProps) {
+export function StatsCards({ stats, isLoading, currency = "RUB" }: StatsCardsProps) {
+  const convertedRevenue = convertCurrency(stats?.totalRevenue ?? 0, "RUB", currency);
+  const currencySymbol = { RUB: "₽", USD: "$", EUR: "€", KZT: "₸" }[currency] || currency;
+
   const cards = [
     {
       title: "Всего объектов",
@@ -20,7 +25,7 @@ export function StatsCards({ stats, isLoading }: StatsCardsProps) {
     },
     {
       title: "Общий доход",
-      value: `${(stats?.totalRevenue ?? 0).toLocaleString()} ₽`,
+      value: `${convertedRevenue.toLocaleString()} ${currencySymbol}`,
       icon: DollarSign,
       testId: "stat-total-revenue",
       bgColor: "bg-emerald-100 dark:bg-emerald-950",

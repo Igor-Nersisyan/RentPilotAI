@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash } from "lucide-react";
+import { convertCurrency } from "@/lib/currency-converter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -84,7 +85,12 @@ export default function PropertiesPage() {
     queryKey: ["/api/user-settings"],
   });
 
+  const { data: appSettings } = useQuery({
+    queryKey: ["/api/app-settings"],
+  });
+
   const customFields = (userSettings as any)?.customFields || [];
+  const currentCurrency = (appSettings as any)?.currency || "RUB";
 
   const deleteMutation = useMutation({
     mutationFn: async (propertyId: string) => {
@@ -295,11 +301,13 @@ export default function PropertiesPage() {
   };
 
   const formatCurrency = (amount: number) => {
+    const convertedAmount = convertCurrency(amount, "RUB", currentCurrency);
+    const currencyCode = currentCurrency;
     return new Intl.NumberFormat("ru-RU", {
       style: "currency",
-      currency: "RUB",
+      currency: currencyCode,
       minimumFractionDigits: 0,
-    }).format(amount);
+    }).format(convertedAmount);
   };
 
   const formatDate = (dateString: string) => {

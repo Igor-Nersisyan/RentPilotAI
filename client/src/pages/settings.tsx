@@ -269,6 +269,51 @@ export default function Settings() {
         </CardContent>
       </Card>
 
+      {/* Column Configurator */}
+      <Card className="hover-elevate transition-all-smooth">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-100 dark:bg-cyan-950">
+              <Sheet className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />
+            </div>
+            <div>
+              <CardTitle>Видимые колонки таблицы</CardTitle>
+              <CardDescription>Выберите какие колонки показывать в таблице объектов</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xs text-muted-foreground mb-3">Основные колонки:</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="col-address" defaultChecked className="rounded" data-testid="checkbox-col-address" />
+              <Label htmlFor="col-address" className="text-sm cursor-pointer">Адрес</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="col-tenant" defaultChecked className="rounded" data-testid="checkbox-col-tenant" />
+              <Label htmlFor="col-tenant" className="text-sm cursor-pointer">Арендатор</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="col-rent" defaultChecked className="rounded" data-testid="checkbox-col-rent" />
+              <Label htmlFor="col-rent" className="text-sm cursor-pointer">Аренда</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="col-status" defaultChecked className="rounded" data-testid="checkbox-col-status" />
+              <Label htmlFor="col-status" className="text-sm cursor-pointer">Статус</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="col-date" defaultChecked className="rounded" data-testid="checkbox-col-date" />
+              <Label htmlFor="col-date" className="text-sm cursor-pointer">Дата договора</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="col-notes" defaultChecked className="rounded" data-testid="checkbox-col-notes" />
+              <Label htmlFor="col-notes" className="text-sm cursor-pointer">Примечания</Label>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground mt-4">Примечание: Эти настройки будут сохранены с остальными параметрами приложения</p>
+        </CardContent>
+      </Card>
+
       {/* Account Info */}
       <Card className="border-dashed hover-elevate transition-all-smooth">
         <CardHeader>

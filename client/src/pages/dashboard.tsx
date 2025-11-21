@@ -25,6 +25,12 @@ export default function Dashboard() {
     queryKey: ["/api/debtors"],
   });
 
+  const { data: appSettings } = useQuery({
+    queryKey: ["/api/app-settings"],
+  });
+
+  const currentCurrency = (appSettings as any)?.currency || "RUB";
+
   const handleRefresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] }),
@@ -62,11 +68,11 @@ export default function Dashboard() {
         <GoogleSheetsConnect />
       </div>
 
-      <StatsCards stats={stats} isLoading={statsLoading} />
+      <StatsCards stats={stats} isLoading={statsLoading} currency={currentCurrency} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <UpcomingEvents events={events} isLoading={eventsLoading} />
-        <DebtorsList debtors={debtors} isLoading={debtorsLoading} />
+        <DebtorsList debtors={debtors} isLoading={debtorsLoading} currency={currentCurrency} />
       </div>
 
       <div className="flex justify-center py-8">

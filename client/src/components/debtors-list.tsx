@@ -3,14 +3,18 @@ import { Badge } from "@/components/ui/badge";
 import { AlertCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { convertCurrency } from "@/lib/currency-converter";
 import type { Debtor } from "@shared/schema";
 
 interface DebtorsListProps {
   debtors: Debtor[] | undefined;
   isLoading: boolean;
+  currency?: string;
 }
 
-export function DebtorsList({ debtors, isLoading }: DebtorsListProps) {
+export function DebtorsList({ debtors, isLoading, currency = "RUB" }: DebtorsListProps) {
+  const currencySymbol = { RUB: "₽", USD: "$", EUR: "€", KZT: "₸" }[currency] || currency;
+
   return (
     <Card>
       <CardHeader>
@@ -52,7 +56,7 @@ export function DebtorsList({ debtors, isLoading }: DebtorsListProps) {
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <span className="text-lg font-bold tabular-nums text-destructive">
-                        {debtor.amountOwed.toLocaleString()} ₽
+                        {convertCurrency(debtor.amountOwed, "RUB", currency).toLocaleString()} {currencySymbol}
                       </span>
                       <Badge variant="destructive" className="text-xs">
                         {debtor.daysOverdue} дн. просрочки
