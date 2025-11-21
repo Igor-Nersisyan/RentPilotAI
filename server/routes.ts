@@ -1073,7 +1073,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         if (action.action === "query") {
-          return `Запрос обработан: ${action.data?.query || message}`;
+          // For queries, ask OpenAI to provide actual answer based on table data
+          const { processQueryWithAI } = await import("./openai-client");
+          const answer = await processQueryWithAI(action.data?.query || message, properties);
+          return answer || `Запрос обработан: ${action.data?.query || message}`;
         }
 
         throw new Error(`Неизвестное действие: "${action.action}"`);

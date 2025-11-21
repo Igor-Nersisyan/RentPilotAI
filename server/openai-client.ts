@@ -773,6 +773,48 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
 }
 
 // Analyze Google Sheets headers and suggest field mapping
+export async function processQueryWithAI(
+  query: string,
+  properties: Array<any>
+): Promise<string> {
+  if (!OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY не настроен");
+  }
+
+  try {
+    // Format table data for context
+    const tableContext = properties && properties.length > 0
+      ? `Текущие объекты в таблице:\n${properties.map((p, i) =>
+          `${i + 1}. ${p.tenant} — ${p.address} (аренда: ${p.rentAmount}₽, статус: ${p.paymentStatus})`
+        ).join('\n')}`
+      : 'Таблица пуста';
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4.1",
+      messages: [
+        {
+          role: "system",
+          content: `Вы - помощник по управлению арендой недвижимости. Ответьте на вопрос пользователя, основываясь на данных таблицы ниже. Отвечайте кратко и по сути на русском языке.
+
+${tableContext}`
+        },
+        {
+          role: "user",
+          content: query
+        }
+      ],
+      temperature: 0.7,
+      max_tokens: 500,
+    });
+
+    const answer = response.choices?.[0]?.message?.content || "Не удалось получить ответ";
+    return answer;
+  } catch (error: any) {
+    console.error("[Query] Error:", error);
+    throw error;
+  }
+}
+
 export async function suggestFieldMapping(headers: string[]): Promise<Record<string, string>> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY не настроен");
