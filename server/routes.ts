@@ -1783,6 +1783,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // OAuth callback
   app.get("/api/google-sheets/callback", async (req, res) => {
+    // Prevent browser caching of OAuth callback to ensure fresh token data
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     try {
       const { code, state: stateUserId } = req.query;
       const sessionUserId = req.session.userId || "demo-user";
@@ -1890,6 +1894,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // List user's spreadsheets
   app.get("/api/google-sheets/list", async (req, res) => {
+    // Prevent caching of OAuth-dependent endpoints
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     try {
       const userId = req.session.userId || "demo-user";
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
@@ -2035,6 +2043,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Get user settings
   app.get("/api/user-settings", async (req, res) => {
+    // Prevent caching to ensure OAuth status is always current
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     try {
       const userId = req.session.userId || "demo-user";
       const settings = await storage.getOrCreateUserSettings(userId); // Use `storage` alias
