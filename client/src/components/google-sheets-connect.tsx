@@ -75,24 +75,22 @@ export function GoogleSheetsConnect() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      // Open Replit integrations page for manual authorization
-      window.open('https://replit.com/integrations', 'ReplitIntegrations');
-      
-      // Show instructions to user
-      return new Promise((resolve) => {
-        toast({
-          title: "Откройте Replit Integrations",
-          description: "Найдите Google Sheets и нажмите Connect. После авторизации вернитесь сюда.",
-        });
-        // Keep window open for 60 seconds, then check if authorized
-        setTimeout(() => {
-          fetch(`/api/google-sheets/verify`).then(r => r.json()).then(data => {
-            if (data.connected) {
-              resolve(data);
-            }
-          }).catch(() => {});
-        }, 3000);
+      // Google Sheets OAuth: User must first authorize in Replit Connectors
+      // Since this is development, we show the authorization instructions
+      toast({
+        title: "Требуется авторизация Google",
+        description: "Откройте Replit Settings → Integrations → Google Sheets → Connect и выполните авторизацию в аккаунте Google. Это займет 1-2 минуты.",
       });
+
+      // For now, just verify that the connection exists
+      const response = await fetch(`/api/google-sheets/verify`, { method: 'POST' });
+      const data = await response.json();
+      
+      if (!data.connected) {
+        throw new Error('Google Sheets не авторизован. Пожалуйста авторизуйте в Replit Settings.');
+      }
+      
+      return data;
     },
     onSuccess: () => {
       // Clear the user disconnect flag when they connect
