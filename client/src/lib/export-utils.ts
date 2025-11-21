@@ -79,16 +79,38 @@ export function exportToExcel(options: ExportOptions): void {
     new Set(properties.flatMap(p => Object.keys(p.customFields || {})))
   ).filter(f => visibleColumns?.[f] !== false);
 
-  const headers: string[] = [];
-  if (visibleColumns?.address !== false) headers.push("Адрес");
-  if (visibleColumns?.tenant !== false) headers.push("Арендатор");
-  if (visibleColumns?.date !== false) headers.push("Дата договора");
-  if (visibleColumns?.rent !== false) headers.push("Сумма аренды");
-  headers.push("Срок оплаты");
-  if (visibleColumns?.status !== false) headers.push("Статус");
-  headers.push("Последняя оплата");
-  if (visibleColumns?.notes !== false) headers.push("Примечания");
-  headers.push(...customFields);
+  const headerLabels: string[] = [];
+  const headerKeys: string[] = [];
+  if (visibleColumns?.address !== false) {
+    headerLabels.push("Адрес");
+    headerKeys.push("address");
+  }
+  if (visibleColumns?.tenant !== false) {
+    headerLabels.push("Арендатор");
+    headerKeys.push("tenant");
+  }
+  if (visibleColumns?.date !== false) {
+    headerLabels.push("Дата договора");
+    headerKeys.push("contractDate");
+  }
+  if (visibleColumns?.rent !== false) {
+    headerLabels.push("Сумма аренды");
+    headerKeys.push("rentAmount");
+  }
+  headerLabels.push("Срок оплаты");
+  headerKeys.push("paymentDueDate");
+  if (visibleColumns?.status !== false) {
+    headerLabels.push("Статус");
+    headerKeys.push("paymentStatus");
+  }
+  headerLabels.push("Последняя оплата");
+  headerKeys.push("lastPaymentDate");
+  if (visibleColumns?.notes !== false) {
+    headerLabels.push("Примечания");
+    headerKeys.push("notes");
+  }
+  headerLabels.push(...customFields);
+  headerKeys.push(...customFields);
 
   const rows = properties.map(p => {
     const row: any[] = [];
@@ -104,8 +126,74 @@ export function exportToExcel(options: ExportOptions): void {
     return row;
   });
 
-  const data = [headers, ...rows];
+  const data = [headerLabels, ...rows];
   const ws = XLSX.utils.aoa_to_sheet(data);
+  
+  // Format header row - зелёный фон, белый текст, жирный
+  const headerStyle = {
+    fill: { fgColor: { rgb: "FF1a7f1f" } },
+    font: { bold: true, color: { rgb: "FFFFFFFF" } },
+    alignment: { horizontal: "center", vertical: "center" },
+  };
+
+  for (let i = 0; i < headerLabels.length; i++) {
+    const cellRef = XLSX.utils.encode_cell({ r: 0, c: i });
+    ws[cellRef].fill = headerStyle.fill;
+    ws[cellRef].font = headerStyle.font;
+    ws[cellRef].alignment = headerStyle.alignment;
+  }
+
+  // Format data rows
+  for (let r = 1; r < data.length; r++) {
+    for (let c = 0; c < headerKeys.length; c++) {
+      const cellRef = XLSX.utils.encode_cell({ r, c });
+      const key = headerKeys[c];
+      const value = data[r][c];
+
+      if (!ws[cellRef]) continue;
+
+      // Форматирование денежных полей
+      if (key === "rentAmount" || (customFields.includes(key) && typeof value === "number")) {
+        ws[cellRef].num_fmt = "#,##0.00";
+      }
+
+      // Форматирование статусов - цвета
+      if (key === "paymentStatus") {
+        if (value === "paid" || value === "Оплачено") {
+          ws[cellRef].fill = { fgColor: { rgb: "FFC6E0B5" } };
+          ws[cellRef].font = { color: { rgb: "FF007400" } };
+        } else if (value === "overdue" || value === "Просрочено") {
+          ws[cellRef].fill = { fgColor: { rgb: "FFFFCCCC" } };
+          ws[cellRef].font = { color: { rgb: "FF9C0006" } };
+        } else if (value === "pending" || value === "Ожидается") {
+          ws[cellRef].fill = { fgColor: { rgb: "FFFFF2CC" } };
+          ws[cellRef].font = { color: { rgb: "FF9C5700" } };
+        }
+      }
+
+      // Выравнивание для дат и чисел
+      if (key === "contractDate" || key === "paymentDueDate" || key === "lastPaymentDate") {
+        ws[cellRef].alignment = { horizontal: "center" };
+      }
+      if (key === "rentAmount" || key === "paymentStatus") {
+        ws[cellRef].alignment = { horizontal: "center" };
+      }
+    }
+  }
+
+  // Автоширина колонок
+  const colWidths = headerLabels.map((header, idx) => {
+    const maxLength = Math.max(
+      header.length,
+      ...rows.map(row => String(row[idx] || "").length)
+    );
+    return { wch: Math.min(maxLength + 2, 30) };
+  });
+  ws["!cols"] = colWidths;
+
+  // Высота заголовка
+  ws["!rows"] = [{ hpx: 25 }];
+
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Объекты");
 
