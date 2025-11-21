@@ -19,6 +19,7 @@ import {
   createTemplateSpreadsheet,
   type SheetProperty,
 } from "./google-oauth";
+import { google } from 'googleapis';
 import { getUncachableGoogleSheetClient, getAccessToken } from "./google-sheets";
 import { 
   type Property, 
