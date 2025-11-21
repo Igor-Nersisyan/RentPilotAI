@@ -402,13 +402,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[Properties] Found ${sheetProperties.length} properties`);
 
       // Convert and recalculate statuses based on current date
-      const properties = sheetProperties.map(prop => {
+      const properties = sheetProperties.map(async (prop, index) => {
         const converted = convertSheetPropertyToProperty(prop);
-        // Status is already calculated in convertSheetPropertyToProperty based on date
+        
+        // If status changed (auto-recalculated), update it in Google Sheets
+        if (converted.paymentStatus !== prop.paymentStatus) {
+          try {
+            await updatePropertyWithMapping(
+              accessToken,
+              settings.spreadsheetId,
+              validatedMapping,
+              index,
+              { paymentStatus: converted.paymentStatus }
+            );
+            console.log(`[Properties] Auto-updated status for property ${converted.id}: ${prop.paymentStatus} → ${converted.paymentStatus}`);
+          } catch (error) {
+            console.error(`[Properties] Error auto-updating status for property ${converted.id}:`, error);
+          }
+        }
+        
         return converted;
       });
 
-      res.json(properties);
+      const resolvedProperties = await Promise.all(properties);
+      res.json(resolvedProperties);
     } catch (error: any) {
       console.error("[Properties] Error fetching properties:", error);
       console.error("[Properties] Error stack:", error.stack);
