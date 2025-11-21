@@ -1082,17 +1082,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Handle multiple actions
     if (aiResult.actions && Array.isArray(aiResult.actions)) {
       const results = [];
+      let hasErrors = false;
       for (const actionItem of aiResult.actions) {
         try {
           const result = await processAction(actionItem);
           results.push(result);
         } catch (error: any) {
+          hasErrors = true;
           results.push(`Ошибка: ${error.message}`);
         }
       }
 
       return {
-        success: true,
+        success: !hasErrors,
         message: results.join('. '),
       };
     }
@@ -1526,6 +1528,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[Document Processing] Processing ${req.file.mimetype} file (${(req.file.buffer.length / 1024).toFixed(2)} KB)`);
       const aiResult = await processDocumentWithAI(req.file.buffer);
       console.log(`[Document Processing] AI result:`, aiResult);
+
+      // Check for errors before accessing properties
+      if (aiResult.error || !aiResult.documentType) {
+        const result: DocumentProcessingResult = {
+          success: false,
+          message: "",
+          error: aiResult.error || "Не удалось распознать тип документа",
+        };
+        return res.json(result);
+      }
 
       if (aiResult.documentType === "payment_receipt" && aiResult.data) {
         // Find property and update payment status
