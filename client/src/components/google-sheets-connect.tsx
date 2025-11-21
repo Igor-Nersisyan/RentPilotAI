@@ -113,13 +113,17 @@ export function GoogleSheetsConnect() {
         window.addEventListener('message', handleMessage);
         
         // Open popup window for OAuth
+        // Pass main window's userId as query param so popup saves tokens to correct user
+        const mainWindowUserId = userSettings?.userId || "demo-user";
+        const authUrl = `/api/google-sheets/auth?mainUserId=${encodeURIComponent(mainWindowUserId)}`;
+        
         const width = 700;
         const height = 900;
         const left = window.screenX + (window.outerWidth - width) / 2;
         const top = window.screenY + (window.outerHeight - height) / 2;
         
         const popup = window.open(
-          '/api/google-sheets/auth',
+          authUrl,
           'google-oauth',
           `width=${width},height=${height},left=${left},top=${top}`
         );
