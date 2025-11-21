@@ -27,6 +27,24 @@ import { useToast } from "@/hooks/use-toast";
 import { exportToCSV, exportToJSON, exportToHTML, exportToPDF, exportToExcel } from "@/lib/export-utils";
 import type { Property } from "@shared/schema";
 
+function formatDate(date: Date, format: string): string {
+  const d = new Date(date);
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+
+  switch(format) {
+    case 'dd.MM.yyyy':
+      return `${day}.${month}.${year}`;
+    case 'yyyy-MM-dd':
+      return `${year}-${month}-${day}`;
+    case 'dd/MM/yyyy':
+      return `${day}/${month}/${year}`;
+    default:
+      return `${day}.${month}.${year}`;
+  }
+}
+
 export default function Settings() {
   const { toast } = useToast();
   
@@ -199,7 +217,7 @@ export default function Settings() {
                 <SelectItem value="dd/MM/yyyy">dd/MM/yyyy (01/12/2025)</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">Пример: <span className="font-medium">{new Date().toLocaleDateString("ru-RU")}</span></p>
+            <p className="text-xs text-muted-foreground">Пример: <span className="font-medium">{formatDate(new Date(), dateFormat)}</span></p>
           </div>
         </CardContent>
       </Card>
