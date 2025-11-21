@@ -131,13 +131,6 @@ export default function Settings() {
         title: "Настройки сохранены",
         description: "Ваши параметры были успешно обновлены",
       });
-      localStorage.setItem("appSettings", JSON.stringify({
-        currency,
-        dateFormat,
-        notificationsEnabled,
-        overdueAlerts,
-        columnVisibility,
-      }));
     },
     onError: (error: any) => {
       toast({
