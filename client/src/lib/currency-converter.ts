@@ -4,57 +4,57 @@
 const EXCHANGE_RATES: Record<string, Record<string, number>> = {
   RUB: {
     RUB: 1,
-    USD: 0.0098,      // 1 RUB ≈ 0.0098 USD (1 USD ≈ 102 RUB)
-    EUR: 0.0092,      // 1 RUB ≈ 0.0092 EUR (1 EUR ≈ 109 RUB)
-    GBP: 0.0078,      // 1 RUB ≈ 0.0078 GBP (1 GBP ≈ 128 RUB)
-    JPY: 1.55,        // 1 RUB ≈ 1.55 JPY
-    CNY: 0.070,       // 1 RUB ≈ 0.070 CNY (1 CNY ≈ 14.3 RUB)
-    KZT: 4.8,
+    USD: 0.0128,      // 1 RUB ≈ 0.0128 USD (1 USD ≈ 78 RUB)
+    EUR: 0.0118,      // 1 RUB ≈ 0.0118 EUR (1 EUR ≈ 85 RUB)
+    GBP: 0.010,       // 1 RUB ≈ 0.010 GBP (1 GBP ≈ 100 RUB)
+    JPY: 2.0,         // 1 RUB ≈ 2.0 JPY
+    CNY: 0.090,       // 1 RUB ≈ 0.090 CNY (1 CNY ≈ 11.1 RUB)
+    KZT: 6.3,
   },
   USD: {
-    RUB: 102,
+    RUB: 78,
     USD: 1,
-    EUR: 0.93,        // 1 USD ≈ 0.93 EUR
-    GBP: 0.79,        // 1 USD ≈ 0.79 GBP
-    JPY: 158,         // 1 USD ≈ 158 JPY
-    CNY: 7.1,         // 1 USD ≈ 7.1 CNY
-    KZT: 437,
+    EUR: 0.92,        // 1 USD ≈ 0.92 EUR
+    GBP: 0.78,        // 1 USD ≈ 0.78 GBP
+    JPY: 156,         // 1 USD ≈ 156 JPY
+    CNY: 7.05,        // 1 USD ≈ 7.05 CNY
+    KZT: 343,
   },
   EUR: {
-    RUB: 109,
-    USD: 1.08,
+    RUB: 85,
+    USD: 1.09,
     EUR: 1,
     GBP: 0.85,        // 1 EUR ≈ 0.85 GBP
     JPY: 170,         // 1 EUR ≈ 170 JPY
     CNY: 7.65,        // 1 EUR ≈ 7.65 CNY
-    KZT: 475,
+    KZT: 373,
   },
   GBP: {
-    RUB: 128,
-    USD: 1.27,
+    RUB: 100,
+    USD: 1.28,
     EUR: 1.18,
     GBP: 1,
     JPY: 200,         // 1 GBP ≈ 200 JPY
     CNY: 9,           // 1 GBP ≈ 9 CNY
-    KZT: 559,
+    KZT: 439,
   },
   JPY: {
-    RUB: 0.645,
-    USD: 0.0063,
+    RUB: 0.5,
+    USD: 0.0064,
     EUR: 0.0059,
     GBP: 0.005,
     JPY: 1,
     CNY: 0.045,       // 1 JPY ≈ 0.045 CNY
-    KZT: 2.8,
+    KZT: 2.2,
   },
   CNY: {
-    RUB: 14.3,
-    USD: 0.14,
-    EUR: 0.13,
-    GBP: 0.11,
+    RUB: 11.1,
+    USD: 0.142,
+    EUR: 0.131,
+    GBP: 0.111,
     JPY: 22.2,
     CNY: 1,
-    KZT: 62,
+    KZT: 48.9,
   },
   KZT: {
     RUB: 0.21,
