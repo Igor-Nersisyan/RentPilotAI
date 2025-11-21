@@ -498,8 +498,8 @@ export default function PropertiesPage() {
         </div>
 
         {/* Search and Filter Bar */}
-        <div className="flex gap-3">
-          <div className="flex-1 relative">
+        <div className="flex gap-3 flex-wrap items-center">
+          <div className="flex-1 min-w-64 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Поиск по адресу или арендатору..."
@@ -509,17 +509,80 @@ export default function PropertiesPage() {
               data-testid="input-search-properties"
             />
           </div>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-48" data-testid="select-status-filter">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Все статусы</SelectItem>
-              <SelectItem value="paid">Оплачено</SelectItem>
-              <SelectItem value="pending">Ожидает оплаты</SelectItem>
-              <SelectItem value="overdue">Просрочено</SelectItem>
-            </SelectContent>
-          </Select>
+          
+          {/* Quick Filter Buttons */}
+          <div className="flex gap-1">
+            <Button
+              variant={statusFilter === "all" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("all")}
+              data-testid="button-filter-all"
+            >
+              Все ({properties?.length ?? 0})
+            </Button>
+            <Button
+              variant={statusFilter === "paid" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("paid")}
+              data-testid="button-filter-paid"
+              className={statusFilter === "paid" ? "bg-green-600 hover:bg-green-700" : ""}
+            >
+              Оплачено ({properties?.filter(p => p.paymentStatus === "paid").length ?? 0})
+            </Button>
+            <Button
+              variant={statusFilter === "pending" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("pending")}
+              data-testid="button-filter-pending"
+              className={statusFilter === "pending" ? "bg-amber-600 hover:bg-amber-700" : ""}
+            >
+              Ожидание ({properties?.filter(p => p.paymentStatus === "pending").length ?? 0})
+            </Button>
+            <Button
+              variant={statusFilter === "overdue" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setStatusFilter("overdue")}
+              data-testid="button-filter-overdue"
+              className={statusFilter === "overdue" ? "bg-red-600 hover:bg-red-700" : ""}
+            >
+              Просрочено ({properties?.filter(p => p.paymentStatus === "overdue").length ?? 0})
+            </Button>
+          </div>
+
+          {/* Mark All Pending as Paid */}
+          {properties && properties.some(p => p.paymentStatus === "pending") && (
+            <Button
+              onClick={async () => {
+                try {
+                  const pendingProps = properties.filter(p => p.paymentStatus === "pending");
+                  for (const prop of pendingProps) {
+                    await fetch(`/api/properties/${prop.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ ...prop, paymentStatus: "paid" }),
+                    });
+                  }
+                  queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+                  queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+                  toast({
+                    title: "Платежи отмечены",
+                    description: `${pendingProps.length} платежей отмечено как оплачено`,
+                  });
+                } catch (error: any) {
+                  toast({
+                    title: "Ошибка",
+                    description: error.message,
+                    variant: "destructive",
+                  });
+                }
+              }}
+              size="sm"
+              className="bg-green-600 hover:bg-green-700 whitespace-nowrap"
+              data-testid="button-mark-all-paid"
+            >
+              ✓ Все ожидающие оплачены
+            </Button>
+          )}
         </div>
       </div>
 
