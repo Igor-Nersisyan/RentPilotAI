@@ -1772,8 +1772,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Initiate OAuth flow
   app.get("/api/google-sheets/auth", (req, res) => {
     try {
-      const userId = req.session.userId || "demo-user";
-      const authUrl = getAuthUrl(userId);
+      // Get mainUserId from query params (passed from frontend popup)
+      // This ensures tokens are saved to the correct user in production where popup has different session
+      const mainUserId = (req.query.mainUserId as string) || req.session.userId || "demo-user";
+      
+      console.log(`[OAuth Auth] mainUserId from query=${req.query.mainUserId}, sessionUserId=${req.session.userId}, using=${mainUserId}`);
+      
+      const authUrl = getAuthUrl(mainUserId);
+      console.log(`[OAuth Auth] Redirecting to Google with state=${mainUserId}`);
       res.redirect(authUrl);
     } catch (error: any) {
       console.error("Error initiating OAuth:", error);
