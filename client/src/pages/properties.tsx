@@ -76,7 +76,14 @@ export default function PropertiesPage() {
   const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date">("text");
   const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false);
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false);
-  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(visibleColumns);
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({
+    address: true,
+    tenant: true,
+    rent: true,
+    status: true,
+    date: true,
+    notes: true,
+  });
   const [sortBy, setSortBy] = useState<string>("address");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [searchQuery, setSearchQuery] = useState("");
@@ -710,7 +717,7 @@ export default function PropertiesPage() {
                         className="cursor-pointer"
                       />
                     </TableHead>
-                    {visibleColumns.address && (
+                    {columnVisibility.address && (
                       <TableHead 
                         className="cursor-pointer hover:bg-muted/50"
                         onClick={() => {
@@ -728,7 +735,7 @@ export default function PropertiesPage() {
                         </div>
                       </TableHead>
                     )}
-                    {visibleColumns.tenant && (
+                    {columnVisibility.tenant && (
                       <TableHead 
                         className="cursor-pointer hover:bg-muted/50"
                         onClick={() => {
@@ -746,7 +753,7 @@ export default function PropertiesPage() {
                         </div>
                       </TableHead>
                     )}
-                    {visibleColumns.date && (
+                    {columnVisibility.date && (
                       <TableHead 
                         className="cursor-pointer hover:bg-muted/50"
                         onClick={() => {
@@ -764,7 +771,7 @@ export default function PropertiesPage() {
                         </div>
                       </TableHead>
                     )}
-                    {visibleColumns.rent && (
+                    {columnVisibility.rent && (
                       <TableHead 
                         className="text-right cursor-pointer hover:bg-muted/50"
                         onClick={() => {
@@ -783,9 +790,9 @@ export default function PropertiesPage() {
                       </TableHead>
                     )}
                     <TableHead>Дата платежа</TableHead>
-                    {visibleColumns.status && <TableHead>Статус</TableHead>}
+                    {columnVisibility.status && <TableHead>Статус</TableHead>}
                     <TableHead>Последний платеж</TableHead>
-                    {visibleColumns.notes && <TableHead>Примечания</TableHead>}
+                    {columnVisibility.notes && <TableHead>Примечания</TableHead>}
                     {customFields.map((field: CustomField) => (
                       <TableHead key={field.name}>
                         <div className="flex items-center gap-1">
@@ -851,17 +858,17 @@ export default function PropertiesPage() {
                           {property.address}
                         </TableCell>
                       )}
-                      {visibleColumns.tenant && (
+                      {columnVisibility.tenant && (
                         <TableCell data-testid={`cell-tenant-${property.id}`}>
                           {property.tenant}
                         </TableCell>
                       )}
-                      {visibleColumns.date && (
+                      {columnVisibility.date && (
                         <TableCell data-testid={`cell-contract-date-${property.id}`}>
                           {formatDate(property.contractDate)}
                         </TableCell>
                       )}
-                      {visibleColumns.rent && (
+                      {columnVisibility.rent && (
                         <TableCell className="text-right font-medium" data-testid={`cell-rent-amount-${property.id}`}>
                           {formatCurrency(property.rentAmount)}
                         </TableCell>
@@ -874,7 +881,7 @@ export default function PropertiesPage() {
                           </span>
                         )}
                       </TableCell>
-                      {visibleColumns.status && (
+                      {columnVisibility.status && (
                         <TableCell data-testid={`cell-status-${property.id}`}>
                           <div className="flex items-center gap-2">
                             {getPaymentStatusBadge(property.paymentStatus)}
@@ -889,7 +896,7 @@ export default function PropertiesPage() {
                       <TableCell data-testid={`cell-last-payment-${property.id}`}>
                         {property.lastPaymentDate ? formatDate(property.lastPaymentDate) : "—"}
                       </TableCell>
-                      {visibleColumns.notes && (
+                      {columnVisibility.notes && (
                         <TableCell className="text-muted-foreground max-w-xs truncate" data-testid={`cell-notes-${property.id}`}>
                           {property.notes || "—"}
                         </TableCell>
