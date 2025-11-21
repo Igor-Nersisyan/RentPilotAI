@@ -978,44 +978,42 @@ export default function PropertiesPage() {
                       })}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {actualStatus === "pending" && (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              onClick={async () => {
-                                try {
-                                  const moscowToday = new Date(new Date().getTime() + 3*60*60*1000);
-                                  const moscowDate = moscowToday.toISOString().split('T')[0];
-                                  const nextMonthDate = new Date(moscowToday.getFullYear(), moscowToday.getMonth() + 1, moscowToday.getDate()).toISOString().split('T')[0];
-                                  
-                                  const response = await fetch(`/api/properties/${property.id}`, {
-                                    method: "PATCH",
-                                    headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ paymentStatus: "paid", lastPaymentDate: moscowDate, paymentDueDate: nextMonthDate }),
-                                  });
-                                  if (response.ok) {
-                                    queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
-                                    queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
-                                    toast({
-                                      title: "Платёж отмечен",
-                                      description: "Оплачено сегодня (МСК), следующий платёж через месяц",
-                                    });
-                                  }
-                                } catch (error: any) {
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={async () => {
+                              try {
+                                const moscowToday = new Date(new Date().getTime() + 3*60*60*1000);
+                                const moscowDate = moscowToday.toISOString().split('T')[0];
+                                const nextMonthDate = new Date(moscowToday.getFullYear(), moscowToday.getMonth() + 1, moscowToday.getDate()).toISOString().split('T')[0];
+                                
+                                const response = await fetch(`/api/properties/${property.id}`, {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ lastPaymentDate: moscowDate, paymentDueDate: nextMonthDate }),
+                                });
+                                if (response.ok) {
+                                  queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+                                  queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
                                   toast({
-                                    title: "Ошибка",
-                                    description: error.message,
-                                    variant: "destructive",
+                                    title: "Платёж записан",
+                                    description: "Последний платёж - сегодня (МСК), следующий платёж через месяц",
                                   });
                                 }
-                              }}
-                              className="text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-950"
-                              data-testid={`button-mark-paid-${property.id}`}
-                              title="Отметить как оплачено (дата - сегодня МСК)"
-                            >
-                              <CheckCircle2 className="h-4 w-4" />
-                            </Button>
-                          )}
+                              } catch (error: any) {
+                                toast({
+                                  title: "Ошибка",
+                                  description: error.message,
+                                  variant: "destructive",
+                                });
+                              }
+                            }}
+                            className="text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-950"
+                            data-testid={`button-mark-paid-${property.id}`}
+                            title="Последний платёж - сегодня, дата платежа - через месяц"
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                          </Button>
                           <Button
                             size="icon"
                             variant="ghost"
