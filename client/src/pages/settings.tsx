@@ -99,15 +99,12 @@ export default function Settings() {
 
   const saveSettingsMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/app-settings", {
-        method: "POST",
-        body: JSON.stringify({
-          currency,
-          dateFormat,
-          notificationsEnabled,
-          overdueAlerts,
-          visibleColumns,
-        }),
+      return apiRequest("POST", "/api/app-settings", {
+        currency,
+        dateFormat,
+        notificationsEnabled,
+        overdueAlerts,
+        visibleColumns,
       });
     },
     onSuccess: () => {
