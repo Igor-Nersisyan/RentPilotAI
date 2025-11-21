@@ -195,6 +195,7 @@ export function GoogleSheetsConnect() {
         <Button
           variant={isConnected ? "outline" : "default"}
           data-testid="button-google-sheets-connect"
+          onClick={() => setIsOpen(true)}
         >
           <FileSpreadsheet className="w-4 h-4 mr-2" />
           {hasSpreadsheet ? "Сменить таблицу" : "Подключить Google Sheets"}

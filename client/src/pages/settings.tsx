@@ -1,4 +1,3 @@
-import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -149,24 +148,6 @@ export default function Settings() {
           Настройте приложение под свои нужды
         </p>
       </div>
-
-      {/* Google Sheets Integration */}
-      <Card className="hover-elevate transition-all-smooth">
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100 dark:bg-green-950">
-              <Sheet className="h-5 w-5 text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-              <CardTitle>Google Sheets</CardTitle>
-              <CardDescription>Подключите таблицу для синхронизации данных</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <GoogleSheetsConnect />
-        </CardContent>
-      </Card>
 
       {/* Display Settings */}
       <Card className="hover-elevate transition-all-smooth">
