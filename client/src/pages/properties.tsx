@@ -949,8 +949,8 @@ export default function PropertiesPage() {
                       {columnVisibility.status && (
                         <TableCell data-testid={`cell-status-${property.id}`}>
                           <div className="flex items-center gap-2">
-                            {getPaymentStatusBadge(property.paymentStatus)}
-                            {property.paymentStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0 && (
+                            {getPaymentStatusBadge(actualStatus)}
+                            {actualStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0 && (
                               <Badge variant="secondary" className="text-xs bg-yellow-200 dark:bg-yellow-900">
                                 За {getDaysUntilDue(property.paymentDueDate)} дн.
                               </Badge>
@@ -978,7 +978,7 @@ export default function PropertiesPage() {
                       })}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {property.paymentStatus === "pending" && (
+                          {actualStatus === "pending" && (
                             <Button
                               size="icon"
                               variant="ghost"
@@ -1037,7 +1037,8 @@ export default function PropertiesPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  );
+                  })}
                 </TableBody>
               </Table>
             </div>

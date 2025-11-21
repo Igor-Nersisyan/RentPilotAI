@@ -401,7 +401,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[Properties] Found ${sheetProperties.length} properties`);
 
-      const properties = sheetProperties.map(convertSheetPropertyToProperty);
+      // Convert and recalculate statuses based on current date
+      const properties = sheetProperties.map(prop => {
+        const converted = convertSheetPropertyToProperty(prop);
+        // Status is already calculated in convertSheetPropertyToProperty based on date
+        return converted;
+      });
 
       res.json(properties);
     } catch (error: any) {
