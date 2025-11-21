@@ -249,12 +249,18 @@ export function GoogleSheetsConnect() {
 
             <Button
               className="w-full"
-              onClick={() => connectMutation.mutate()}
+              onClick={() => {
+                toast({
+                  title: "Подключение Google Sheets",
+                  description: "В Replit Settings найдите Integrations → Google Sheets и нажмите Connect. Это займет 30 секунд.",
+                });
+                connectMutation.mutate();
+              }}
               disabled={connectMutation.isPending}
               data-testid="button-oauth-start"
             >
               <FileSpreadsheet className="w-4 h-4 mr-2" />
-              Войти через Google
+              {connectMutation.isPending ? "Проверка..." : "Войти через Google"}
             </Button>
           </div>
         ) : (
