@@ -1307,7 +1307,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         settings.spreadsheetId,
         validatedMapping,
         userId,
-        properties
+        properties,
+        message
       );
 
       res.json(result);
@@ -1407,7 +1408,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         settings.spreadsheetId,
         validatedMapping,
         userId,
-        properties
+        properties,
+        transcribedText
       );
 
       res.json(result);
@@ -1582,7 +1584,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           settings.spreadsheetId,
           validatedMapping,
           userId,
-          properties
+          properties,
+          documentText
         );
 
         const result: DocumentProcessingResult = {
@@ -1635,7 +1638,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           settings.spreadsheetId,
           validatedMapping,
           userId,
-          properties
+          properties,
+          documentText
         );
 
         const result: DocumentProcessingResult = {
