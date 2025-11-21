@@ -39,8 +39,11 @@ export default function App() {
           <div className="flex h-screen w-full">
             <AppSidebar />
             <div className="flex flex-col flex-1 overflow-hidden">
-              <header className="flex items-center justify-between p-4 border-b border-border bg-background sticky top-0 z-10">
-                <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <header className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-10">
+                <SidebarTrigger data-testid="button-sidebar-toggle" className="hover:bg-muted/60" />
+                <div className="text-center flex-1 hidden sm:block">
+                  <p className="text-xs font-medium text-muted-foreground tracking-wide">AI-УПРАВЛЯЮЩИЙ АРЕНДОЙ</p>
+                </div>
                 <ThemeToggle />
               </header>
               <main className="flex-1 overflow-auto">

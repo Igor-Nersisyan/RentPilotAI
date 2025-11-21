@@ -1,4 +1,4 @@
-import { Home, FileText, Settings, BarChart3, MapPin } from "lucide-react";
+import { Home, FileText, Settings, BarChart3, MapPin, Building2 } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -45,14 +45,14 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="border-b border-sidebar-border p-6">
+      <SidebarHeader className="border-b border-sidebar-border bg-gradient-to-br from-blue-50/50 to-transparent dark:from-blue-950/30 dark:to-transparent p-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-sidebar-primary">
-            <Home className="h-5 w-5 text-sidebar-primary-foreground" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-blue-700 shadow-md hover-elevate transition-all-smooth">
+            <Building2 className="h-6 w-6 text-white" />
           </div>
-          <div>
-            <h2 className="text-base font-semibold text-sidebar-foreground">Управление недвижимостью</h2>
-            <p className="text-xs text-muted-foreground">С поддержкой AI</p>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-sm font-bold text-sidebar-foreground tracking-tight">Управление<br/>недвижимостью</h2>
+            <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-0.5">AI-помощник</p>
           </div>
         </div>
       </SidebarHeader>
