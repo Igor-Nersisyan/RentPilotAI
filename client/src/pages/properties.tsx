@@ -116,7 +116,7 @@ export default function PropertiesPage() {
     date: true,
     notes: true,
   };
-  const loadedVisibleColumns = (appSettings as any)?.visibleColumns || defaultVisibleColumns;
+  const loadedVisibleColumns = (appSettings as any)?.columnVisibility || defaultVisibleColumns;
 
   // Sync loaded columns to local state
   useEffect(() => {
@@ -819,7 +819,7 @@ export default function PropertiesPage() {
                       data-testid={`row-property-${property.id}`}
                       className={`hover-elevate ${
                         selectedIds.has(property.id) 
-                          ? "bg-blue-100 dark:bg-blue-950"
+                          ? "bg-green-100 dark:bg-green-950"
                           : property.paymentStatus === "overdue" 
                           ? "bg-red-50 dark:bg-red-950" 
                           : property.paymentStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0
@@ -846,9 +846,9 @@ export default function PropertiesPage() {
                           className="cursor-pointer"
                         />
                       </TableCell>
-                      {visibleColumns.address && (
+                      {columnVisibility.address && (
                         <TableCell 
-                          className="font-medium cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 hover:underline" 
+                          className="font-medium cursor-pointer hover:text-green-600 dark:hover:text-green-400 hover:underline" 
                           data-testid={`cell-address-${property.id}`}
                           onClick={() => {
                             setDetailedProperty(property);

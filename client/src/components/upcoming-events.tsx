@@ -28,9 +28,9 @@ export function UpcomingEvents({ events, isLoading }: UpcomingEventsProps) {
     switch (type) {
       case "payment_due":
         return {
-          border: "border-l-blue-500",
-          bg: "bg-blue-50 dark:bg-blue-950/30",
-          icon: "bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400"
+          border: "border-l-green-500",
+          bg: "bg-green-50 dark:bg-green-950/30",
+          icon: "bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-400"
         };
       case "contract_renewal":
         return {
