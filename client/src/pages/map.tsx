@@ -274,7 +274,10 @@ export default function MapPage() {
     };
   }, [isMapReady, geocodedProperties]);
 
-  if (isLoading) {
+  // Show loading while properties are being fetched or geocoded
+  const isLoadingData = isLoading || (properties && properties.length > 0 && geocodedProperties.length === 0);
+  
+  if (isLoadingData) {
     return (
       <div className="container mx-auto p-6 space-y-6" data-testid="map-loading">
         <div className="space-y-2">
