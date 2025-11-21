@@ -1924,6 +1924,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get app settings
+  app.get("/api/app-settings", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      const settings = await appSettingsStorage.getOrCreateAppSettings(userId);
+      res.json({
+        currency: settings.currency || "RUB",
+        dateFormat: settings.dateFormat || "dd.MM.yyyy",
+        notificationsEnabled: settings.notificationsEnabled !== "false",
+        overdueAlerts: settings.overdueAlerts !== "false",
+        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : [],
+      });
+    } catch (error: any) {
+      console.error("Error getting app settings:", error);
+      res.status(500).json({ error: error.message || "Failed to get app settings" });
+    }
+  });
+
+  // Update app settings
+  app.post("/api/app-settings", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      const { currency, dateFormat, notificationsEnabled, overdueAlerts, visibleColumns } = req.body;
+
+      const settings = await appSettingsStorage.updateAppSettings(userId, {
+        currency: currency || "RUB",
+        dateFormat: dateFormat || "dd.MM.yyyy",
+        notificationsEnabled: String(notificationsEnabled !== false),
+        overdueAlerts: String(overdueAlerts !== false),
+        visibleColumns: visibleColumns ? JSON.stringify(visibleColumns) : undefined,
+      });
+
+      if (!settings) {
+        return res.status(500).json({ error: "Failed to update settings" });
+      }
+
+      res.json({
+        currency: settings.currency || "RUB",
+        dateFormat: settings.dateFormat || "dd.MM.yyyy",
+        notificationsEnabled: settings.notificationsEnabled !== "false",
+        overdueAlerts: settings.overdueAlerts !== "false",
+        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : [],
+      });
+    } catch (error: any) {
+      console.error("Error updating app settings:", error);
+      res.status(500).json({ error: error.message || "Failed to update app settings" });
+    }
+  });
+
   // Update OAuth tokens
   app.post("/api/user-settings/oauth-tokens", async (req, res) => {
     try {
