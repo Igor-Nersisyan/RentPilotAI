@@ -130,15 +130,19 @@ export function GoogleSheetsConnect() {
       const res = await apiRequest("POST", "/api/google-sheets/disconnect", {});
       return await res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+    onSuccess: async () => {
+      // Force immediate refetch to update UI with cleared data
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ["/api/user-settings"] }),
+        queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] }),
+        queryClient.refetchQueries({ queryKey: ["/api/properties"] }),
+      ]);
       toast({
         title: "Отключено",
         description: "Вы отключились от Google Sheets",
       });
       setIsOpen(false);
+      setIsDisconnectDialogOpen(false);
     },
     onError: (error: any) => {
       toast({
