@@ -66,7 +66,70 @@ export function GoogleSheetsConnect() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      window.location.href = `/api/google-sheets/auth`;
+      return new Promise<void>((resolve, reject) => {
+        // Handle OAuth messages from popup window
+        const handleMessage = (event: MessageEvent) => {
+          if (event.data?.type === 'oauth-success') {
+            window.removeEventListener('message', handleMessage);
+            console.log('[OAuth] Success message received from popup');
+            // Refetch user settings and spreadsheets
+            queryClient.refetchQueries({ queryKey: ["/api/user-settings"] });
+            queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] });
+            toast({
+              title: "Google Sheets подключен",
+              description: "Теперь выберите таблицу для работы",
+            });
+            resolve();
+          } else if (event.data?.type === 'oauth-error') {
+            window.removeEventListener('message', handleMessage);
+            console.error('[OAuth] Error from popup:', event.data.error);
+            reject(new Error(event.data.error || 'OAuth failed'));
+          }
+        };
+        
+        window.addEventListener('message', handleMessage);
+        
+        // Open popup window for OAuth
+        const width = 500;
+        const height = 600;
+        const left = window.screenX + (window.outerWidth - width) / 2;
+        const top = window.screenY + (window.outerHeight - height) / 2;
+        
+        const popup = window.open(
+          '/api/google-sheets/auth',
+          'google-oauth',
+          `width=${width},height=${height},left=${left},top=${top}`
+        );
+        
+        if (!popup) {
+          window.removeEventListener('message', handleMessage);
+          reject(new Error('Failed to open OAuth window. Please check popup blocker settings.'));
+          return;
+        }
+        
+        // Timeout after 5 minutes
+        const timeout = setTimeout(() => {
+          window.removeEventListener('message', handleMessage);
+          popup.close();
+          reject(new Error('OAuth timeout'));
+        }, 5 * 60 * 1000);
+        
+        // Clean up on popup close
+        const checkClosed = setInterval(() => {
+          if (popup.closed) {
+            clearInterval(checkClosed);
+            clearTimeout(timeout);
+            window.removeEventListener('message', handleMessage);
+          }
+        }, 500);
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка подключения",
+        description: error.message || "Не удалось подключить Google Sheets",
+        variant: "destructive",
+      });
     },
   });
 

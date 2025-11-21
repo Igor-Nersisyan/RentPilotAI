@@ -1779,27 +1779,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // OAuth callback
   app.get("/api/google-sheets/callback", async (req, res) => {
     try {
-      const { code, state: userId } = req.query;
+      const { code } = req.query;
+      const userId = req.session.userId || "demo-user";
 
-      if (!code || !userId || typeof code !== "string" || typeof userId !== "string") {
+      if (!code || typeof code !== "string") {
+        console.error(`[OAuth] Invalid code parameter from Google`);
         return res.status(400).send("Invalid OAuth callback parameters");
       }
+
+      console.log(`[OAuth] Processing callback for user ${userId}`);
 
       const tokens = await getTokensFromCode(code);
 
       if (!tokens.access_token) {
+        console.error(`[OAuth] Failed to obtain access token for user ${userId}`);
         return res.status(500).send("Failed to obtain access token");
       }
 
       // Save OAuth tokens to database
-      await storage.updateOAuthTokens(userId, { // Use `storage` alias
+      await storage.updateOAuthTokens(userId, {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || undefined,
         expiry_date: tokens.expiry_date || undefined,
       });
 
-      console.log(`[OAuth] Tokens saved for user ${userId}`);
+      console.log(`[OAuth] ✓ Tokens saved for user ${userId}`);
 
+      // Send success response with postMessage to parent window
       res.send(`
         <html>
           <head>
@@ -1814,10 +1820,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           <body>
             <div class="container">
               <h1>✓ Google Sheets подключен</h1>
-              <p>Закройте это окно и вернитесь в приложение</p>
+              <p>Окно закроется автоматически...</p>
             </div>
             <script>
-              setTimeout(() => window.close(), 3000);
+              if (window.opener) {
+                window.opener.postMessage({ type: 'oauth-success' }, '*');
+              }
+              setTimeout(() => window.close(), 2000);
             </script>
           </body>
         </html>
@@ -1840,6 +1849,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
               <h1>✗ Ошибка подключения</h1>
               <p>${error.message || "Не удалось подключить Google Sheets"}</p>
             </div>
+            <script>
+              if (window.opener) {
+                window.opener.postMessage({ type: 'oauth-error', error: '${error.message}' }, '*');
+              }
+              setTimeout(() => window.close(), 3000);
+            </script>
           </body>
         </html>
       `);
