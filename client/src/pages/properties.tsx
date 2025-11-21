@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -74,6 +74,7 @@ export default function PropertiesPage() {
   const [columnDialogOpen, setColumnDialogOpen] = useState(false);
   const [newColumnName, setNewColumnName] = useState("");
   const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date">("text");
+  const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false);
   const { toast } = useToast();
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
@@ -176,6 +177,38 @@ export default function PropertiesPage() {
       toast({
         title: "Колонка удалена",
         description: "Колонка удалена из таблицы",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const clearAllMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/properties/clear-all?userId=demo-user`, {
+        method: "POST",
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Не удалось очистить таблицу");
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
+      setClearAllDialogOpen(false);
+      toast({
+        title: "Таблица очищена",
+        description: `${data.deletedCount || 0} объектов удалено`,
       });
     },
     onError: (error: Error) => {
@@ -355,6 +388,15 @@ export default function PropertiesPage() {
           >
             <Plus className="h-4 w-4 mr-2" />
             Добавить объект
+          </Button>
+          <Button
+            onClick={() => setClearAllDialogOpen(true)}
+            variant="outline"
+            disabled={!properties || properties.length === 0 || clearAllMutation.isPending}
+            data-testid="button-clear-all"
+          >
+            <Trash className="h-4 w-4 mr-2" />
+            Очистить таблицу
           </Button>
           <Button
             onClick={handleRefresh}
@@ -584,6 +626,27 @@ export default function PropertiesPage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Удалить
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={clearAllDialogOpen} onOpenChange={setClearAllDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Очистить всю таблицу?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Это действие нельзя отменить. Все {properties?.length || 0} объектов будут безвозвратно удалены из таблицы Google Sheets.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => clearAllMutation.mutate()}
+              disabled={clearAllMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {clearAllMutation.isPending ? "Очистка..." : "Очистить все"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

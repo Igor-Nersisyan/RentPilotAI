@@ -253,6 +253,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Clear all properties (delete all data rows, keeping headers)
+  app.post("/api/properties/clear-all", async (req, res) => {
+    try {
+      const userId = (req.query.userId as string) || "demo-user";
+
+      const userSettings = await getUserSettingsWithToken(userId);
+
+      if (!userSettings) {
+        return res.status(401).json({ 
+          error: "Пожалуйста, подключите Google Sheets через настройки" 
+        });
+      }
+
+      const { settings, accessToken } = userSettings;
+
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ 
+          error: "Таблица не выбрана. Выберите таблицу в настройках" 
+        });
+      }
+
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        const error = validateFieldMapping(settings.fieldMapping);
+        return res.status(400).json({ error: error || "Invalid field mapping" });
+      }
+
+      // Get Google Sheets client to delete rows
+      const { getSheetsClient } = await import("./google-oauth");
+      const sheets = await getSheetsClient(accessToken);
+
+      // Get spreadsheet metadata to find sheet ID
+      const metadata = await sheets.spreadsheets.get({
+        spreadsheetId: settings.spreadsheetId,
+      });
+
+      const sheetId = metadata.data.sheets?.[0]?.properties?.sheetId;
+
+      if (sheetId === undefined) {
+        throw new Error("Не удалось найти лист в таблице");
+      }
+
+      // Get current data to find how many rows to delete
+      const dataResponse = await sheets.spreadsheets.values.get({
+        spreadsheetId: settings.spreadsheetId,
+        range: "A:A",
+      });
+
+      const totalRows = dataResponse.data.values?.length || 0;
+      
+      if (totalRows <= 1) {
+        // Only header row exists
+        return res.json({ success: true, message: "Таблица уже пуста", deletedCount: 0 });
+      }
+
+      const rowsToDelete = totalRows - 1; // Exclude header row
+
+      // Delete all data rows (from row 2 to end)
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId: settings.spreadsheetId,
+        requestBody: {
+          requests: [
+            {
+              deleteDimension: {
+                range: {
+                  sheetId: sheetId,
+                  dimension: "ROWS",
+                  startIndex: 1, // Start after header (row 1 is index 0)
+                  endIndex: totalRows, // Delete all rows after header
+                },
+              },
+            },
+          ],
+        },
+      });
+
+      // Clear cache for this spreadsheet
+      const { clearCacheForSpreadsheet } = await import("./google-oauth");
+      clearCacheForSpreadsheet(settings.spreadsheetId);
+
+      res.json({ 
+        success: true, 
+        message: `Удалено ${rowsToDelete} объектов`, 
+        deletedCount: rowsToDelete 
+      });
+    } catch (error: any) {
+      if (res.headersSent) return;
+      console.error("Error clearing properties:", error);
+      res.status(500).json({ error: error.message || "Failed to clear properties" });
+    }
+  });
+
   // Get all properties (with dynamic field mapping)
   app.get("/api/properties", async (req, res) => {
     try {
