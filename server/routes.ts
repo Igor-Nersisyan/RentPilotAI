@@ -1812,26 +1812,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).send("Failed to obtain access token");
       }
 
-      // Save OAuth tokens to database - save for both state userId AND session userId
-      // This fixes production issue where popup and main window have different sessions
+      // Save OAuth tokens ONLY for userId from state parameter
+      // In production, popup and main window have different session IDs
+      // The state parameter is set from main window's userId, so we must trust it
       const tokenData = {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || undefined,
         expiry_date: tokens.expiry_date || undefined,
       };
 
-      const savePromises = [
-        storage.updateOAuthTokens(userId, tokenData),
-      ];
-
-      // If session user is different from state user, save tokens for both
-      if (sessionUserId && sessionUserId !== userId) {
-        console.log(`[OAuth] Session mismatch detected - saving tokens for both ${userId} and ${sessionUserId}`);
-        savePromises.push(storage.updateOAuthTokens(sessionUserId, tokenData));
-      }
-
-      await Promise.all(savePromises);
-      console.log(`[OAuth] ✓ Tokens saved for user ${userId}${sessionUserId !== userId ? ` and ${sessionUserId}` : ""}`);
+      console.log(`[OAuth] Saving tokens for user from state: ${userId} (popup session was: ${sessionUserId})`);
+      await storage.updateOAuthTokens(userId, tokenData);
+      console.log(`[OAuth] ✓ Tokens saved for user ${userId}`);
 
       // Wait extra time to ensure tokens are fully persisted in database before telling frontend
       // This is critical in production where database writes may be slower
