@@ -123,6 +123,7 @@ export const userSettingsSchema = z.object({
     refresh_token: z.string().optional(),
     expiry_date: z.number().optional(),
   }).optional(),
+  isDisconnected: z.string().optional(),
 });
 
 export type UserSettings = z.infer<typeof userSettingsSchema>;
@@ -169,6 +170,7 @@ export const userSettings = pgTable("user_settings", {
     refresh_token?: string;
     expiry_date?: number;
   }>(),
+  isDisconnected: text("is_disconnected").default("false"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
