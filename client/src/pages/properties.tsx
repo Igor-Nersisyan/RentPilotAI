@@ -165,7 +165,7 @@ export default function PropertiesPage() {
       // App settings not loaded yet - use all visible
       setColumnVisibility(allColumns);
     }
-  }, [appSettings?.columnVisibility, customFields]);
+  }, [appSettings?.columnVisibility, JSON.stringify(customFields)]);
 
   // Calculate days until payment due
   const getDaysUntilDue = (dueDate: string): number => {
