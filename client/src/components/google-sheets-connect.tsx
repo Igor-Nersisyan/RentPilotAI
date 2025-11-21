@@ -83,6 +83,8 @@ export function GoogleSheetsConnect() {
             ]);
             // Log the results for debugging
             console.log('[OAuth] Refetch results:', results);
+            // Close the dialog to reset its state
+            setIsOpen(false);
             toast({
               title: "Google Sheets подключен",
               description: "Теперь выберите таблицу для работы",
