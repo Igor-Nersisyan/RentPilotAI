@@ -1876,15 +1876,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[List] Current userId: ${userId}, sessionId: ${req.sessionID}`);
       const settings = await storage.getUserSettings(userId);
 
-      // Check if user has connected to Replit Connectors (marker token)
+
       if (!settings?.oauthTokens?.access_token) {
-        console.log(`[List] User ${userId} not connected to Replit Connectors`);
+
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Use Replit Connectors drive client to access Drive API
-      console.log(`[List] Getting spreadsheets for user ${userId} via Replit Connectors...`);
-      const drive = await getUncachableDriveClient(userId)(userId);
+      // Use per-user OAuth drive client to access Drive API
+      console.log(`[List] Getting spreadsheets for user ${userId}...`);
+      const drive = await getUncachableDriveClient(userId);
       
       // List user's spreadsheets from Google Drive
       const response = await drive.files.list({
@@ -1927,8 +1927,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Use Replit Connectors to create template
-      console.log(`[Template] Creating template spreadsheet for user ${userId} via Replit Connectors...`);
+
+
       const sheetsClient = await getUncachableGoogleSheetClient();
       
       const spreadsheet = await sheetsClient.spreadsheets.create({
