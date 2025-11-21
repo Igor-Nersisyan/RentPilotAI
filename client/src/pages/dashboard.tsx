@@ -40,8 +40,8 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-8 animate-fade-in-up">
-      <div className="animate-fade-in-up" style={{ animationDelay: "0ms" }}>
+    <div className="space-y-8">
+      <div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">
           Панель управления недвижимостью
         </h1>
@@ -50,7 +50,7 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="flex justify-end gap-2 animate-fade-in-up" style={{ animationDelay: "50ms" }}>
+      <div className="flex justify-end gap-2">
         <Button
           variant="outline"
           onClick={handleRefresh}
@@ -62,16 +62,14 @@ export default function Dashboard() {
         <GoogleSheetsConnect />
       </div>
 
-      <div className="animate-fade-in-up" style={{ animationDelay: "100ms" }}>
-        <StatsCards stats={stats} isLoading={statsLoading} />
-      </div>
+      <StatsCards stats={stats} isLoading={statsLoading} />
 
-      <div className="grid gap-6 lg:grid-cols-2 animate-fade-in-up" style={{ animationDelay: "200ms" }}>
+      <div className="grid gap-6 lg:grid-cols-2">
         <UpcomingEvents events={events} isLoading={eventsLoading} />
         <DebtorsList debtors={debtors} isLoading={debtorsLoading} />
       </div>
 
-      <div className="flex justify-center py-8 animate-fade-in-up" style={{ animationDelay: "300ms" }}>
+      <div className="flex justify-center py-8">
         <ActionButtons />
       </div>
     </div>

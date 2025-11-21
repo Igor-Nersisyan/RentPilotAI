@@ -475,7 +475,7 @@ export default function PropertiesPage() {
                     <TableRow 
                       key={property.id} 
                       data-testid={`row-property-${property.id}`}
-                      className={`transition-all-smooth hover-elevate ${
+                      className={`hover-elevate ${
                         idx % 2 === 0 ? "bg-muted/20 hover:bg-muted/40" : "hover:bg-muted/20"
                       }`}
                     >

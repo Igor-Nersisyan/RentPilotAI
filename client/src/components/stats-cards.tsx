@@ -49,8 +49,7 @@ export function StatsCards({ stats, isLoading }: StatsCardsProps) {
       {cards.map((card, idx) => (
         <Card 
           key={card.title} 
-          className="hover-elevate transition-all-smooth animate-fade-in-up"
-          style={{ animationDelay: `${idx * 50}ms` }}
+          className="hover-elevate transition-all-smooth"
         >
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

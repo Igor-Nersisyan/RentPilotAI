@@ -11,17 +11,15 @@ export default function Settings() {
   });
 
   return (
-    <div className="space-y-8 animate-fade-in-up">
-      <div className="animate-fade-in-up" style={{ animationDelay: "0ms" }}>
+    <div className="space-y-8">
+      <div>
         <h1 className="text-3xl font-bold tracking-tight">Настройки</h1>
         <p className="text-muted-foreground mt-2">
           Подключите Google Sheets для управления вашей недвижимостью
         </p>
       </div>
 
-      <div className="animate-fade-in-up" style={{ animationDelay: "100ms" }}>
-        <GoogleSheetsConnect />
-      </div>
+      <GoogleSheetsConnect />
 
     </div>
   );

@@ -81,8 +81,7 @@ export function UpcomingEvents({ events, isLoading }: UpcomingEventsProps) {
                 return (
                   <div
                     key={event.id}
-                    className={`flex gap-4 rounded-lg border-l-4 ${colors.border} ${colors.bg} px-4 py-3 transition-all-smooth hover-elevate animate-slide-in-left`}
-                    style={{ animationDelay: `${idx * 50}ms` }}
+                    className={`flex gap-4 rounded-lg border-l-4 ${colors.border} ${colors.bg} px-4 py-3 transition-all-smooth hover-elevate`}
                     data-testid={`event-${event.id}`}
                   >
                     <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${colors.icon}`}>

@@ -281,7 +281,16 @@ export default function MapPage() {
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-4 w-96" />
         </div>
-        <Skeleton className="h-[600px] w-full rounded-md" />
+        <Card>
+          <CardContent className="p-0">
+            <div className="h-[600px] w-full flex items-center justify-center bg-muted/20 rounded-md">
+              <div className="text-center space-y-3">
+                <MapPin className="h-12 w-12 text-muted-foreground mx-auto animate-pulse-subtle" />
+                <p className="text-muted-foreground">Загрузка карты объектов...</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }

@@ -105,7 +105,7 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card data-testid="card-total-revenue" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "0ms" }}>
+        <Card data-testid="card-total-revenue" className="hover-elevate transition-all-smooth">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Общий доход</CardTitle>
             <div className="bg-emerald-100 dark:bg-emerald-950 p-2 rounded-lg">
@@ -122,7 +122,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-paid-count" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "50ms" }}>
+        <Card data-testid="card-paid-count" className="hover-elevate transition-all-smooth">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Оплачено</CardTitle>
             <div className="bg-green-100 dark:bg-green-950 p-2 rounded-lg">
@@ -139,7 +139,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-pending-count" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "100ms" }}>
+        <Card data-testid="card-pending-count" className="hover-elevate transition-all-smooth">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Ожидается</CardTitle>
             <div className="bg-blue-100 dark:bg-blue-950 p-2 rounded-lg">
@@ -156,7 +156,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-overdue-count" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "150ms" }}>
+        <Card data-testid="card-overdue-count" className="hover-elevate transition-all-smooth">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Просрочено</CardTitle>
             <div className="bg-red-100 dark:bg-red-950 p-2 rounded-lg">
@@ -175,7 +175,7 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card data-testid="card-status-chart" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "200ms" }}>
+        <Card data-testid="card-status-chart" className="hover-elevate transition-all-smooth">
           <CardHeader>
             <CardTitle>Распределение статусов</CardTitle>
             <CardDescription>
@@ -205,7 +205,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-revenue-chart" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "250ms" }}>
+        <Card data-testid="card-revenue-chart" className="hover-elevate transition-all-smooth">
           <CardHeader>
             <CardTitle>Доход по объектам</CardTitle>
             <CardDescription>
@@ -245,7 +245,7 @@ export default function AnalyticsPage() {
       </div>
 
       {properties && properties.length > 0 && (
-        <Card data-testid="card-top-debtors" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "300ms" }}>
+        <Card data-testid="card-top-debtors" className="hover-elevate transition-all-smooth">
           <CardHeader>
             <CardTitle>Должники</CardTitle>
             <CardDescription>
@@ -261,10 +261,9 @@ export default function AnalyticsPage() {
                 .map((property, idx) => (
                   <div
                     key={property.id}
-                    className={`flex items-center justify-between p-3 rounded-lg border transition-all-smooth hover-elevate animate-slide-in-left ${
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-all-smooth hover-elevate ${
                       idx % 2 === 0 ? "bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900" : "border-card-border"
                     }`}
-                    style={{ animationDelay: `${idx * 30}ms` }}
                     data-testid={`debtor-item-${property.id}`}
                   >
                     <div className="space-y-1">
