@@ -2152,16 +2152,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Disconnect from Google Sheets (clear OAuth tokens)
+  // Disconnect from Google Sheets (clear OAuth tokens AND spreadsheet data)
   app.post("/api/google-sheets/disconnect", async (req, res) => {
     try {
       const userId = req.session.userId || "demo-user";
       
-      // Clear OAuth tokens but keep other settings
-      const settings = await storage.updateOAuthTokens(userId, {
-        access_token: undefined,
-        refresh_token: undefined,
-        expiry_date: undefined,
+      // Clear OAuth tokens AND spreadsheet data completely
+      const settings = await storage.updateUserSettings(userId, {
+        oauthTokens: undefined,
+        spreadsheetId: undefined,
+        spreadsheetName: undefined,
+        fieldMapping: undefined,
       });
 
       res.json({ success: true, message: "Отключено от Google Sheets" });
