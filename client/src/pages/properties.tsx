@@ -101,7 +101,7 @@ export default function PropertiesPage() {
 
   const customFields = (userSettings as any)?.customFields || [];
   const currentCurrency = (appSettings as any)?.currency || "RUB";
-  const visibleColumns = (appSettings as any)?.visibleColumns || {
+  const defaultVisibleColumns = {
     address: true,
     tenant: true,
     rent: true,
@@ -109,6 +109,12 @@ export default function PropertiesPage() {
     date: true,
     notes: true,
   };
+  const loadedVisibleColumns = (appSettings as any)?.visibleColumns || defaultVisibleColumns;
+
+  // Sync loaded columns to local state
+  useEffect(() => {
+    setColumnVisibility(loadedVisibleColumns);
+  }, [loadedVisibleColumns]);
 
   // Calculate days until payment due
   const getDaysUntilDue = (dueDate: string): number => {
@@ -969,6 +975,90 @@ export default function PropertiesPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Column Visibility Dialog */}
+      <Dialog open={columnsDialogOpen} onOpenChange={setColumnsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Видимость колонок</DialogTitle>
+            <DialogDescription>
+              Выберите, какие колонки показывать в таблице
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 max-h-96 overflow-y-auto">
+            <div className="flex items-center gap-2 p-2 hover:bg-muted rounded cursor-pointer">
+              <input
+                type="checkbox"
+                id="col-address"
+                checked={columnVisibility.address}
+                onChange={(e) => setColumnVisibility({ ...columnVisibility, address: e.target.checked })}
+                className="w-4 h-4 cursor-pointer"
+              />
+              <label htmlFor="col-address" className="cursor-pointer flex-1">Адрес</label>
+            </div>
+            <div className="flex items-center gap-2 p-2 hover:bg-muted rounded cursor-pointer">
+              <input
+                type="checkbox"
+                id="col-tenant"
+                checked={columnVisibility.tenant}
+                onChange={(e) => setColumnVisibility({ ...columnVisibility, tenant: e.target.checked })}
+                className="w-4 h-4 cursor-pointer"
+              />
+              <label htmlFor="col-tenant" className="cursor-pointer flex-1">Арендатор</label>
+            </div>
+            <div className="flex items-center gap-2 p-2 hover:bg-muted rounded cursor-pointer">
+              <input
+                type="checkbox"
+                id="col-rent"
+                checked={columnVisibility.rent}
+                onChange={(e) => setColumnVisibility({ ...columnVisibility, rent: e.target.checked })}
+                className="w-4 h-4 cursor-pointer"
+              />
+              <label htmlFor="col-rent" className="cursor-pointer flex-1">Сумма аренды</label>
+            </div>
+            <div className="flex items-center gap-2 p-2 hover:bg-muted rounded cursor-pointer">
+              <input
+                type="checkbox"
+                id="col-date"
+                checked={columnVisibility.date}
+                onChange={(e) => setColumnVisibility({ ...columnVisibility, date: e.target.checked })}
+                className="w-4 h-4 cursor-pointer"
+              />
+              <label htmlFor="col-date" className="cursor-pointer flex-1">Дата договора</label>
+            </div>
+            <div className="flex items-center gap-2 p-2 hover:bg-muted rounded cursor-pointer">
+              <input
+                type="checkbox"
+                id="col-status"
+                checked={columnVisibility.status}
+                onChange={(e) => setColumnVisibility({ ...columnVisibility, status: e.target.checked })}
+                className="w-4 h-4 cursor-pointer"
+              />
+              <label htmlFor="col-status" className="cursor-pointer flex-1">Статус оплаты</label>
+            </div>
+            {customFields.map((field: CustomField) => (
+              <div key={field.name} className="flex items-center gap-2 p-2 hover:bg-muted rounded cursor-pointer">
+                <input
+                  type="checkbox"
+                  id={`col-${field.name}`}
+                  checked={columnVisibility[field.name] ?? true}
+                  onChange={(e) => setColumnVisibility({ ...columnVisibility, [field.name]: e.target.checked })}
+                  className="w-4 h-4 cursor-pointer"
+                />
+                <label htmlFor={`col-${field.name}`} className="cursor-pointer flex-1">{field.name}</label>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setColumnsDialogOpen(false)}>
+              Отмена
+            </Button>
+            <Button onClick={handleSaveColumnVisibility}>
+              Сохранить
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={columnDialogOpen} onOpenChange={setColumnDialogOpen}>
         <DialogContent>
