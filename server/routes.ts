@@ -1767,61 +1767,136 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // OAuth Start - opens authorization window
-  app.get("/api/google-sheets/oauth-start", (req, res) => {
-    res.send(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Google Sheets Authorization</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
-          .container { text-align: center; background: white; padding: 40px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-          h1 { margin-top: 0; color: #333; }
-          p { color: #666; line-height: 1.6; }
-          .button { background: #1f2937; color: white; padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-block; margin-top: 20px; }
-          .button:hover { background: #111827; }
-          .info { background: #e0f2fe; padding: 16px; border-radius: 6px; margin: 20px 0; color: #0369a1; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Google Sheets Authorization</h1>
-          <div class="info">
-            <p><strong>Step 1:</strong> Click the button below to authorize Google Sheets</p>
-            <p><strong>Step 2:</strong> Select your Google account and grant access</p>
-            <p><strong>Step 3:</strong> This window will close automatically after authorization</p>
+  // OAuth Start - shows authorization instructions
+  app.get("/api/google-sheets/oauth-start", async (req, res) => {
+    try {
+      // Check if already authorized
+      const sheets = await getUncachableGoogleSheetClient();
+      const isAuthorized = true;
+      
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Google Sheets Authorization</title>
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
+            .container { text-align: center; background: white; padding: 40px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 500px; }
+            h1 { margin-top: 0; color: #333; }
+            p { color: #666; line-height: 1.6; text-align: left; }
+            .button { background: #22c55e; color: white; padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-block; margin-top: 20px; }
+            .button:hover { background: #16a34a; }
+            .success { background: #dcfce7; padding: 16px; border-radius: 6px; margin: 20px 0; color: #166534; border-left: 4px solid #22c55e; }
+            .step { margin: 15px 0; padding: 10px; background: #f9fafb; border-radius: 4px; text-align: left; }
+            .step strong { color: #111827; }
+            ol { text-align: left; color: #666; }
+            li { margin: 8px 0; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h1>✓ Google Sheets Connected!</h1>
+            <div class="success">
+              <strong>Great news!</strong> Google Sheets authorization is already active in your Replit integrations.
+            </div>
+            
+            <h2 style="text-align: left; color: #333;">What's next:</h2>
+            <ol>
+              <li><strong>Close this window</strong> - it will close automatically</li>
+              <li><strong>Go back to the app</strong></li>
+              <li><strong>Click "Войти через Google"</strong> again to see your spreadsheets</li>
+              <li><strong>Select a spreadsheet</strong> to start working</li>
+            </ol>
+            
+            <p style="margin-top: 30px; font-size: 13px; color: #999;">
+              If you don't see any spreadsheets, make sure you have created at least one spreadsheet in your Google Drive.
+            </p>
+            
+            <button class="button" onclick="window.close()">Close This Window</button>
           </div>
-          <button class="button" onclick="startAuth()">Authorize Google Sheets</button>
-          <p style="margin-top: 30px; font-size: 14px; color: #999;">
-            If nothing happens, make sure you have Google Sheets enabled in Replit settings.
-          </p>
-        </div>
-        <script>
-          function startAuth() {
-            // Check connection to confirm authorization
-            fetch('/api/google-sheets/check-auth', { method: 'POST' })
-              .then(r => r.json())
-              .then(data => {
-                if (data.authorized) {
-                  document.body.innerHTML = '<div class="container" style="color: green;"><h1>✓ Authorization Successful!</h1><p>This window will close in 2 seconds...</p></div>';
-                  setTimeout(() => window.close(), 2000);
-                } else {
-                  alert('Authorization is not yet complete. Please ensure Google Sheets is authorized in Replit integrations.');
-                }
-              })
-              .catch(err => {
-                alert('Error: ' + err.message);
-              });
-          }
-          // Auto-start on load
-          window.addEventListener('load', () => {
-            document.querySelector('.button').click();
-          });
-        </script>
-      </body>
-      </html>
-    `);
+        </body>
+        </html>
+      `);
+    } catch (error) {
+      // Not authorized yet - show instructions
+      res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Google Sheets Authorization Needed</title>
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
+            .container { text-align: center; background: white; padding: 40px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); max-width: 500px; }
+            h1 { margin-top: 0; color: #333; }
+            p { color: #666; line-height: 1.6; text-align: left; }
+            .warning { background: #fef2f2; padding: 16px; border-radius: 6px; margin: 20px 0; color: #991b1b; border-left: 4px solid #dc2626; }
+            .button { background: #3b82f6; color: white; padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-block; margin-top: 20px; }
+            .button:hover { background: #2563eb; }
+            ol { text-align: left; color: #666; }
+            li { margin: 10px 0; }
+            strong { color: #111827; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h1>⚙️ Setup Required</h1>
+            <div class="warning">
+              <strong>Google Sheets is not yet authorized.</strong> Follow these steps to enable it:
+            </div>
+            
+            <ol>
+              <li>Keep this window open</li>
+              <li>Go back to the main app window</li>
+              <li>Look for <strong>Integrations</strong> button or settings</li>
+              <li>Find <strong>Google Sheets</strong> integration</li>
+              <li>Click <strong>Connect</strong> and authorize with your Google account</li>
+              <li>Come back to this window</li>
+              <li>Click <strong>Retry Connection</strong> button below</li>
+            </ol>
+            
+            <button class="button" onclick="retryAuth()">Retry Connection</button>
+            
+            <p style="margin-top: 30px; font-size: 13px; color: #999;">
+              This window will check automatically every 3 seconds.
+            </p>
+          </div>
+          
+          <script>
+            function retryAuth() {
+              fetch('/api/google-sheets/check-auth', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                  if (data.authorized) {
+                    document.body.innerHTML = '<div class="container"><h1>✓ Success!</h1><p>Authorization complete. This window will close in 2 seconds...</p></div>';
+                    setTimeout(() => window.close(), 2000);
+                  } else {
+                    alert('Still not authorized. Please authorize Google Sheets in Replit integrations first.');
+                  }
+                })
+                .catch(err => alert('Error: ' + err.message));
+            }
+            
+            // Auto-check every 3 seconds
+            const autoCheck = setInterval(() => {
+              fetch('/api/google-sheets/check-auth', { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                  if (data.authorized) {
+                    clearInterval(autoCheck);
+                    document.body.innerHTML = '<div class="container"><h1>✓ Success!</h1><p>Authorization complete. This window will close in 2 seconds...</p></div>';
+                    setTimeout(() => window.close(), 2000);
+                  }
+                })
+                .catch(() => {});
+            }, 3000);
+            
+            // Clear interval when window closes
+            window.addEventListener('beforeunload', () => clearInterval(autoCheck));
+          </script>
+        </body>
+        </html>
+      `);
+    }
   });
 
   // Check if authorized
