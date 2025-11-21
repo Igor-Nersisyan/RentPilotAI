@@ -15,7 +15,8 @@ export function ActionButtons() {
       <div className="flex flex-wrap items-center justify-center gap-4">
         <Button
           size="lg"
-          className="gap-2"
+          className="gap-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white shadow-lg transition-all-smooth hover:shadow-xl hover-elevate animate-fade-in-up"
+          style={{ animationDelay: "0ms" }}
           onClick={() => setUploadDialogOpen(true)}
           data-testid="button-upload-file"
         >
@@ -25,7 +26,8 @@ export function ActionButtons() {
         <Button
           size="lg"
           variant="outline"
-          className="gap-2"
+          className="gap-2 transition-all-smooth hover:bg-muted/60 animate-fade-in-up"
+          style={{ animationDelay: "50ms" }}
           onClick={() => setVoiceDialogOpen(true)}
           data-testid="button-voice-input"
         >
@@ -35,7 +37,8 @@ export function ActionButtons() {
         <Button
           size="lg"
           variant="outline"
-          className="gap-2"
+          className="gap-2 transition-all-smooth hover:bg-muted/60 animate-fade-in-up"
+          style={{ animationDelay: "100ms" }}
           onClick={() => setTextDialogOpen(true)}
           data-testid="button-text-input"
         >

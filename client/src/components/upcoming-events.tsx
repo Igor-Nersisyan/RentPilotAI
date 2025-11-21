@@ -27,13 +27,29 @@ export function UpcomingEvents({ events, isLoading }: UpcomingEventsProps) {
   const getEventColor = (type: UpcomingEvent["eventType"]) => {
     switch (type) {
       case "payment_due":
-        return "border-chart-1";
+        return {
+          border: "border-l-blue-500",
+          bg: "bg-blue-50 dark:bg-blue-950/30",
+          icon: "bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400"
+        };
       case "contract_renewal":
-        return "border-chart-3";
+        return {
+          border: "border-l-amber-500",
+          bg: "bg-amber-50 dark:bg-amber-950/30",
+          icon: "bg-amber-100 dark:bg-amber-900 text-amber-600 dark:text-amber-400"
+        };
       case "inspection":
-        return "border-chart-2";
+        return {
+          border: "border-l-emerald-500",
+          bg: "bg-emerald-50 dark:bg-emerald-950/30",
+          icon: "bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-400"
+        };
       default:
-        return "border-border";
+        return {
+          border: "border-l-muted",
+          bg: "bg-muted/20",
+          icon: "bg-muted"
+        };
     }
   };
 
@@ -57,27 +73,28 @@ export function UpcomingEvents({ events, isLoading }: UpcomingEventsProps) {
               ))}
             </div>
           ) : events && events.length > 0 ? (
-            <div className="space-y-4" data-testid="upcoming-events-list">
-              {events.map((event) => {
+            <div className="space-y-3" data-testid="upcoming-events-list">
+              {events.map((event, idx) => {
                 const Icon = getEventIcon(event.eventType);
-                const colorClass = getEventColor(event.eventType);
+                const colors = getEventColor(event.eventType);
                 
                 return (
                   <div
                     key={event.id}
-                    className={`flex gap-4 rounded-md border-l-4 ${colorClass} pl-4 py-2`}
+                    className={`flex gap-4 rounded-lg border-l-4 ${colors.border} ${colors.bg} px-4 py-3 transition-all-smooth hover-elevate animate-slide-in-left`}
+                    style={{ animationDelay: `${idx * 50}ms` }}
                     data-testid={`event-${event.id}`}
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-muted">
-                      <Icon className="h-5 w-5 text-muted-foreground" />
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${colors.icon}`}>
+                      <Icon className="h-5 w-5" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-foreground truncate">
                         {event.propertyAddress}
                       </p>
-                      <p className="text-sm text-muted-foreground">{event.description}</p>
+                      <p className="text-sm text-muted-foreground truncate">{event.description}</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        {format(parseISO(event.date), "MMM d, yyyy")}
+                        {format(parseISO(event.date), "d MMM yyyy")}
                       </p>
                     </div>
                   </div>
