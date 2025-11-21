@@ -91,6 +91,14 @@ export default function PropertiesPage() {
 
   const customFields = (userSettings as any)?.customFields || [];
   const currentCurrency = (appSettings as any)?.currency || "RUB";
+  const visibleColumns = (appSettings as any)?.visibleColumns || {
+    address: true,
+    tenant: true,
+    rent: true,
+    status: true,
+    date: true,
+    notes: true,
+  };
 
   const deleteMutation = useMutation({
     mutationFn: async (propertyId: string) => {
