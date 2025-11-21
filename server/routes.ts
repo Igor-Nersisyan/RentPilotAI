@@ -20,7 +20,7 @@ import {
   type SheetProperty,
 } from "./google-oauth";
 import { google } from 'googleapis';
-import { getUncachableGoogleSheetClient, getUncachableDriveClient, getAccessToken } from "./google-sheets";
+import { getUncachableGoogleSheetClient, getUncachableDriveClient } from "./google-sheets";
 import { 
   type Property, 
   type DashboardStats, 
@@ -1769,13 +1769,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
 
 
-  // Check if authorized
-  app.post("/api/google-sheets/check-auth", async (req, res) => {
+
+  // Google OAuth - Start authorization flow
+  app.get("/api/google-sheets/auth", async (req, res) => {
     try {
-      const sheets = await getUncachableGoogleSheetClient();
-      res.json({ authorized: true });
-    } catch (error) {
-      res.json({ authorized: false, error: (error as any).message });
+      const oauth2Client = new (await import("googleapis")).google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        `${req.protocol}://${req.get("host")}/api/google-sheets/callback`
+      );
+      
+      const authUrl = oauth2Client.generateAuthUrl({
+        access_type: "offline",
+        scope: [
+          "https://www.googleapis.com/auth/spreadsheets",
+          "https://www.googleapis.com/auth/drive.readonly",
+        ],
+      });
+      
+      res.redirect(authUrl);
+    } catch (error: any) {
+      res.status(500).send(`Error: ${error.message}`);
+    }
+  });
+
+  // Google OAuth - Callback handler
+  app.get("/api/google-sheets/callback", async (req, res) => {
+    try {
+      const { code, error } = req.query;
+      
+      if (error) {
+        return res.send(`<h1>Authorization Failed</h1><p>${error}</p>`);
+      }
+
+      if (!code || typeof code !== "string") {
+        return res.status(400).send("Missing authorization code");
+      }
+
+      const oauth2Client = new (await import("googleapis")).google.auth.OAuth2(
+        process.env.GOOGLE_CLIENT_ID,
+        process.env.GOOGLE_CLIENT_SECRET,
+        `${req.protocol}://${req.get("host")}/api/google-sheets/callback`
+      );
+
+      const { tokens } = await oauth2Client.getToken(code);
+      const userId = req.session.userId || "demo-user";
+
+      await storage.updateOAuthTokens(userId, {
+        access_token: tokens.access_token || "",
+        refresh_token: tokens.refresh_token,
+        expiry_date: tokens.expiry_date,
+      });
+
+      res.send(
+        `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),2000);</script>`
+      );
+    } catch (error: any) {
+      res.status(500).send(`<h1>Error</h1><p>${error.message}</p>`);
     }
   });
 
@@ -1783,65 +1833,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/google-sheets/verify", async (req, res) => {
     try {
       const userId = req.session.userId || "demo-user";
-      
-      // Try to get access token from Replit Connectors
-      const sheets = await getUncachableGoogleSheetClient();
-      
-      // If we got here, Replit Connectors has authorized Google Sheets
-      await storage.updateOAuthTokens(userId, {
-        access_token: "replit-connectors-enabled",
-        refresh_token: undefined,
-        expiry_date: undefined,
-      });
-      
-      res.json({ connected: true, message: "Successfully authorized" });
-    } catch (error) {
-      res.status(401).json({ connected: false, error: (error as any).message });
-    }
-  });
+      const userSettings = await storage.getOrCreateUserSettings(userId);
 
-  // Google Sheets connection check - uses Replit Connectors built-in OAuth
-  // Replit Connectors automatically manages OAuth tokens - no need to extract/save them
-  // Just mark user as "connected" and use the connector on-demand
-  app.get("/api/google-sheets/connect", async (req, res) => {
-    try {
-      const userId = req.session.userId || "demo-user";
-      console.log(`\n🔵 [CONNECT] User ${userId} attempting to connect Google Sheets via Replit Connectors...`);
-      
-      // Verify user is authorized via Replit Connectors
-      // This will throw if not connected
-      console.log(`[CONNECT] Step 1: Verifying Replit Connectors authorization...`);
-      const sheets = await getUncachableGoogleSheetClient();
-      console.log(`[CONNECT] Step 2: Verified! Replit Connectors is authorized ✅`);
-      
-      // Replit Connectors manages tokens automatically - just save a marker to DB
-      // to indicate this user has connected to Google Sheets
-      console.log(`[CONNECT] Step 3: Saving connection marker to user settings...`);
-      const saved = await storage.updateOAuthTokens(userId, {
-        access_token: "replit-connectors-enabled", // Marker: real tokens managed by Replit
-        refresh_token: undefined,
-        expiry_date: undefined,
-      });
-      
-      console.log(`[CONNECT] Step 4: User settings saved ✅`);
-      console.log(`✅✅✅ [CONNECT] Google Sheets Replit Connectors authorized for user ${userId}`);
-      
-      res.json({ 
-        connected: true, 
-        message: "Google Sheets connected via Replit Connectors",
-        userId: userId,
-        method: "replit-connectors"
-      });
+      const isConnected = !!userSettings.oauthTokens?.access_token;
+
+      if (isConnected) {
+        res.json({ connected: true, message: "Successfully authorized" });
+      } else {
+        res.status(401).json({ connected: false, error: "User has not authorized Google Sheets" });
+      }
     } catch (error: any) {
-      console.error(`\n❌❌❌ [CONNECT] Authorization failed:`);
-      console.error(`Error: ${error.message}`);
-      res.status(401).json({ 
-        error: error.message || "Google Sheets not authorized via Replit Connectors. Please authorize in Replit integrations panel first." 
-      });
+      res.status(500).json({ error: error.message });
     }
   });
 
-  // List user's spreadsheets
   app.get("/api/google-sheets/list", async (req, res) => {
     // Prevent caching of OAuth-dependent endpoints
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
@@ -1860,7 +1865,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Use Replit Connectors drive client to access Drive API
       console.log(`[List] Getting spreadsheets for user ${userId} via Replit Connectors...`);
-      const drive = await getUncachableDriveClient();
+      const drive = await getUncachableDriveClient(userId)(userId);
       
       // List user's spreadsheets from Google Drive
       const response = await drive.files.list({

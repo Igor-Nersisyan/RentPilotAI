@@ -1,91 +1,45 @@
-// Google Sheets integration using Replit connector
+// Google Sheets integration using per-user OAuth tokens
 import { google } from 'googleapis';
+import { userSettingsStorage as storage } from './storage';
 
-let connectionSettings: any;
-
-export async function getAccessToken() {
-  console.log(`[Connectors] Getting access token...`);
+/**
+ * Get uncachable Google Sheets client using user's OAuth token
+ * Always call this function to get a fresh client (tokens can expire)
+ */
+export async function getUncachableGoogleSheetClient(userId: string) {
+  const userSettings = await storage.getUserSettings(userId);
   
-  if (connectionSettings && connectionSettings.settings?.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
-    console.log(`[Connectors] Using cached token (not expired)`);
-    return connectionSettings.settings.access_token;
+  if (!userSettings?.oauthTokens?.access_token) {
+    throw new Error('User has not authorized Google Sheets');
   }
-
-  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
-  const xReplitToken = process.env.REPL_IDENTITY 
-    ? 'repl ' + process.env.REPL_IDENTITY 
-    : process.env.WEB_REPL_RENEWAL 
-    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
-    : null;
-
-  console.log(`[Connectors] hostname=${hostname}, hasToken=${!!xReplitToken}`);
-
-  if (!xReplitToken && !hostname) {
-    throw new Error('❌ Replit environment variables missing. Please authorize Google Sheets in Replit integrations panel first.');
-  }
-
-  const connectorUrl = `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=google-sheet`;
-  console.log(`[Connectors] Fetching from: ${connectorUrl}`);
-  
-  try {
-    const response = await fetch(connectorUrl, {
-      headers: {
-        'Accept': 'application/json',
-        'X_REPLIT_TOKEN': xReplitToken || ''
-      }
-    });
-    
-    console.log(`[Connectors] Response status: ${response.status}`);
-    const data = await response.json();
-    console.log(`[Connectors] Response data items count: ${data.items?.length || 0}`);
-    
-    connectionSettings = data.items?.[0];
-
-    const accessToken = connectionSettings?.settings?.access_token || connectionSettings?.settings?.oauth?.credentials?.access_token;
-    
-    console.log(`[Connectors] Has accessToken: ${!!accessToken}`);
-    console.log(`[Connectors] connectionSettings keys: ${connectionSettings ? Object.keys(connectionSettings).join(', ') : 'null'}`);
-
-    if (!connectionSettings || !accessToken) {
-      throw new Error('❌ Google Sheets not authorized. Please click the button to authorize Google Sheets in the Replit integrations panel.');
-    }
-    
-    console.log(`✅ [Connectors] Got access token successfully`);
-    return accessToken;
-  } catch (error: any) {
-    console.error(`❌ [Connectors] Error fetching credentials:`, error.message);
-    throw new Error(`Failed to get Google Sheets credentials: ${error.message}`);
-  }
-}
-
-// WARNING: Never cache this client.
-// Access tokens expire, so a new client must be created each time.
-// Always call this function again to get a fresh client.
-export async function getUncachableGoogleSheetClient() {
-  const accessToken = await getAccessToken();
 
   const oauth2Client = new google.auth.OAuth2();
   oauth2Client.setCredentials({
-    access_token: accessToken
+    access_token: userSettings.oauthTokens.access_token,
+    refresh_token: userSettings.oauthTokens.refresh_token,
   });
 
   return google.sheets({ version: 'v4', auth: oauth2Client });
 }
 
-// Get Drive API client with the same auth mechanism as Sheets
-export async function getUncachableDriveClient() {
-  const accessToken = await getAccessToken();
+/**
+ * Get uncachable Google Drive client using user's OAuth token
+ */
+export async function getUncachableDriveClient(userId: string) {
+  const userSettings = await storage.getUserSettings(userId);
+  
+  if (!userSettings?.oauthTokens?.access_token) {
+    throw new Error('User has not authorized Google Sheets');
+  }
 
   const oauth2Client = new google.auth.OAuth2();
   oauth2Client.setCredentials({
-    access_token: accessToken
+    access_token: userSettings.oauthTokens.access_token,
+    refresh_token: userSettings.oauthTokens.refresh_token,
   });
 
   return google.drive({ version: 'v3', auth: oauth2Client });
 }
-
-// Default spreadsheet ID - can be overridden via environment variable
-const SPREADSHEET_ID = process.env.GOOGLE_SHEET_ID || '';
 
 export interface SheetProperty {
   id: string;
@@ -99,12 +53,12 @@ export interface SheetProperty {
   notes?: string;
 }
 
-export async function readPropertiesFromSheet(spreadsheetId: string = SPREADSHEET_ID): Promise<SheetProperty[]> {
-  const sheets = await getUncachableGoogleSheetClient();
+export async function readPropertiesFromSheet(userId: string, spreadsheetId: string): Promise<SheetProperty[]> {
+  const sheets = await getUncachableGoogleSheetClient(userId);
 
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: 'Объекты!A2:I', // Reading from row 2 onwards (skipping headers)
+    range: 'Объекты!A2:I',
   });
 
   const rows = response.data.values || [];
@@ -123,13 +77,13 @@ export async function readPropertiesFromSheet(spreadsheetId: string = SPREADSHEE
 }
 
 export async function writePropertyToSheet(
+  userId: string,
   property: Omit<SheetProperty, 'id'>,
-  spreadsheetId: string = SPREADSHEET_ID
+  spreadsheetId: string
 ): Promise<void> {
-  const sheets = await getUncachableGoogleSheetClient();
+  const sheets = await getUncachableGoogleSheetClient(userId);
 
-  // Get current data to find next ID
-  const properties = await readPropertiesFromSheet(spreadsheetId);
+  const properties = await readPropertiesFromSheet(userId, spreadsheetId);
   const nextId = String(properties.length + 1);
 
   const values = [[
@@ -153,14 +107,14 @@ export async function writePropertyToSheet(
 }
 
 export async function updatePropertyInSheet(
+  userId: string,
   rowIndex: number,
   property: Partial<SheetProperty>,
-  spreadsheetId: string = SPREADSHEET_ID,
+  spreadsheetId: string,
   fieldMapping?: Record<string, string>
 ): Promise<void> {
-  const sheets = await getUncachableGoogleSheetClient();
+  const sheets = await getUncachableGoogleSheetClient(userId);
 
-  // Get header row to determine column mapping
   const headerResponse = await sheets.spreadsheets.values.get({
     spreadsheetId,
     range: 'Объекты!1:1',
@@ -168,22 +122,18 @@ export async function updatePropertyInSheet(
 
   const headers = headerResponse.data.values?.[0] || [];
 
-  // Read current row
   const currentData = await sheets.spreadsheets.values.get({
     spreadsheetId,
     range: `Объекты!${rowIndex + 2}:${rowIndex + 2}`,
   });
 
   const currentRow = currentData.data.values?.[0] || [];
-
-  // Create mapping from property fields to column indices
   const reverseMapping: Record<string, number> = {};
 
   if (fieldMapping) {
     Object.entries(fieldMapping).forEach(([sheetHeader, propertyField]) => {
       const columnIndex = headers.indexOf(sheetHeader);
       if (columnIndex !== -1) {
-        // Remove 'custom_' prefix if present
         const cleanField = propertyField.startsWith('custom_') 
           ? propertyField.substring(7) 
           : propertyField;
@@ -192,10 +142,8 @@ export async function updatePropertyInSheet(
     });
   }
 
-  // Build updated row based on current data
   const updatedRow = [...currentRow];
 
-  // Update each field if provided
   Object.entries(property).forEach(([key, value]) => {
     const columnIndex = reverseMapping[key];
     if (columnIndex !== undefined && value !== undefined) {
@@ -203,7 +151,6 @@ export async function updatePropertyInSheet(
     }
   });
 
-  // Ensure row has enough columns
   while (updatedRow.length < headers.length) {
     updatedRow.push('');
   }
