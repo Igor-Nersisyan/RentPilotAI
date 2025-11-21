@@ -1617,9 +1617,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Google Sheets OAuth flow
 
   // Initiate OAuth flow
-  app.get("/api/google-sheets/auth/:userId", (req, res) => {
+  app.get("/api/google-sheets/auth", (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
       const authUrl = getAuthUrl(userId);
       res.redirect(authUrl);
     } catch (error: any) {
@@ -1699,9 +1699,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // List user's spreadsheets
-  app.get("/api/google-sheets/list/:userId", async (req, res) => {
+  app.get("/api/google-sheets/list", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
@@ -1741,9 +1741,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create template spreadsheet
-  app.post("/api/google-sheets/create-template/:userId", async (req, res) => {
+  app.post("/api/google-sheets/create-template", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
@@ -1783,9 +1783,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get spreadsheet headers
-  app.get("/api/google-sheets/headers/:userId/:spreadsheetId", async (req, res) => {
+  app.get("/api/google-sheets/headers/:spreadsheetId", async (req, res) => {
     try {
-      const { userId, spreadsheetId } = req.params;
+      const userId = req.session.userId || "demo-user";
+      const { spreadsheetId } = req.params;
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
@@ -1843,9 +1844,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User Settings API endpoints
 
   // Get user settings
-  app.get("/api/user-settings/:userId", async (req, res) => {
+  app.get("/api/user-settings", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
       const settings = await storage.getOrCreateUserSettings(userId); // Use `storage` alias
       res.json(settings);
     } catch (error: any) {
@@ -1855,9 +1856,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update spreadsheet
-  app.post("/api/user-settings/:userId/spreadsheet", async (req, res) => {
+  app.post("/api/user-settings/spreadsheet", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
 
       // Validate request body
       const validation = updateSpreadsheetRequestSchema.safeParse(req.body);
@@ -1884,9 +1885,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update field mapping
-  app.post("/api/user-settings/:userId/field-mapping", async (req, res) => {
+  app.post("/api/user-settings/field-mapping", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
 
       // Validate request body
       const validation = updateFieldMappingRequestSchema.safeParse(req.body);
@@ -1912,9 +1913,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update OAuth tokens
-  app.post("/api/user-settings/:userId/oauth-tokens", async (req, res) => {
+  app.post("/api/user-settings/oauth-tokens", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
 
       // Validate request body
       const validation = updateOAuthTokensRequestSchema.safeParse(req.body);
@@ -1941,9 +1942,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete user settings
-  app.delete("/api/user-settings/:userId", async (req, res) => {
+  app.delete("/api/user-settings", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
       const deleted = await storage.deleteUserSettings(userId); // Use `storage` alias
 
       if (!deleted) {
@@ -2043,37 +2044,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get user settings (for frontend to read customFields)
-  app.get("/api/user-settings", async (req, res) => {
-    try {
-      const userId = "default_user";
-      const settings = await storage.getUserSettings(userId); // Use `storage` alias
-
-      if (!settings) {
-        return res.json({
-          userId,
-          customFields: [],
-          spreadsheetId: null,
-          fieldMapping: null,
-        });
-      }
-
-      res.json({
-        userId: settings.userId,
-        customFields: settings.customFields || [],
-        spreadsheetId: settings.spreadsheetId,
-        fieldMapping: settings.fieldMapping,
-      });
-    } catch (error: any) {
-      console.error("Error getting user settings:", error);
-      res.status(500).json({ error: error.message || "Failed to get user settings" });
-    }
-  });
-
   // Update custom fields
-  app.post("/api/custom-fields/:userId", async (req, res) => {
+  app.post("/api/custom-fields", async (req, res) => {
     try {
-      const { userId } = req.params;
+      const userId = req.session.userId || "demo-user";
       const { customFields } = req.body;
 
       if (!Array.isArray(customFields)) {
