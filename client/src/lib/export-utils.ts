@@ -142,11 +142,20 @@ export function exportToExcel(options: ExportOptions): void {
   const data = [headerLabels, ...rows];
   const ws = XLSX.utils.aoa_to_sheet(data);
   
+  // Граница для всех ячеек
+  const border = {
+    left: { style: "thin", color: { rgb: "FFD3D3D3" } },
+    right: { style: "thin", color: { rgb: "FFD3D3D3" } },
+    top: { style: "thin", color: { rgb: "FFD3D3D3" } },
+    bottom: { style: "thin", color: { rgb: "FFD3D3D3" } },
+  };
+
   // Format header row - зелёный фон, белый текст, жирный
   const headerStyle = {
     fill: { fgColor: { rgb: "FF1a7f1f" } },
     font: { bold: true, color: { rgb: "FFFFFFFF" } },
-    alignment: { horizontal: "center", vertical: "center" },
+    alignment: { horizontal: "center", vertical: "center", wrapText: true },
+    border,
   };
 
   for (let i = 0; i < headerLabels.length; i++) {
@@ -154,6 +163,7 @@ export function exportToExcel(options: ExportOptions): void {
     ws[cellRef].fill = headerStyle.fill;
     ws[cellRef].font = headerStyle.font;
     ws[cellRef].alignment = headerStyle.alignment;
+    ws[cellRef].border = headerStyle.border;
   }
 
   // Format data rows
@@ -165,31 +175,34 @@ export function exportToExcel(options: ExportOptions): void {
 
       if (!ws[cellRef]) continue;
 
+      // Добавляем границу всем ячейкам
+      ws[cellRef].border = border;
+
       // Форматирование денежных полей
       if (key === "rentAmount" || (customFields.includes(key) && typeof value === "number")) {
         ws[cellRef].num_fmt = "#,##0.00";
       }
 
-      // Форматирование статусов - цвета
+      // Форматирование статусов - цвета (проверяем русский текст)
       if (key === "paymentStatus") {
-        if (value === "paid" || value === "Оплачено") {
+        if (value === "Оплачено") {
           ws[cellRef].fill = { fgColor: { rgb: "FFC6E0B5" } };
-          ws[cellRef].font = { color: { rgb: "FF007400" } };
-        } else if (value === "overdue" || value === "Просрочено") {
+          ws[cellRef].font = { color: { rgb: "FF007400" }, bold: true };
+        } else if (value === "Просрочено") {
           ws[cellRef].fill = { fgColor: { rgb: "FFFFCCCC" } };
-          ws[cellRef].font = { color: { rgb: "FF9C0006" } };
-        } else if (value === "pending" || value === "Ожидается") {
+          ws[cellRef].font = { color: { rgb: "FF9C0006" }, bold: true };
+        } else if (value === "Ожидается") {
           ws[cellRef].fill = { fgColor: { rgb: "FFFFF2CC" } };
-          ws[cellRef].font = { color: { rgb: "FF9C5700" } };
+          ws[cellRef].font = { color: { rgb: "FF9C5700" }, bold: true };
         }
       }
 
       // Выравнивание для дат и чисел
       if (key === "contractDate" || key === "paymentDueDate" || key === "lastPaymentDate") {
-        ws[cellRef].alignment = { horizontal: "center" };
+        ws[cellRef].alignment = { horizontal: "center", vertical: "center" };
       }
       if (key === "rentAmount" || key === "paymentStatus") {
-        ws[cellRef].alignment = { horizontal: "center" };
+        ws[cellRef].alignment = { horizontal: "center", vertical: "center" };
       }
     }
   }
