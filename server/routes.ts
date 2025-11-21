@@ -1833,6 +1833,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await Promise.all(savePromises);
       console.log(`[OAuth] ✓ Tokens saved for user ${userId}${sessionUserId !== userId ? ` and ${sessionUserId}` : ""}`);
 
+      // Synchronize popup's session userId with main window's userId (from state parameter)
+      // This ensures both windows have the same userId in their session after OAuth completes
+      if (typeof stateUserId === "string" && stateUserId !== sessionUserId) {
+        req.session.userId = stateUserId;
+        console.log(`[OAuth] Synchronized session userId: ${sessionUserId} → ${stateUserId}`);
+        
+        // Wait for session to be saved before sending response
+        await new Promise<void>((resolve) => {
+          req.session.save((err) => {
+            if (err) console.error("[Session] Error saving synchronized session:", err);
+            resolve();
+          });
+        });
+      }
+
       // Send success response with postMessage to parent window
       res.send(`
         <html>
