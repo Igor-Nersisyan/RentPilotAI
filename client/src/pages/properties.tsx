@@ -459,14 +459,14 @@ export default function PropertiesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Адрес</TableHead>
-                    <TableHead>Арендатор</TableHead>
-                    <TableHead>Дата договора</TableHead>
-                    <TableHead className="text-right">Сумма аренды</TableHead>
+                    {visibleColumns.address && <TableHead>Адрес</TableHead>}
+                    {visibleColumns.tenant && <TableHead>Арендатор</TableHead>}
+                    {visibleColumns.date && <TableHead>Дата договора</TableHead>}
+                    {visibleColumns.rent && <TableHead className="text-right">Сумма аренды</TableHead>}
                     <TableHead>Дата платежа</TableHead>
-                    <TableHead>Статус</TableHead>
+                    {visibleColumns.status && <TableHead>Статус</TableHead>}
                     <TableHead>Последний платеж</TableHead>
-                    <TableHead>Примечания</TableHead>
+                    {visibleColumns.notes && <TableHead>Примечания</TableHead>}
                     {customFields.map((field: CustomField) => (
                       <TableHead key={field.name}>
                         <div className="flex items-center gap-1">
@@ -495,18 +495,26 @@ export default function PropertiesPage() {
                         idx % 2 === 0 ? "bg-muted/20 hover:bg-muted/40" : "hover:bg-muted/20"
                       }`}
                     >
-                      <TableCell className="font-medium" data-testid={`cell-address-${property.id}`}>
-                        {property.address}
-                      </TableCell>
-                      <TableCell data-testid={`cell-tenant-${property.id}`}>
-                        {property.tenant}
-                      </TableCell>
-                      <TableCell data-testid={`cell-contract-date-${property.id}`}>
-                        {formatDate(property.contractDate)}
-                      </TableCell>
-                      <TableCell className="text-right font-medium" data-testid={`cell-rent-amount-${property.id}`}>
-                        {formatCurrency(property.rentAmount)}
-                      </TableCell>
+                      {visibleColumns.address && (
+                        <TableCell className="font-medium" data-testid={`cell-address-${property.id}`}>
+                          {property.address}
+                        </TableCell>
+                      )}
+                      {visibleColumns.tenant && (
+                        <TableCell data-testid={`cell-tenant-${property.id}`}>
+                          {property.tenant}
+                        </TableCell>
+                      )}
+                      {visibleColumns.date && (
+                        <TableCell data-testid={`cell-contract-date-${property.id}`}>
+                          {formatDate(property.contractDate)}
+                        </TableCell>
+                      )}
+                      {visibleColumns.rent && (
+                        <TableCell className="text-right font-medium" data-testid={`cell-rent-amount-${property.id}`}>
+                          {formatCurrency(property.rentAmount)}
+                        </TableCell>
+                      )}
                       <TableCell data-testid={`cell-payment-due-${property.id}`}>
                         {formatDate(property.paymentDueDate)}
                         {property.daysOverdue && property.daysOverdue > 0 && (
@@ -515,15 +523,19 @@ export default function PropertiesPage() {
                           </span>
                         )}
                       </TableCell>
-                      <TableCell data-testid={`cell-status-${property.id}`}>
-                        {getPaymentStatusBadge(property.paymentStatus)}
-                      </TableCell>
+                      {visibleColumns.status && (
+                        <TableCell data-testid={`cell-status-${property.id}`}>
+                          {getPaymentStatusBadge(property.paymentStatus)}
+                        </TableCell>
+                      )}
                       <TableCell data-testid={`cell-last-payment-${property.id}`}>
                         {property.lastPaymentDate ? formatDate(property.lastPaymentDate) : "—"}
                       </TableCell>
-                      <TableCell className="text-muted-foreground max-w-xs truncate" data-testid={`cell-notes-${property.id}`}>
-                        {property.notes || "—"}
-                      </TableCell>
+                      {visibleColumns.notes && (
+                        <TableCell className="text-muted-foreground max-w-xs truncate" data-testid={`cell-notes-${property.id}`}>
+                          {property.notes || "—"}
+                        </TableCell>
+                      )}
                       {customFields.map((field: CustomField) => (
                         <TableCell key={field.name} data-testid={`cell-custom-${field.name}-${property.id}`}>
                           {property.customFields?.[field.name] || "—"}
