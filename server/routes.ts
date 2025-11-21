@@ -43,18 +43,29 @@ function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
   let paymentStatus: "paid" | "pending" | "overdue" = "pending";
   let daysOverdue = 0;
 
-  if (sheetProp.paymentDueDate && sheetProp.paymentStatus) {
+  // First check if status is paid
+  if (sheetProp.paymentStatus === "оплачено" || sheetProp.paymentStatus === "paid") {
+    paymentStatus = "paid";
+  } 
+  // If not paid, check payment due date
+  else if (sheetProp.paymentDueDate) {
     const paymentDue = new Date(sheetProp.paymentDueDate);
     const today = new Date();
+    today.setHours(0, 0, 0, 0); // Reset to midnight for accurate comparison
+    paymentDue.setHours(0, 0, 0, 0);
+    
     const diffTime = today.getTime() - paymentDue.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-    if (sheetProp.paymentStatus === "оплачено" || sheetProp.paymentStatus === "paid") {
-      paymentStatus = "paid";
-    } else if (diffDays > 0) {
+    if (diffDays > 0) {
       paymentStatus = "overdue";
       daysOverdue = diffDays;
+    } else {
+      paymentStatus = "pending";
     }
+  } else {
+    // No due date set, keep as pending
+    paymentStatus = "pending";
   }
 
   return {
