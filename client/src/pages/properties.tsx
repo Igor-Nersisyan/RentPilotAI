@@ -671,20 +671,23 @@ export default function PropertiesPage() {
             <Button
               onClick={async () => {
                 try {
-                  const moscowDate = new Date(new Date().getTime() + 3*60*60*1000).toISOString().split('T')[0];
+                  const moscowToday = new Date(new Date().getTime() + 3*60*60*1000);
+                  const moscowDate = moscowToday.toISOString().split('T')[0];
+                  const nextMonthDate = new Date(moscowToday.getFullYear(), moscowToday.getMonth() + 1, moscowToday.getDate()).toISOString().split('T')[0];
+                  
                   const pendingProps = properties.filter(p => p.paymentStatus === "pending");
                   for (const prop of pendingProps) {
                     await fetch(`/api/properties/${prop.id}`, {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ paymentStatus: "paid", lastPaymentDate: moscowDate }),
+                      body: JSON.stringify({ paymentStatus: "paid", lastPaymentDate: moscowDate, paymentDueDate: nextMonthDate }),
                     });
                   }
                   queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
                   queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
                   toast({
                     title: "Платежи отмечены",
-                    description: `${pendingProps.length} платежей отмечено как оплачено`,
+                    description: `${pendingProps.length} платежей отмечено как оплачено, следующий платёж через месяц`,
                   });
                 } catch (error: any) {
                   toast({
@@ -953,18 +956,21 @@ export default function PropertiesPage() {
                               variant="ghost"
                               onClick={async () => {
                                 try {
-                                  const moscowDate = new Date(new Date().getTime() + 3*60*60*1000).toISOString().split('T')[0];
+                                  const moscowToday = new Date(new Date().getTime() + 3*60*60*1000);
+                                  const moscowDate = moscowToday.toISOString().split('T')[0];
+                                  const nextMonthDate = new Date(moscowToday.getFullYear(), moscowToday.getMonth() + 1, moscowToday.getDate()).toISOString().split('T')[0];
+                                  
                                   const response = await fetch(`/api/properties/${property.id}`, {
                                     method: "PATCH",
                                     headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify({ paymentStatus: "paid", lastPaymentDate: moscowDate }),
+                                    body: JSON.stringify({ paymentStatus: "paid", lastPaymentDate: moscowDate, paymentDueDate: nextMonthDate }),
                                   });
                                   if (response.ok) {
                                     queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
                                     queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
                                     toast({
                                       title: "Платёж отмечен",
-                                      description: "Статус обновлён на оплачено, дата установлена на сегодня (МСК)",
+                                      description: "Оплачено сегодня (МСК), следующий платёж через месяц",
                                     });
                                   }
                                 } catch (error: any) {
