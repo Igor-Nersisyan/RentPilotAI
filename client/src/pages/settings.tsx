@@ -543,7 +543,7 @@ export default function Settings() {
       <div className="flex justify-end">
         <Button
           size="lg"
-          className="gap-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white"
+          className="gap-2 bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-700 text-white"
           onClick={() => saveSettingsMutation.mutate()}
           disabled={saveSettingsMutation.isPending}
           data-testid="button-save-settings"
