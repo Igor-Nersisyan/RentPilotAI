@@ -43,29 +43,56 @@ function convertSheetPropertyToProperty(sheetProp: SheetProperty): Property {
   let paymentStatus: "paid" | "pending" | "overdue" = "pending";
   let daysOverdue = 0;
 
-  // First check if status is paid
-  if (sheetProp.paymentStatus === "оплачено" || sheetProp.paymentStatus === "paid") {
-    paymentStatus = "paid";
-  } 
-  // If not paid, check payment due date
-  else if (sheetProp.paymentDueDate) {
-    const paymentDue = new Date(sheetProp.paymentDueDate);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // Reset to midnight for accurate comparison
-    paymentDue.setHours(0, 0, 0, 0);
-    
-    const diffTime = today.getTime() - paymentDue.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
-    if (diffDays > 0) {
-      paymentStatus = "overdue";
-      daysOverdue = diffDays;
+  // Check if payment was made in CURRENT month
+  if (sheetProp.lastPaymentDate) {
+    const lastPayment = new Date(sheetProp.lastPaymentDate);
+    lastPayment.setHours(0, 0, 0, 0);
+
+    // Compare year and month
+    if (
+      lastPayment.getFullYear() === today.getFullYear() &&
+      lastPayment.getMonth() === today.getMonth()
+    ) {
+      // Payment made this month → PAID
+      paymentStatus = "paid";
     } else {
-      paymentStatus = "pending";
+      // Payment was made in previous month, check due date
+      if (sheetProp.paymentDueDate) {
+        const paymentDue = new Date(sheetProp.paymentDueDate);
+        paymentDue.setHours(0, 0, 0, 0);
+
+        const diffTime = today.getTime() - paymentDue.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        if (diffDays > 0) {
+          paymentStatus = "overdue";
+          daysOverdue = diffDays;
+        } else {
+          paymentStatus = "pending";
+        }
+      } else {
+        paymentStatus = "pending";
+      }
     }
   } else {
-    // No due date set, keep as pending
-    paymentStatus = "pending";
+    // No last payment, check if due date passed
+    if (sheetProp.paymentDueDate) {
+      const paymentDue = new Date(sheetProp.paymentDueDate);
+      paymentDue.setHours(0, 0, 0, 0);
+
+      const diffTime = today.getTime() - paymentDue.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      if (diffDays > 0) {
+        paymentStatus = "overdue";
+        daysOverdue = diffDays;
+      } else {
+        paymentStatus = "pending";
+      }
+    }
   }
 
   return {
