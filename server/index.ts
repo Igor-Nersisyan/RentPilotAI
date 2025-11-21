@@ -19,12 +19,14 @@ declare module 'http' {
   }
 }
 
-const PgSession = pgSimple(session);
+// Use memory store for development to allow each incognito/new session to have a new userId
+// For production, you should use a proper persistent store like PgSession
+const sessionStore = process.env.NODE_ENV === "production" 
+  ? new (pgSimple(session))({ conString: process.env.DATABASE_URL || "" })
+  : undefined; // undefined = use default memory store
 
 app.use(session({
-  store: new PgSession({
-    conString: process.env.DATABASE_URL || "",
-  }),
+  store: sessionStore,
   secret: process.env.SESSION_SECRET || "development-secret-change-in-production",
   resave: false,
   saveUninitialized: true,
