@@ -1,6 +1,5 @@
 import { google } from "googleapis";
 import type { OAuth2Client } from "google-auth-library";
-import type { FieldMapping } from "@shared/schema";
 import { buildCanonicalToIndex } from "@shared/columnResolver";
 
 const SCOPES = [
