@@ -2,6 +2,7 @@ import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -299,67 +300,55 @@ export default function Settings() {
           <p className="text-xs text-muted-foreground mb-3">Основные колонки:</p>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex items-center gap-2">
-              <input 
-                type="checkbox" 
+              <Checkbox 
                 id="col-address" 
                 checked={visibleColumns.address}
-                onChange={(e) => setVisibleColumns({...visibleColumns, address: e.target.checked})}
-                className="rounded" 
+                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, address: Boolean(checked)})}
                 data-testid="checkbox-col-address" 
               />
               <Label htmlFor="col-address" className="text-sm cursor-pointer">Адрес</Label>
             </div>
             <div className="flex items-center gap-2">
-              <input 
-                type="checkbox" 
+              <Checkbox 
                 id="col-tenant" 
                 checked={visibleColumns.tenant}
-                onChange={(e) => setVisibleColumns({...visibleColumns, tenant: e.target.checked})}
-                className="rounded" 
+                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, tenant: Boolean(checked)})}
                 data-testid="checkbox-col-tenant" 
               />
               <Label htmlFor="col-tenant" className="text-sm cursor-pointer">Арендатор</Label>
             </div>
             <div className="flex items-center gap-2">
-              <input 
-                type="checkbox" 
+              <Checkbox 
                 id="col-rent" 
                 checked={visibleColumns.rent}
-                onChange={(e) => setVisibleColumns({...visibleColumns, rent: e.target.checked})}
-                className="rounded" 
+                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, rent: Boolean(checked)})}
                 data-testid="checkbox-col-rent" 
               />
               <Label htmlFor="col-rent" className="text-sm cursor-pointer">Аренда</Label>
             </div>
             <div className="flex items-center gap-2">
-              <input 
-                type="checkbox" 
+              <Checkbox 
                 id="col-status" 
                 checked={visibleColumns.status}
-                onChange={(e) => setVisibleColumns({...visibleColumns, status: e.target.checked})}
-                className="rounded" 
+                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, status: Boolean(checked)})}
                 data-testid="checkbox-col-status" 
               />
               <Label htmlFor="col-status" className="text-sm cursor-pointer">Статус</Label>
             </div>
             <div className="flex items-center gap-2">
-              <input 
-                type="checkbox" 
+              <Checkbox 
                 id="col-date" 
                 checked={visibleColumns.date}
-                onChange={(e) => setVisibleColumns({...visibleColumns, date: e.target.checked})}
-                className="rounded" 
+                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, date: Boolean(checked)})}
                 data-testid="checkbox-col-date" 
               />
               <Label htmlFor="col-date" className="text-sm cursor-pointer">Дата договора</Label>
             </div>
             <div className="flex items-center gap-2">
-              <input 
-                type="checkbox" 
+              <Checkbox 
                 id="col-notes" 
                 checked={visibleColumns.notes}
-                onChange={(e) => setVisibleColumns({...visibleColumns, notes: e.target.checked})}
-                className="rounded" 
+                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, notes: Boolean(checked)})}
                 data-testid="checkbox-col-notes" 
               />
               <Label htmlFor="col-notes" className="text-sm cursor-pointer">Примечания</Label>
