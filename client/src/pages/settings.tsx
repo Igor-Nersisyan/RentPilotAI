@@ -58,8 +58,14 @@ export default function Settings() {
   const [columnEditName, setColumnEditName] = useState("");
   const [columnEditFormat, setColumnEditFormat] = useState<"text" | "number" | "date">("text");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [customFields, setCustomFields] = useState<any[]>([]);
 
-  const customFields = (userSettings as any)?.customFields || [];
+  // Update customFields from userSettings
+  useEffect(() => {
+    if (userSettings?.customFields) {
+      setCustomFields(userSettings.customFields);
+    }
+  }, [userSettings]);
 
   // Initialize visible columns with all custom fields by default
   useEffect(() => {
@@ -466,25 +472,45 @@ export default function Settings() {
                 Отмена
               </Button>
               <Button
-                onClick={() => {
+                onClick={async () => {
                   if (editingColumnName && columnEditName) {
                     const updatedFields = customFields.map((f: any) => 
                       f.name === editingColumnName 
                         ? { ...f, name: columnEditName, type: columnEditFormat }
                         : f
                     );
-                    // Update visible columns to reflect name change
-                    const newVisible = { ...visibleColumns };
-                    if (newVisible[editingColumnName] && editingColumnName !== columnEditName) {
-                      delete newVisible[editingColumnName];
-                      newVisible[columnEditName] = true;
+                    
+                    try {
+                      // Save to backend
+                      await apiRequest("/api/custom-fields", {
+                        method: "POST",
+                        body: JSON.stringify({ customFields: updatedFields }),
+                      });
+                      
+                      setCustomFields(updatedFields);
+                      
+                      // Update visible columns to reflect name change
+                      const newVisible = { ...visibleColumns };
+                      if (newVisible[editingColumnName] && editingColumnName !== columnEditName) {
+                        delete newVisible[editingColumnName];
+                        newVisible[columnEditName] = true;
+                      }
+                      setVisibleColumns(newVisible);
+                      setEditDialogOpen(false);
+                      
+                      toast({
+                        title: "Колонка обновлена",
+                        description: `Колонка переименована на "${columnEditName}"`,
+                      });
+                      
+                      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
+                    } catch (error: any) {
+                      toast({
+                        title: "Ошибка",
+                        description: error.message,
+                        variant: "destructive",
+                      });
                     }
-                    setVisibleColumns(newVisible);
-                    setEditDialogOpen(false);
-                    toast({
-                      title: "Колонка обновлена",
-                      description: `Колонка переименована на "${columnEditName}"`,
-                    });
                   }
                 }}
                 data-testid="button-save-column-edit"

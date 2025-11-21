@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown } from "lucide-react";
 import { convertCurrency } from "@/lib/currency-converter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,6 +74,8 @@ export default function PropertiesPage() {
   const [newColumnName, setNewColumnName] = useState("");
   const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date">("text");
   const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<string>("address");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const { toast } = useToast();
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
@@ -99,6 +101,21 @@ export default function PropertiesPage() {
     date: true,
     notes: true,
   };
+
+  // Sort properties
+  const sortedProperties = properties ? [...properties].sort((a, b) => {
+    let aVal: any = a[sortBy as keyof Property] || "";
+    let bVal: any = b[sortBy as keyof Property] || "";
+    
+    if (typeof aVal === "number" && typeof bVal === "number") {
+      return sortOrder === "asc" ? aVal - bVal : bVal - aVal;
+    }
+    
+    const aStr = String(aVal).toLowerCase();
+    const bStr = String(bVal).toLowerCase();
+    const cmp = aStr.localeCompare(bStr, "ru");
+    return sortOrder === "asc" ? cmp : -cmp;
+  }) : [];
 
   const deleteMutation = useMutation({
     mutationFn: async (propertyId: string) => {
@@ -459,10 +476,78 @@ export default function PropertiesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {visibleColumns.address && <TableHead>Адрес</TableHead>}
-                    {visibleColumns.tenant && <TableHead>Арендатор</TableHead>}
-                    {visibleColumns.date && <TableHead>Дата договора</TableHead>}
-                    {visibleColumns.rent && <TableHead className="text-right">Сумма аренды</TableHead>}
+                    {visibleColumns.address && (
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          if (sortBy === "address") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortBy("address");
+                            setSortOrder("asc");
+                          }
+                        }}
+                      >
+                        <div className="flex items-center gap-1">
+                          Адрес
+                          {sortBy === "address" && <ArrowUpDown className="h-4 w-4" />}
+                        </div>
+                      </TableHead>
+                    )}
+                    {visibleColumns.tenant && (
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          if (sortBy === "tenant") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortBy("tenant");
+                            setSortOrder("asc");
+                          }
+                        }}
+                      >
+                        <div className="flex items-center gap-1">
+                          Арендатор
+                          {sortBy === "tenant" && <ArrowUpDown className="h-4 w-4" />}
+                        </div>
+                      </TableHead>
+                    )}
+                    {visibleColumns.date && (
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          if (sortBy === "contractDate") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortBy("contractDate");
+                            setSortOrder("asc");
+                          }
+                        }}
+                      >
+                        <div className="flex items-center gap-1">
+                          Дата договора
+                          {sortBy === "contractDate" && <ArrowUpDown className="h-4 w-4" />}
+                        </div>
+                      </TableHead>
+                    )}
+                    {visibleColumns.rent && (
+                      <TableHead 
+                        className="text-right cursor-pointer hover:bg-muted/50"
+                        onClick={() => {
+                          if (sortBy === "rentAmount") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortBy("rentAmount");
+                            setSortOrder("asc");
+                          }
+                        }}
+                      >
+                        <div className="flex items-center justify-end gap-1">
+                          Сумма аренды
+                          {sortBy === "rentAmount" && <ArrowUpDown className="h-4 w-4" />}
+                        </div>
+                      </TableHead>
+                    )}
                     <TableHead>Дата платежа</TableHead>
                     {visibleColumns.status && <TableHead>Статус</TableHead>}
                     <TableHead>Последний платеж</TableHead>
@@ -487,7 +572,7 @@ export default function PropertiesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {properties.map((property, idx) => (
+                  {sortedProperties.map((property, idx) => (
                     <TableRow 
                       key={property.id} 
                       data-testid={`row-property-${property.id}`}
