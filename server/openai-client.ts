@@ -439,7 +439,7 @@ For rental contracts:
     "tenant": "string",
     "contractDate": "YYYY-MM-DD",
     "rentAmount": number,
-    "paymentDueDate": "YYYY-MM-DD"
+    "paymentDueDate": "YYYY-MM-DD or null if not visible in document"
   }
 }
 
@@ -555,12 +555,12 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
     "address": "",
     "tenant": "",
     "rentAmount": 0,
-    "paymentDueDate": "2025-01-20",
     "paymentStatus": "ожидается"
   }
 }
 
-Укажите значения по умолчанию для полей, которые отсутствуют в файле.`,
+ВАЖНО: НЕ заполняйте paymentDueDate в defaultValues! Это поле должно быть либо указано в данных файла, либо оставлено пустым.
+Укажите значения по умолчанию ТОЛЬКО для обязательных полей, которые отсутствуют в файле.`,
             },
             {
               role: "user",
