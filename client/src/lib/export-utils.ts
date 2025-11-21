@@ -1,7 +1,9 @@
 import type { Property } from "@shared/schema";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
 
 interface ExportOptions {
-  format: "csv" | "json" | "html";
+  format: "csv" | "json" | "html" | "pdf";
   properties: Property[];
   filename?: string;
   visibleColumns?: Record<string, boolean>;
@@ -150,6 +152,122 @@ export function exportToHTML(options: ExportOptions): void {
   `;
 
   downloadFile(html, `${filename}.html`, "text/html");
+}
+
+export async function exportToPDF(options: ExportOptions): Promise<void> {
+  const { properties, filename = "properties", visibleColumns } = options;
+
+  if (properties.length === 0) {
+    alert("Нет данных для экспорта");
+    return;
+  }
+
+  const customFields = Array.from(
+    new Set(properties.flatMap(p => Object.keys(p.customFields || {})))
+  ).filter(f => visibleColumns?.[f] !== false);
+
+  const tableHeaders: string[] = [];
+  if (visibleColumns?.address !== false) tableHeaders.push("Адрес");
+  if (visibleColumns?.tenant !== false) tableHeaders.push("Арендатор");
+  if (visibleColumns?.date !== false) tableHeaders.push("Дата договора");
+  if (visibleColumns?.rent !== false) tableHeaders.push("Сумма аренды");
+  tableHeaders.push("Срок оплаты");
+  if (visibleColumns?.status !== false) tableHeaders.push("Статус");
+  tableHeaders.push("Последняя оплата");
+  if (visibleColumns?.notes !== false) tableHeaders.push("Примечания");
+  tableHeaders.push(...customFields);
+
+  const tableRows = properties
+    .map(p => {
+      const cells: string[] = [];
+      if (visibleColumns?.address !== false) cells.push(p.address);
+      if (visibleColumns?.tenant !== false) cells.push(p.tenant);
+      if (visibleColumns?.date !== false) cells.push(p.contractDate);
+      if (visibleColumns?.rent !== false) cells.push(String(p.rentAmount));
+      cells.push(p.paymentDueDate);
+      if (visibleColumns?.status !== false) cells.push(p.paymentStatus);
+      cells.push(p.lastPaymentDate || "");
+      if (visibleColumns?.notes !== false) cells.push(p.notes || "");
+      cells.push(...customFields.map(f => p.customFields?.[f] || ""));
+      return `<tr>${cells.map(cell => `<td>${String(cell).replace(/</g, "&lt;")}</td>`).join("")}</tr>`;
+    })
+    .join("\n");
+
+  const html = `
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Отчёт по объектам недвижимости</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    h1 { color: #1a7f1f; font-size: 24px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 11px; }
+    th { background-color: #d4f1d4; font-weight: bold; color: #1a7f1f; }
+    tr:nth-child(even) { background-color: #f9f9f9; }
+    .date { color: #666; font-size: 9px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Отчёт по управлению недвижимостью</h1>
+  <table>
+    <thead>
+      <tr>
+        ${tableHeaders.map(h => `<th>${h}</th>`).join("")}
+      </tr>
+    </thead>
+    <tbody>
+      ${tableRows}
+    </tbody>
+  </table>
+  <p class="date">Отчёт сгенерирован: ${new Date().toLocaleString("ru-RU")}</p>
+</body>
+</html>
+  `;
+
+  const element = document.createElement("div");
+  element.innerHTML = html;
+  element.style.position = "absolute";
+  element.style.left = "-9999px";
+  document.body.appendChild(element);
+
+  try {
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+    });
+
+    const imgData = canvas.toDataURL("image/png");
+    const pdf = new jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: "a4",
+    });
+
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const imgWidth = pageWidth - 20;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+    let heightLeft = imgHeight;
+    let position = 10;
+
+    pdf.addImage(imgData, "PNG", 10, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight - 20;
+
+    while (heightLeft >= 0) {
+      position = heightLeft - imgHeight + 10;
+      pdf.addPage();
+      pdf.addImage(imgData, "PNG", 10, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight - 20;
+    }
+
+    pdf.save(`${filename}.pdf`);
+  } finally {
+    document.body.removeChild(element);
+  }
 }
 
 function downloadFile(content: string, filename: string, type: string): void {

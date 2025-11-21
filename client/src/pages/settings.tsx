@@ -24,7 +24,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Download, Bell, Calendar, DollarSign, Sheet, Save, Edit2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { exportToCSV, exportToJSON, exportToHTML } from "@/lib/export-utils";
+import { exportToCSV, exportToJSON, exportToHTML, exportToPDF } from "@/lib/export-utils";
 import type { Property } from "@shared/schema";
 
 export default function Settings() {
@@ -264,11 +264,25 @@ export default function Settings() {
             variant="outline" 
             className="w-full justify-start gap-2"
             data-testid="button-export-pdf"
-            onClick={() => {
-              toast({
-                title: "Информация",
-                description: "Экспорт в PDF будет добавлен в следующей версии",
-              });
+            onClick={async () => {
+              try {
+                await exportToPDF({ 
+                  properties: properties || [], 
+                  format: "pdf",
+                  filename: `properties_${new Date().toISOString().split('T')[0]}`,
+                  visibleColumns
+                });
+                toast({
+                  title: "Экспорт завершён",
+                  description: "Отчёт скачан в формате PDF",
+                });
+              } catch (error: any) {
+                toast({
+                  title: "Ошибка",
+                  description: error.message,
+                  variant: "destructive",
+                });
+              }
             }}
           >
             <Download className="h-4 w-4" />
