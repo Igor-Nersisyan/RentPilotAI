@@ -72,6 +72,18 @@ export async function getUncachableGoogleSheetClient() {
   return google.sheets({ version: 'v4', auth: oauth2Client });
 }
 
+// Get Drive API client with the same auth mechanism as Sheets
+export async function getUncachableDriveClient() {
+  const accessToken = await getAccessToken();
+
+  const oauth2Client = new google.auth.OAuth2();
+  oauth2Client.setCredentials({
+    access_token: accessToken
+  });
+
+  return google.drive({ version: 'v3', auth: oauth2Client });
+}
+
 // Default spreadsheet ID - can be overridden via environment variable
 const SPREADSHEET_ID = process.env.GOOGLE_SHEET_ID || '';
 

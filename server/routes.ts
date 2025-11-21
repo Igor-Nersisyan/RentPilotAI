@@ -20,7 +20,7 @@ import {
   type SheetProperty,
 } from "./google-oauth";
 import { google } from 'googleapis';
-import { getUncachableGoogleSheetClient, getAccessToken } from "./google-sheets";
+import { getUncachableGoogleSheetClient, getUncachableDriveClient, getAccessToken } from "./google-sheets";
 import { 
   type Property, 
   type DashboardStats, 
@@ -1825,12 +1825,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Use Replit Connectors sheets client to access Drive API
+      // Use Replit Connectors drive client to access Drive API
       console.log(`[List] Getting spreadsheets for user ${userId} via Replit Connectors...`);
-      const sheetsClient = await getUncachableGoogleSheetClient();
+      const drive = await getUncachableDriveClient();
       
-      // Access the auth object from sheets client to create drive client
-      const drive = google.drive({ version: 'v3', auth: sheetsClient.auth });
+      // List user's spreadsheets from Google Drive
       const response = await drive.files.list({
         q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
         fields: 'files(id, name, webViewLink)',
