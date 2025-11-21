@@ -1816,7 +1816,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "demo-user";
       console.log(`[List] Current userId: ${userId}, sessionId: ${req.sessionID}`);
-      const settings = await storage.getUserSettings(userId); // Use `storage` alias
+      const settings = await storage.getUserSettings(userId);
 
       // Check if user has connected to Replit Connectors (marker token)
       if (!settings?.oauthTokens?.access_token) {
@@ -1824,27 +1824,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Replit Connectors manages tokens automatically - just use the sheets client
+      // Use Replit Connectors sheets client to access Drive API
       console.log(`[List] Getting spreadsheets for user ${userId} via Replit Connectors...`);
-      const sheets = await getUncachableGoogleSheetClient();
+      const sheetsClient = await getUncachableGoogleSheetClient();
       
-      // List all files in user's Google Drive (spreadsheets)
-      const response = await sheets.spreadsheets.values.get({
-        spreadsheetId: 'DRIVE_ROOT',
-        range: 'Files',
-      }).catch(async () => {
-        // Fallback: use Drive API to list spreadsheets
-        const drive = require('googleapis').google.drive({ version: 'v3', auth: sheets.auth });
-        const files = await drive.files.list({
-          q: "mimeType='application/vnd.google-apps.spreadsheet'",
-          spaces: 'drive',
-          fields: 'files(id, name)',
-          pageSize: 50,
-        });
-        return files.data.files || [];
+      // Access the auth object from sheets client to create drive client
+      const drive = google.drive({ version: 'v3', auth: sheetsClient.auth });
+      const response = await drive.files.list({
+        q: "mimeType='application/vnd.google-apps.spreadsheet' and trashed=false",
+        fields: 'files(id, name, webViewLink)',
+        pageSize: 100,
+        orderBy: 'modifiedTime desc',
       });
+
+      const spreadsheets = response.data.files?.map((file) => ({
+        id: file.id!,
+        name: file.name!,
+        url: file.webViewLink!,
+      })) || [];
       
-      const spreadsheets = Array.isArray(response) ? response : response.data?.files || [];
       console.log(`[List] Found ${spreadsheets.length} spreadsheets for user ${userId}`);
       res.json(spreadsheets);
     } catch (error: any) {
@@ -1857,47 +1855,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/google-sheets/create-template", async (req, res) => {
     try {
       const userId = req.session.userId || "demo-user";
-      const settings = await storage.getUserSettings(userId); // Use `storage` alias
+      const settings = await storage.getUserSettings(userId);
 
       if (!settings?.oauthTokens?.access_token) {
         console.log(`[Template] User ${userId} not authenticated`);
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Use Replit Connectors to create template - tokens managed automatically
+      // Use Replit Connectors to create template
       console.log(`[Template] Creating template spreadsheet for user ${userId} via Replit Connectors...`);
-      const sheets = await getUncachableGoogleSheetClient();
+      const sheetsClient = await getUncachableGoogleSheetClient();
       
-      const spreadsheet = await sheets.spreadsheets.create({
+      const spreadsheet = await sheetsClient.spreadsheets.create({
         requestBody: {
           properties: {
-            title: `Property Management ${new Date().toLocaleDateString('ru-RU')}`,
+            title: `Управление арендой ${new Date().toLocaleDateString('ru-RU')}`,
           },
           sheets: [{
             properties: { title: 'Объекты' },
-            data: [{
-              rowData: [{
-                values: [
-                  { userEnteredValue: { stringValue: 'ID' } },
-                  { userEnteredValue: { stringValue: 'Адрес' } },
-                  { userEnteredValue: { stringValue: 'Арендатор' } },
-                  { userEnteredValue: { stringValue: 'Дата контракта' } },
-                  { userEnteredValue: { stringValue: 'Сумма аренды' } },
-                  { userEnteredValue: { stringValue: 'Дата оплаты' } },
-                  { userEnteredValue: { stringValue: 'Статус' } },
-                  { userEnteredValue: { stringValue: 'Последняя оплата' } },
-                  { userEnteredValue: { stringValue: 'Заметки' } },
-                ].map(v => ({ values: [v] })),
-              }],
-            }],
           }],
         },
       });
 
       const id = spreadsheet.data.spreadsheetId;
       const name = spreadsheet.data.properties?.title;
-      console.log(`[Template] Created template spreadsheet ${id} for user ${userId}`);
+      
+      // Add headers to the sheet
+      await sheetsClient.spreadsheets.values.update({
+        spreadsheetId: id,
+        range: 'Объекты!A1:I1',
+        valueInputOption: 'RAW',
+        requestBody: {
+          values: [[
+            'ID',
+            'Адрес',
+            'Арендатор',
+            'Дата контракта',
+            'Сумма аренды',
+            'Дата оплаты',
+            'Статус',
+            'Последняя оплата',
+            'Заметки',
+          ]],
+        },
+      });
 
+      console.log(`[Template] Created template spreadsheet ${id} for user ${userId}`);
       res.json({ id, name, url: `https://docs.google.com/spreadsheets/d/${id}` });
     } catch (error: any) {
       console.error("Error creating template spreadsheet:", error);
