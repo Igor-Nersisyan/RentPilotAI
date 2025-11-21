@@ -41,8 +41,10 @@ app.use(session({
 // Initialize userId for each new session
 app.use((req, res, next) => {
   if (!req.session.userId) {
-    req.session.userId = `user_${nanoid()}`;
-    console.log(`[Session] New session created: ${req.session.userId}`);
+    // Use a fixed "demo-user" for demo apps instead of generating random userId
+    // This ensures consistency across popup and main window sessions
+    req.session.userId = "demo-user";
+    console.log(`[Session] Set userId to: ${req.session.userId}`);
     req.session.save((err) => {
       if (err) console.error("[Session] Error saving session:", err);
     });
