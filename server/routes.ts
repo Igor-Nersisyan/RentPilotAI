@@ -1808,14 +1808,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).send("Failed to obtain access token");
       }
 
-      // Save OAuth tokens to database
-      await storage.updateOAuthTokens(userId, {
+      // Save OAuth tokens to database - save for both state userId AND session userId
+      // This fixes production issue where popup and main window have different sessions
+      const tokenData = {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || undefined,
         expiry_date: tokens.expiry_date || undefined,
-      });
+      };
 
-      console.log(`[OAuth] ✓ Tokens saved for user ${userId}`);
+      const savePromises = [
+        storage.updateOAuthTokens(userId, tokenData),
+      ];
+
+      // If session user is different from state user, save tokens for both
+      if (sessionUserId && sessionUserId !== userId) {
+        console.log(`[OAuth] Session mismatch detected - saving tokens for both ${userId} and ${sessionUserId}`);
+        savePromises.push(storage.updateOAuthTokens(sessionUserId, tokenData));
+      }
+
+      await Promise.all(savePromises);
+      console.log(`[OAuth] ✓ Tokens saved for user ${userId}${sessionUserId !== userId ? ` and ${sessionUserId}` : ""}`);
 
       // Send success response with postMessage to parent window
       res.send(`
