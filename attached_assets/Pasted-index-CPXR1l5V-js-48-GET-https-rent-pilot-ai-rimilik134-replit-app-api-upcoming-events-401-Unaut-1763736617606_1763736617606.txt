@@ -1,0 +1,85 @@
+index-CPXR1l5V.js:48  GET https://rent-pilot-ai-rimilik134.replit.app/api/upcoming-events 401 (Unauthorized)
+(anonymous) @ index-CPXR1l5V.js:48
+a @ index-CPXR1l5V.js:48
+p @ index-CPXR1l5V.js:48
+start @ index-CPXR1l5V.js:48
+fetch @ index-CPXR1l5V.js:48
+ev @ index-CPXR1l5V.js:48
+onSubscribe @ index-CPXR1l5V.js:48
+subscribe @ index-CPXR1l5V.js:48
+(anonymous) @ index-CPXR1l5V.js:48
+u9 @ index-CPXR1l5V.js:38
+S_ @ index-CPXR1l5V.js:40
+K0 @ index-CPXR1l5V.js:40
+aU @ index-CPXR1l5V.js:40
+Tf @ index-CPXR1l5V.js:38
+wie @ index-CPXR1l5V.js:40
+nd @ index-CPXR1l5V.js:40
+$9 @ index-CPXR1l5V.js:40
+_ @ index-CPXR1l5V.js:25
+k @ index-CPXR1l5V.js:25Understand this error
+index-CPXR1l5V.js:48  GET https://rent-pilot-ai-rimilik134.replit.app/api/dashboard-stats 401 (Unauthorized)
+(anonymous) @ index-CPXR1l5V.js:48
+a @ index-CPXR1l5V.js:48
+p @ index-CPXR1l5V.js:48
+start @ index-CPXR1l5V.js:48
+fetch @ index-CPXR1l5V.js:48
+ev @ index-CPXR1l5V.js:48
+onSubscribe @ index-CPXR1l5V.js:48
+subscribe @ index-CPXR1l5V.js:48
+(anonymous) @ index-CPXR1l5V.js:48
+u9 @ index-CPXR1l5V.js:38
+S_ @ index-CPXR1l5V.js:40
+K0 @ index-CPXR1l5V.js:40
+aU @ index-CPXR1l5V.js:40
+Tf @ index-CPXR1l5V.js:38
+wie @ index-CPXR1l5V.js:40
+nd @ index-CPXR1l5V.js:40
+$9 @ index-CPXR1l5V.js:40
+_ @ index-CPXR1l5V.js:25
+k @ index-CPXR1l5V.js:25Understand this error
+index-CPXR1l5V.js:48  GET https://rent-pilot-ai-rimilik134.replit.app/api/debtors 401 (Unauthorized)
+(anonymous) @ index-CPXR1l5V.js:48
+a @ index-CPXR1l5V.js:48
+p @ index-CPXR1l5V.js:48
+start @ index-CPXR1l5V.js:48
+fetch @ index-CPXR1l5V.js:48
+ev @ index-CPXR1l5V.js:48
+onSubscribe @ index-CPXR1l5V.js:48
+subscribe @ index-CPXR1l5V.js:48
+(anonymous) @ index-CPXR1l5V.js:48
+u9 @ index-CPXR1l5V.js:38
+S_ @ index-CPXR1l5V.js:40
+K0 @ index-CPXR1l5V.js:40
+aU @ index-CPXR1l5V.js:40
+Tf @ index-CPXR1l5V.js:38
+wie @ index-CPXR1l5V.js:40
+nd @ index-CPXR1l5V.js:40
+$9 @ index-CPXR1l5V.js:40
+_ @ index-CPXR1l5V.js:25
+k @ index-CPXR1l5V.js:25Understand this error
+index-CPXR1l5V.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-CPXR1l5V.js:361
+setInterval
+(anonymous) @ index-CPXR1l5V.js:361
+mutationFn @ index-CPXR1l5V.js:361
+fn @ index-CPXR1l5V.js:48
+p @ index-CPXR1l5V.js:48
+start @ index-CPXR1l5V.js:48
+execute @ index-CPXR1l5V.js:48
+await in execute
+mutate @ index-CPXR1l5V.js:48
+(anonymous) @ index-CPXR1l5V.js:48
+onClick @ index-CPXR1l5V.js:361
+Mre @ index-CPXR1l5V.js:37
+jre @ index-CPXR1l5V.js:37
+Hre @ index-CPXR1l5V.js:37
+TL @ index-CPXR1l5V.js:37
+qH @ index-CPXR1l5V.js:37
+(anonymous) @ index-CPXR1l5V.js:37
+yN @ index-CPXR1l5V.js:40
+yH @ index-CPXR1l5V.js:37
+pS @ index-CPXR1l5V.js:37
+zO @ index-CPXR1l5V.js:37
+ine @ index-CPXR1l5V.js:37Understand this error
+index-CPXR1l5V.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.

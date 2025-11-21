@@ -1787,9 +1787,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
+    console.log(`[OAuth CALLBACK] Started. Query params:`, req.query);
     try {
       const { code, state: stateUserId } = req.query;
       const sessionUserId = req.session.userId || "demo-user";
+      
+      console.log(`[OAuth CALLBACK] code=${code}, state=${stateUserId}, sessionUserId=${sessionUserId}`);
       
       // Prefer state from Google (more reliable), fallback to session userId
       const userId = (typeof stateUserId === "string" ? stateUserId : sessionUserId) || "demo-user";
@@ -1806,6 +1809,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[OAuth] Processing callback for user ${userId}`);
 
       const tokens = await getTokensFromCode(code);
+      console.log(`[OAuth CALLBACK] Got tokens, access_token length:`, tokens.access_token?.length);
 
       if (!tokens.access_token) {
         console.error(`[OAuth] Failed to obtain access token for user ${userId}`);
