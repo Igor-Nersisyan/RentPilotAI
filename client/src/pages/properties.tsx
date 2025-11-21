@@ -43,6 +43,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { queryClient } from "@/lib/queryClient";
 import { PropertyDialog } from "@/components/property-dialog";
+import { PropertyDetails } from "@/components/property-details";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -79,6 +80,8 @@ export default function PropertiesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | "all">("all");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [detailedProperty, setDetailedProperty] = useState<Property | null>(null);
+  const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const { toast } = useToast();
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
@@ -418,6 +421,13 @@ export default function PropertiesPage() {
               Живая таблица с данными из Google Sheets
               {properties && ` • ${properties.length} объектов${filteredAndSortedProperties.length !== properties.length ? ` • ${filteredAndSortedProperties.length} видно` : ""}`}
             </p>
+            {properties && (
+              <div className="flex gap-4 mt-2 text-sm">
+                <span className="text-green-600 dark:text-green-400">✓ Оплачено: {properties.filter(p => p.paymentStatus === "paid").length}</span>
+                <span className="text-amber-600 dark:text-amber-400">⏱ Ожидание: {properties.filter(p => p.paymentStatus === "pending").length}</span>
+                <span className="text-red-600 dark:text-red-400">⚠ Просрочено: {properties.filter(p => p.paymentStatus === "overdue").length}</span>
+              </div>
+            )}
           </div>
           <div className="flex gap-2">
             <Button
@@ -685,7 +695,14 @@ export default function PropertiesPage() {
                         />
                       </TableCell>
                       {visibleColumns.address && (
-                        <TableCell className="font-medium" data-testid={`cell-address-${property.id}`}>
+                        <TableCell 
+                          className="font-medium cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 hover:underline" 
+                          data-testid={`cell-address-${property.id}`}
+                          onClick={() => {
+                            setDetailedProperty(property);
+                            setDetailsDialogOpen(true);
+                          }}
+                        >
                           {property.address}
                         </TableCell>
                       )}
