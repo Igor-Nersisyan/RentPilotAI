@@ -142,67 +142,67 @@ export function exportToExcel(options: ExportOptions): void {
   const data = [headerLabels, ...rows];
   const ws = XLSX.utils.aoa_to_sheet(data);
   
-  // Граница для всех ячеек
-  const border = {
-    left: { style: "thin", color: { rgb: "FFD3D3D3" } },
-    right: { style: "thin", color: { rgb: "FFD3D3D3" } },
-    top: { style: "thin", color: { rgb: "FFD3D3D3" } },
-    bottom: { style: "thin", color: { rgb: "FFD3D3D3" } },
-  };
-
-  // Format header row - зелёный фон, белый текст, жирный
-  const headerStyle = {
-    fill: { fgColor: { rgb: "FF1a7f1f" } },
-    font: { bold: true, color: { rgb: "FFFFFFFF" } },
-    alignment: { horizontal: "center", vertical: "center", wrapText: true },
-    border,
-  };
-
-  for (let i = 0; i < headerLabels.length; i++) {
-    const cellRef = XLSX.utils.encode_cell({ r: 0, c: i });
-    ws[cellRef].fill = headerStyle.fill;
-    ws[cellRef].font = headerStyle.font;
-    ws[cellRef].alignment = headerStyle.alignment;
-    ws[cellRef].border = headerStyle.border;
-  }
-
-  // Format data rows
-  for (let r = 1; r < data.length; r++) {
-    for (let c = 0; c < headerKeys.length; c++) {
+  // Применяем форматирование напрямую при создании
+  const cellStyles: { [key: string]: any } = {};
+  
+  for (let r = 0; r < data.length; r++) {
+    for (let c = 0; c < headerLabels.length; c++) {
       const cellRef = XLSX.utils.encode_cell({ r, c });
-      const key = headerKeys[c];
+      const key = r === 0 ? null : headerKeys[c];
       const value = data[r][c];
-
-      if (!ws[cellRef]) continue;
-
-      // Добавляем границу всем ячейкам
-      ws[cellRef].border = border;
-
-      // Форматирование денежных полей
-      if (key === "rentAmount" || (customFields.includes(key) && typeof value === "number")) {
-        ws[cellRef].num_fmt = "#,##0.00";
+      
+      if (!ws[cellRef]) {
+        ws[cellRef] = { v: value, t: "s" };
       }
 
-      // Форматирование статусов - цвета (проверяем русский текст)
-      if (key === "paymentStatus") {
-        if (value === "Оплачено") {
-          ws[cellRef].fill = { fgColor: { rgb: "FFC6E0B5" } };
-          ws[cellRef].font = { color: { rgb: "FF007400" }, bold: true };
-        } else if (value === "Просрочено") {
-          ws[cellRef].fill = { fgColor: { rgb: "FFFFCCCC" } };
-          ws[cellRef].font = { color: { rgb: "FF9C0006" }, bold: true };
-        } else if (value === "Ожидается") {
-          ws[cellRef].fill = { fgColor: { rgb: "FFFFF2CC" } };
-          ws[cellRef].font = { color: { rgb: "FF9C5700" }, bold: true };
+      // Заголовок - зелёный
+      if (r === 0) {
+        ws[cellRef].s = {
+          fill: { patternType: "solid", fgColor: { rgb: "FF1a7f1f" } },
+          font: { bold: true, color: { rgb: "FFFFFFFF" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: {
+            left: { style: "thin", color: { rgb: "FF000000" } },
+            right: { style: "thin", color: { rgb: "FF000000" } },
+            top: { style: "thin", color: { rgb: "FF000000" } },
+            bottom: { style: "thin", color: { rgb: "FF000000" } }
+          }
+        };
+      } else {
+        // Данные
+        const cellStyle: any = {
+          border: {
+            left: { style: "thin", color: { rgb: "FFD3D3D3" } },
+            right: { style: "thin", color: { rgb: "FFD3D3D3" } },
+            top: { style: "thin", color: { rgb: "FFD3D3D3" } },
+            bottom: { style: "thin", color: { rgb: "FFD3D3D3" } }
+          },
+          alignment: { horizontal: "left", vertical: "center" }
+        };
+
+        // Статусы - цветные
+        if (key === "paymentStatus") {
+          if (value === "Оплачено") {
+            cellStyle.fill = { patternType: "solid", fgColor: { rgb: "FFC6E0B5" } };
+            cellStyle.font = { bold: true, color: { rgb: "FF007400" } };
+          } else if (value === "Просрочено") {
+            cellStyle.fill = { patternType: "solid", fgColor: { rgb: "FFFFCCCC" } };
+            cellStyle.font = { bold: true, color: { rgb: "FF9C0006" } };
+          } else if (value === "Ожидается") {
+            cellStyle.fill = { patternType: "solid", fgColor: { rgb: "FFFFF2CC" } };
+            cellStyle.font = { bold: true, color: { rgb: "FF9C5700" } };
+          }
+          cellStyle.alignment = { horizontal: "center", vertical: "center" };
         }
-      }
 
-      // Выравнивание для дат и чисел
-      if (key === "contractDate" || key === "paymentDueDate" || key === "lastPaymentDate") {
-        ws[cellRef].alignment = { horizontal: "center", vertical: "center" };
-      }
-      if (key === "rentAmount" || key === "paymentStatus") {
-        ws[cellRef].alignment = { horizontal: "center", vertical: "center" };
+        // Денежные поля
+        if (key === "rentAmount") {
+          ws[cellRef].t = "n";
+          cellStyle.num_fmt = "#,##0.00";
+          cellStyle.alignment = { horizontal: "right", vertical: "center" };
+        }
+
+        ws[cellRef].s = cellStyle;
       }
     }
   }
@@ -213,12 +213,9 @@ export function exportToExcel(options: ExportOptions): void {
       header.length,
       ...rows.map(row => String(row[idx] || "").length)
     );
-    return { wch: Math.min(maxLength + 2, 30) };
+    return { wch: Math.min(maxLength + 3, 25) };
   });
   ws["!cols"] = colWidths;
-
-  // Высота заголовка
-  ws["!rows"] = [{ hpx: 25 }];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Объекты");
