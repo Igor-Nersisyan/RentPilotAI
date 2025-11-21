@@ -441,14 +441,25 @@ export default function PropertiesPage() {
     }).format(convertedAmount);
   };
 
+  const dateFormatSetting = (appSettings as any)?.dateFormat || "dd.MM.yyyy";
+
   const formatDate = (dateString: string) => {
     try {
       const date = new Date(dateString);
-      return new Intl.DateTimeFormat("ru-RU", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      }).format(date);
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear();
+
+      switch(dateFormatSetting) {
+        case 'dd.MM.yyyy':
+          return `${day}.${month}.${year}`;
+        case 'yyyy-MM-dd':
+          return `${year}-${month}-${day}`;
+        case 'dd/MM/yyyy':
+          return `${day}/${month}/${year}`;
+        default:
+          return `${day}.${month}.${year}`;
+      }
     } catch {
       return dateString;
     }
