@@ -928,6 +928,13 @@ export default function PropertiesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <PropertyDetails
+        property={detailedProperty}
+        open={detailsDialogOpen}
+        onOpenChange={setDetailsDialogOpen}
+        currency={currentCurrency}
+      />
     </div>
   );
 }
