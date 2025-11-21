@@ -1773,27 +1773,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Google OAuth - Start authorization flow
   app.get("/api/google-sheets/auth", async (req, res) => {
     try {
-      const { google } = await import("googleapis");
-      
-      // Build redirect URI dynamically from request host (works in dev and production)
-      const redirectUri = `https://${req.get("host")}/api/google-sheets/callback`;
-      
-      const oauth2Client = new google.auth.OAuth2(
-        process.env.GOOGLE_CLIENT_ID,
-        process.env.GOOGLE_CLIENT_SECRET,
-        redirectUri
-      );
-      
-      const authUrl = oauth2Client.generateAuthUrl({
-        access_type: "offline",
-        scope: [
-          "https://www.googleapis.com/auth/spreadsheets",
-          "https://www.googleapis.com/auth/drive.readonly",
-        ],
-        prompt: "consent",
-      });
-      
-      console.log(`[OAuth] Redirecting to Google auth URL`);
+      const { getAuthUrl } = await import("./google-oauth");
+      const userId = req.session.userId || "demo-user";
+      const authUrl = getAuthUrl(userId);
       res.redirect(authUrl);
     } catch (error: any) {
       console.error(`[OAuth] Auth error:`, error.message);
@@ -1816,20 +1798,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).send("Missing authorization code");
       }
 
-      const { google } = await import("googleapis");
-      
-      // Build redirect URI dynamically from request host (must match auth endpoint)
-      const redirectUri = `https://${req.get("host")}/api/google-sheets/callback`;
-      
-      const oauth2Client = new google.auth.OAuth2(
-        process.env.GOOGLE_CLIENT_ID,
-        process.env.GOOGLE_CLIENT_SECRET,
-        redirectUri
-      );
-
-      console.log(`[OAuth] Exchanging code for tokens...`);
-      const { tokens } = await oauth2Client.getToken(code);
-      
+      const { getTokensFromCode } = await import("./google-oauth");
+      const tokens = await getTokensFromCode(code);
       const userId = req.session.userId || "demo-user";
       
       await storage.updateOAuthTokens(userId, {
