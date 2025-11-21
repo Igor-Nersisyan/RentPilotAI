@@ -437,7 +437,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           try {
             await updatePropertyWithMapping(
               accessToken,
-              settings.spreadsheetId,
+              settings.spreadsheetId!,
               validatedMapping,
               index,
               { paymentStatus: converted.paymentStatus }
@@ -564,7 +564,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[Properties] Using spreadsheet: ${settings.spreadsheetId}`);
 
       // Update in Google Sheets
-      const properties = await readPropertiesFromSheet(settings.spreadsheetId, settings.fieldMapping, userId);
+      const properties = await readPropertiesFromSheet(settings.spreadsheetId!, settings.fieldMapping ?? undefined, userId);
       const propertyIndex = properties.findIndex(p => p.id === id);
 
       if (propertyIndex === -1) {
@@ -573,7 +573,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[Properties] Found property at index ${propertyIndex}, updating...`);
 
-      await updatePropertyInSheet(propertyIndex, req.body, settings.spreadsheetId, settings.fieldMapping, userId);
+      await updatePropertyInSheet(propertyIndex, req.body, settings.spreadsheetId!, settings.fieldMapping ?? undefined, userId);
 
       console.log(`[Properties] Property updated successfully`);
 
@@ -971,7 +971,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (action.action === "batch_update_field" && action.data) {
           const currentProperties = await readPropertiesWithMapping(
             accessToken,
-            settings.spreadsheetId,
+            settings.spreadsheetId!,
             validatedMapping
           );
 
@@ -980,7 +980,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             updateData[action.data.field] = action.data.value;
             await updatePropertyWithMapping(
               accessToken,
-              settings.spreadsheetId,
+              settings.spreadsheetId!,
               validatedMapping,
               i,
               updateData
@@ -994,7 +994,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           for (const entry of action.entries) {
             await writePropertyWithMapping(
               accessToken,
-              settings.spreadsheetId,
+              settings.spreadsheetId!,
               validatedMapping,
               {
                 address: entry.address || "",
@@ -1015,7 +1015,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (action.action === "add_property" && action.data) {
           await writePropertyWithMapping(
             accessToken,
-            settings.spreadsheetId,
+            settings.spreadsheetId!,
             validatedMapping,
             {
               address: action.data.address || "",
@@ -1082,7 +1082,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             await updatePropertyWithMapping(
               accessToken,
-              settings.spreadsheetId,
+              settings.spreadsheetId!,
               validatedMapping,
               propertyIndex,
               {
@@ -1129,7 +1129,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
             await updatePropertyWithMapping(
               accessToken,
-              settings.spreadsheetId,
+              settings.spreadsheetId!,
               validatedMapping,
               propertyIndex,
               updateData
@@ -1146,7 +1146,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           for (let i = count - 1; i >= 0; i--) {
             await deletePropertyWithMapping(
               accessToken,
-              settings.spreadsheetId,
+              settings.spreadsheetId!,
               i
             );
           }
@@ -1181,7 +1181,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const deletedProperty = properties[propertyIndex];
             await deletePropertyWithMapping(
               accessToken,
-              settings.spreadsheetId,
+              settings.spreadsheetId!,
               propertyIndex
             );
             return `Объект удалён: ${deletedProperty.address} (${deletedProperty.tenant})`;
@@ -1575,7 +1575,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
 
         // Process the Word document content as text using already imported function
-        const aiResult = await processTextWithAI(documentText, properties);
+        const aiResult = await processTextWithAI(documentText, validatedMapping, properties);
         
         // Process AI actions (same as voice/text input)
         const actionResult = await processAIActions(
@@ -1629,7 +1629,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Process PDF text with AI (same as voice/text input)
         const { processTextWithAI } = await import("./openai-client");
-        const aiResult = await processTextWithAI(documentText, properties);
+        const aiResult = await processTextWithAI(documentText, validatedMapping, properties);
         
         // Process AI actions (same as voice/text input)
         const actionResult = await processAIActions(
