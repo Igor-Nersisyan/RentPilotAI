@@ -62,6 +62,7 @@ export function GoogleSheetsConnect() {
     },
     enabled: !!userSettings?.oauthTokens,
     retry: false,
+    staleTime: 0,  // Always consider data stale to force refetch when enabled changes
   });
 
   const connectMutation = useMutation({
@@ -72,7 +73,13 @@ export function GoogleSheetsConnect() {
           if (event.data?.type === 'oauth-success') {
             window.removeEventListener('message', handleMessage);
             console.log('[OAuth] Success message received from popup');
-            // Refetch user settings and spreadsheets - wait for them to complete
+            // Invalidate and refetch user settings and spreadsheets with force refresh
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] }),
+              queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] }),
+            ]);
+            // Wait a bit for invalidation to take effect, then refetch
+            await new Promise(resolve => setTimeout(resolve, 100));
             await Promise.all([
               queryClient.refetchQueries({ queryKey: ["/api/user-settings"] }),
               queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] }),
