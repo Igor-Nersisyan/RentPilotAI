@@ -75,36 +75,23 @@ export function GoogleSheetsConnect() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      // Open Replit Connectors authorization window
-      const authUrl = `${window.location.origin}/api/google-sheets/oauth-start`;
-      const authWindow = window.open(authUrl, 'GoogleSheetsAuth', 'width=600,height=700,resizable=yes,scrollbars=yes');
+      // Open Replit integrations page for manual authorization
+      window.open('https://replit.com/integrations', 'ReplitIntegrations');
       
-      // Wait for authorization to complete
-      return new Promise((resolve, reject) => {
-        const checkInterval = setInterval(() => {
-          try {
-            if (authWindow?.closed) {
-              clearInterval(checkInterval);
-              // Check if user authorized by verifying connection
-              fetch(`/api/google-sheets/verify`).then(r => r.json()).then(data => {
-                if (data.connected) {
-                  resolve(data);
-                } else {
-                  reject(new Error('Authorization failed or was cancelled'));
-                }
-              }).catch(reject);
-            }
-          } catch (e) {
-            // Ignore cross-origin errors while window is open
-          }
-        }, 500);
-        
-        // Timeout after 5 minutes
+      // Show instructions to user
+      return new Promise((resolve) => {
+        toast({
+          title: "Откройте Replit Integrations",
+          description: "Найдите Google Sheets и нажмите Connect. После авторизации вернитесь сюда.",
+        });
+        // Keep window open for 60 seconds, then check if authorized
         setTimeout(() => {
-          clearInterval(checkInterval);
-          authWindow?.close();
-          reject(new Error('Authorization timeout'));
-        }, 300000);
+          fetch(`/api/google-sheets/verify`).then(r => r.json()).then(data => {
+            if (data.connected) {
+              resolve(data);
+            }
+          }).catch(() => {});
+        }, 3000);
       });
     },
     onSuccess: () => {
