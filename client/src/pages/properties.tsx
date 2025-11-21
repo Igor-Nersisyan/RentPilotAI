@@ -63,7 +63,7 @@ interface Property {
 
 interface CustomField {
   name: string;
-  type: "text" | "number" | "date";
+  type: "text" | "number" | "date" | "money";
 }
 
 export default function PropertiesPage() {
@@ -73,7 +73,7 @@ export default function PropertiesPage() {
   const [propertyToDelete, setPropertyToDelete] = useState<string | null>(null);
   const [columnDialogOpen, setColumnDialogOpen] = useState(false);
   const [newColumnName, setNewColumnName] = useState("");
-  const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date">("text");
+  const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date" | "money">("text");
   const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false);
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false);
   const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>({
