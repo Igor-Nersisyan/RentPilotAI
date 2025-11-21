@@ -107,7 +107,7 @@ export function GoogleSheetsConnect() {
     onError: (error: any) => {
       toast({
         title: "Ошибка подключения",
-        description: error.message || "Пожалуйста, авторизуйте Google Sheets в интеграциях Replit",
+        description: error.message || "Ошибка подключения к Google Sheets",
         variant: "destructive",
       });
     },
@@ -249,18 +249,12 @@ export function GoogleSheetsConnect() {
 
             <Button
               className="w-full"
-              onClick={() => {
-                toast({
-                  title: "Подключение Google Sheets",
-                  description: "В Replit Settings найдите Integrations → Google Sheets и нажмите Connect. Это займет 30 секунд.",
-                });
-                connectMutation.mutate();
-              }}
+              onClick={() => connectMutation.mutate()}
               disabled={connectMutation.isPending}
               data-testid="button-oauth-start"
             >
               <FileSpreadsheet className="w-4 h-4 mr-2" />
-              {connectMutation.isPending ? "Проверка..." : "Войти через Google"}
+              {connectMutation.isPending ? "Подключение..." : "Войти через Google"}
             </Button>
           </div>
         ) : (
