@@ -130,6 +130,9 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
       toast({
         title: "Успех",
         description: "Объект успешно создан",
@@ -153,6 +156,9 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
       toast({
         title: "Успех",
         description: "Объект успешно обновлен",

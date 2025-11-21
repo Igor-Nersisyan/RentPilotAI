@@ -104,6 +104,7 @@ export default function PropertiesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
       toast({
         title: "Объект удален",
@@ -204,6 +205,7 @@ export default function PropertiesPage() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
       setClearAllDialogOpen(false);
       toast({
@@ -225,6 +227,8 @@ export default function PropertiesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["/api/debtors"] }),
     ]);
     
     toast({

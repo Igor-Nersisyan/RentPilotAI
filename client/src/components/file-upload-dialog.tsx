@@ -58,6 +58,8 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
         });
         queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
         queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
         setFile(null);
         setPreview(null);
         onOpenChange(false);
