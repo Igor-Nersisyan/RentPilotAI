@@ -102,6 +102,32 @@ export default function PropertiesPage() {
     queryKey: ["/api/user-settings"],
   });
 
+  // Helper function to recalculate payment status based on current date
+  const recalculatePaymentStatus = (property: Property): "paid" | "pending" | "overdue" => {
+    if (property.paymentStatus === "paid") {
+      return "paid";
+    }
+    
+    if (!property.paymentDueDate) {
+      return "pending";
+    }
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const dueDate = new Date(property.paymentDueDate);
+    dueDate.setHours(0, 0, 0, 0);
+    
+    const diffTime = today.getTime() - dueDate.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    if (diffDays > 0) {
+      return "overdue";
+    }
+    
+    return "pending";
+  };
+
   const { data: appSettings } = useQuery({
     queryKey: ["/api/app-settings"],
   });
@@ -850,16 +876,18 @@ export default function PropertiesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredAndSortedProperties.map((property, idx) => (
+                  {filteredAndSortedProperties.map((property, idx) => {
+                    const actualStatus = recalculatePaymentStatus(property);
+                    return (
                     <TableRow 
                       key={property.id} 
                       data-testid={`row-property-${property.id}`}
                       className={`hover-elevate ${
                         selectedIds.has(property.id) 
                           ? "bg-green-100 dark:bg-green-950"
-                          : property.paymentStatus === "overdue" 
+                          : actualStatus === "overdue" 
                           ? "bg-red-50 dark:bg-red-950" 
-                          : property.paymentStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0
+                          : actualStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0
                           ? "bg-yellow-50 dark:bg-yellow-950"
                           : idx % 2 === 0 
                           ? "bg-muted/20 hover:bg-muted/40" 
