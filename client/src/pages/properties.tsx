@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search } from "lucide-react";
 import { convertCurrency } from "@/lib/currency-converter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,6 +76,9 @@ export default function PropertiesPage() {
   const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>("address");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string | "all">("all");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
@@ -102,20 +105,28 @@ export default function PropertiesPage() {
     notes: true,
   };
 
-  // Sort properties
-  const sortedProperties = properties ? [...properties].sort((a, b) => {
-    let aVal: any = a[sortBy as keyof Property] || "";
-    let bVal: any = b[sortBy as keyof Property] || "";
-    
-    if (typeof aVal === "number" && typeof bVal === "number") {
-      return sortOrder === "asc" ? aVal - bVal : bVal - aVal;
-    }
-    
-    const aStr = String(aVal).toLowerCase();
-    const bStr = String(bVal).toLowerCase();
-    const cmp = aStr.localeCompare(bStr, "ru");
-    return sortOrder === "asc" ? cmp : -cmp;
-  }) : [];
+  // Filter and sort properties
+  const filteredAndSortedProperties = properties ? [...properties]
+    .filter(p => {
+      const matchSearch = searchQuery === "" || 
+        p.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.tenant.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchStatus = statusFilter === "all" || p.paymentStatus === statusFilter;
+      return matchSearch && matchStatus;
+    })
+    .sort((a, b) => {
+      let aVal: any = a[sortBy as keyof Property] || "";
+      let bVal: any = b[sortBy as keyof Property] || "";
+      
+      if (typeof aVal === "number" && typeof bVal === "number") {
+        return sortOrder === "asc" ? aVal - bVal : bVal - aVal;
+      }
+      
+      const aStr = String(aVal).toLowerCase();
+      const bStr = String(bVal).toLowerCase();
+      const cmp = aStr.localeCompare(bStr, "ru");
+      return sortOrder === "asc" ? cmp : -cmp;
+    }) : [];
 
   const deleteMutation = useMutation({
     mutationFn: async (propertyId: string) => {
@@ -399,49 +410,106 @@ export default function PropertiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-properties">Объекты недвижимости</h1>
-          <p className="text-muted-foreground">
-            Живая таблица с данными из Google Sheets
-            {properties && ` • ${properties.length} объектов`}
-          </p>
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight" data-testid="heading-properties">Объекты недвижимости</h1>
+            <p className="text-muted-foreground">
+              Живая таблица с данными из Google Sheets
+              {properties && ` • ${properties.length} объектов${filteredAndSortedProperties.length !== properties.length ? ` • ${filteredAndSortedProperties.length} видно` : ""}`}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              onClick={() => setColumnDialogOpen(true)}
+              variant="outline"
+              data-testid="button-add-column"
+            >
+              <Columns className="h-4 w-4 mr-2" />
+              Добавить колонку
+            </Button>
+            <Button
+              onClick={handleAddProperty}
+              variant="default"
+              data-testid="button-add-property"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Добавить объект
+            </Button>
+            {selectedIds.size > 0 && (
+              <Button
+                onClick={async () => {
+                  try {
+                    for (const id of selectedIds) {
+                      await fetch(`/api/properties/${id}`, { method: "DELETE" });
+                    }
+                    queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+                    queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+                    setSelectedIds(new Set());
+                    toast({
+                      title: "Объекты удалены",
+                      description: `Удалено ${selectedIds.size} объектов`,
+                    });
+                  } catch (error: any) {
+                    toast({
+                      title: "Ошибка",
+                      description: error.message,
+                      variant: "destructive",
+                    });
+                  }
+                }}
+                variant="destructive"
+                size="sm"
+                data-testid="button-bulk-delete"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Удалить ({selectedIds.size})
+              </Button>
+            )}
+            <Button
+              onClick={() => setClearAllDialogOpen(true)}
+              variant="outline"
+              disabled={!properties || properties.length === 0 || clearAllMutation.isPending}
+              data-testid="button-clear-all"
+            >
+              <Trash className="h-4 w-4 mr-2" />
+              Очистить таблицу
+            </Button>
+            <Button
+              onClick={handleRefresh}
+              disabled={isLoading}
+              variant="outline"
+              data-testid="button-refresh"
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+              Обновить
+            </Button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button
-            onClick={() => setColumnDialogOpen(true)}
-            variant="outline"
-            data-testid="button-add-column"
-          >
-            <Columns className="h-4 w-4 mr-2" />
-            Добавить колонку
-          </Button>
-          <Button
-            onClick={handleAddProperty}
-            variant="default"
-            data-testid="button-add-property"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Добавить объект
-          </Button>
-          <Button
-            onClick={() => setClearAllDialogOpen(true)}
-            variant="outline"
-            disabled={!properties || properties.length === 0 || clearAllMutation.isPending}
-            data-testid="button-clear-all"
-          >
-            <Trash className="h-4 w-4 mr-2" />
-            Очистить таблицу
-          </Button>
-          <Button
-            onClick={handleRefresh}
-            disabled={isLoading}
-            variant="outline"
-            data-testid="button-refresh"
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Обновить
-          </Button>
+
+        {/* Search and Filter Bar */}
+        <div className="flex gap-3">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Поиск по адресу или арендатору..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+              data-testid="input-search-properties"
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-48" data-testid="select-status-filter">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Все статусы</SelectItem>
+              <SelectItem value="paid">Оплачено</SelectItem>
+              <SelectItem value="pending">Ожидает оплаты</SelectItem>
+              <SelectItem value="overdue">Просрочено</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -476,6 +544,21 @@ export default function PropertiesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-12">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.size === filteredAndSortedProperties.length && filteredAndSortedProperties.length > 0}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedIds(new Set(filteredAndSortedProperties.map(p => p.id)));
+                          } else {
+                            setSelectedIds(new Set());
+                          }
+                        }}
+                        data-testid="checkbox-select-all"
+                        className="cursor-pointer"
+                      />
+                    </TableHead>
                     {visibleColumns.address && (
                       <TableHead 
                         className="cursor-pointer hover:bg-muted/50"
@@ -572,14 +655,31 @@ export default function PropertiesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedProperties.map((property, idx) => (
+                  {filteredAndSortedProperties.map((property, idx) => (
                     <TableRow 
                       key={property.id} 
                       data-testid={`row-property-${property.id}`}
                       className={`hover-elevate ${
                         idx % 2 === 0 ? "bg-muted/20 hover:bg-muted/40" : "hover:bg-muted/20"
-                      }`}
+                      }${selectedIds.has(property.id) ? " bg-blue-100 dark:bg-blue-950" : ""}`}
                     >
+                      <TableCell className="w-12">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(property.id)}
+                          onChange={(e) => {
+                            const newSelected = new Set(selectedIds);
+                            if (e.target.checked) {
+                              newSelected.add(property.id);
+                            } else {
+                              newSelected.delete(property.id);
+                            }
+                            setSelectedIds(newSelected);
+                          }}
+                          data-testid={`checkbox-select-${property.id}`}
+                          className="cursor-pointer"
+                        />
+                      </TableCell>
                       {visibleColumns.address && (
                         <TableCell className="font-medium" data-testid={`cell-address-${property.id}`}>
                           {property.address}
