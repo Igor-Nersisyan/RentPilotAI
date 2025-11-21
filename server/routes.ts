@@ -1996,6 +1996,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "demo-user";
       const settings = await storage.getOrCreateUserSettings(userId); // Use `storage` alias
+      
+      // Clear spreadsheet data if no valid OAuth tokens
+      if (!settings?.oauthTokens?.access_token) {
+        if (settings.spreadsheetId || settings.fieldMapping) {
+          console.log(`[Auth] Clearing phantom spreadsheet data for user ${userId} (no valid tokens)`);
+          await storage.updateUserSettings(userId, {
+            spreadsheetId: undefined,
+            spreadsheetName: undefined,
+            fieldMapping: undefined,
+          });
+          // Return cleared settings
+          const clearedSettings = await storage.getUserSettings(userId);
+          res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+          return res.json(clearedSettings);
+        }
+      }
+      
+      res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
       res.json(settings);
     } catch (error: any) {
       console.error("Error getting user settings:", error);
