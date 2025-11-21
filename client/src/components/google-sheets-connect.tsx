@@ -43,16 +43,24 @@ export function GoogleSheetsConnect() {
   const { data: userSettings, isLoading: isLoadingSettings } = useQuery<UserSettingsDB>({
     queryKey: ["/api/user-settings"],
     queryFn: async () => {
-      const response = await fetch(`/api/user-settings`);
+      const response = await fetch(`/api/user-settings?t=${Date.now()}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       if (!response.ok) throw new Error("Failed to load settings");
       return response.json();
     },
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const { data: spreadsheets, isLoading: isLoadingSpreadsheets, error: spreadsheetsError } = useQuery<SpreadsheetInfo[]>({
     queryKey: ["/api/google-sheets/list"],
     queryFn: async () => {
-      const response = await fetch(`/api/google-sheets/list`);
+      const response = await fetch(`/api/google-sheets/list?t=${Date.now()}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       if (!response.ok) {
         if (response.status === 401) return [];
         const errorData = await response.json().catch(() => ({ error: "Failed to load spreadsheets" }));
@@ -62,6 +70,8 @@ export function GoogleSheetsConnect() {
     },
     enabled: !!userSettings?.oauthTokens,
     retry: false,
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const connectMutation = useMutation({
