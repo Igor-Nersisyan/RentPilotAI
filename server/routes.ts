@@ -1915,6 +1915,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.set('Expires', '0');
     try {
       const userId = req.session.userId || "demo-user";
+      console.log(`[List] Current userId: ${userId}, sessionId: ${req.sessionID}`);
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
