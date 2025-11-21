@@ -2052,6 +2052,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const settings = await storage.getOrCreateUserSettings(userId);
+      res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
       res.json(settings);
     } catch (error: any) {
       console.error("Error getting user settings:", error);
