@@ -75,15 +75,43 @@ export function GoogleSheetsConnect() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      // Simply verify connection - Replit Connectors handles OAuth on backend
-      const response = await fetch(`/api/google-sheets/verify`, { method: 'POST' });
-      const data = await response.json();
+      // Open Google OAuth authorization in popup window
+      const authWindow = window.open(`${window.location.origin}/api/google-sheets/auth`, 'GoogleAuth', 'width=500,height=700');
       
-      if (!data.connected) {
-        throw new Error(data.error || 'Failed to connect to Google Sheets');
-      }
-      
-      return data;
+      return new Promise<any>((resolve, reject) => {
+        let attempts = 0;
+        const maxAttempts = 120; // 6 minutes
+        
+        const checkAuth = setInterval(async () => {
+          attempts++;
+          
+          try {
+            const response = await fetch(`/api/google-sheets/verify`, { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.connected) {
+              clearInterval(checkAuth);
+              authWindow?.close();
+              resolve(data);
+              return;
+            }
+          } catch (e) {
+            // Continue checking
+          }
+          
+          if (authWindow?.closed && attempts > 5) {
+            clearInterval(checkAuth);
+            reject(new Error('Authorization cancelled'));
+            return;
+          }
+          
+          if (attempts >= maxAttempts) {
+            clearInterval(checkAuth);
+            authWindow?.close();
+            reject(new Error('Authorization timeout'));
+          }
+        }, 3000);
+      });
     },
     onSuccess: () => {
       // Clear the user disconnect flag when they connect
