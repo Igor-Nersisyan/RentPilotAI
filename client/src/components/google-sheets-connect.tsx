@@ -85,7 +85,6 @@ export function GoogleSheetsConnect() {
       return await response.json();
     },
     onSuccess: () => {
-      console.log('[OAuth] Replit Connectors - authorization successful');
       // Clear the user disconnect flag when they connect
       localStorage.removeItem("gs_user_disconnected");
       setIsUserDisconnected(false);
