@@ -10,20 +10,70 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { Download, Bell, Calendar, DollarSign, Sheet } from "lucide-react";
-import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Download, Bell, Calendar, DollarSign, Sheet, Save } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Settings() {
+  const { toast } = useToast();
+  
   const { data: userSettings, isLoading } = useQuery({
     queryKey: ["/api/user-settings"],
+  });
+
+  const { data: appSettings } = useQuery({
+    queryKey: ["/api/app-settings"],
   });
 
   const [currency, setCurrency] = useState("RUB");
   const [dateFormat, setDateFormat] = useState("dd.MM.yyyy");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [overdueAlerts, setOverdueAlerts] = useState(true);
+
+  useEffect(() => {
+    if (appSettings) {
+      setCurrency(appSettings.currency || "RUB");
+      setDateFormat(appSettings.dateFormat || "dd.MM.yyyy");
+      setNotificationsEnabled(appSettings.notificationsEnabled !== false);
+      setOverdueAlerts(appSettings.overdueAlerts !== false);
+    }
+  }, [appSettings]);
+
+  const saveSettingsMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("/api/app-settings", {
+        method: "POST",
+        body: JSON.stringify({
+          currency,
+          dateFormat,
+          notificationsEnabled,
+          overdueAlerts,
+        }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/app-settings"] });
+      toast({
+        title: "Настройки сохранены",
+        description: "Ваши параметры были успешно обновлены",
+      });
+      localStorage.setItem("appSettings", JSON.stringify({
+        currency,
+        dateFormat,
+        notificationsEnabled,
+        overdueAlerts,
+      }));
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   return (
     <div className="space-y-8 max-w-4xl">
@@ -73,13 +123,13 @@ export default function Settings() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="RUB">RUB - Российский рубль</SelectItem>
-                <SelectItem value="USD">USD - Доллар США</SelectItem>
-                <SelectItem value="EUR">EUR - Евро</SelectItem>
-                <SelectItem value="KZT">KZT - Казахстанский тенге</SelectItem>
+                <SelectItem value="RUB">RUB - Российский рубль (₽)</SelectItem>
+                <SelectItem value="USD">USD - Доллар США ($)</SelectItem>
+                <SelectItem value="EUR">EUR - Евро (€)</SelectItem>
+                <SelectItem value="KZT">KZT - Казахстанский тенге (₸)</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">Текущая валюта: <span className="font-medium">{currency}</span></p>
+            <p className="text-xs text-muted-foreground">Текущая валюта: <span className="font-medium">{currency}</span> - суммы будут автоматически пересчитаны</p>
           </div>
 
           <div className="space-y-2">
@@ -201,6 +251,20 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Save Settings Button */}
+      <div className="flex justify-end">
+        <Button
+          size="lg"
+          className="gap-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white"
+          onClick={() => saveSettingsMutation.mutate()}
+          disabled={saveSettingsMutation.isPending}
+          data-testid="button-save-settings"
+        >
+          <Save className="h-4 w-4" />
+          {saveSettingsMutation.isPending ? "Сохранение..." : "Сохранить настройки"}
+        </Button>
+      </div>
     </div>
   );
 }

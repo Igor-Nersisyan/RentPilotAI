@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "./db";
-import { userSettings, type UserSettingsDB, type UserSettingsInsert, type FieldMapping, type CustomField } from "@shared/schema";
+import { userSettings, appSettings, type UserSettingsDB, type UserSettingsInsert, type AppSettingsDB, type AppSettingsInsert, type FieldMapping, type CustomField } from "@shared/schema";
 
 /**
  * Storage service for user settings using PostgreSQL via Drizzle ORM
@@ -165,4 +165,43 @@ class UserSettingsStorage {
 }
 
 // Singleton instance
+class AppSettingsStorage {
+  async getAppSettings(userId: string): Promise<AppSettingsDB | undefined> {
+    const result = await db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.userId, userId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getOrCreateAppSettings(userId: string): Promise<AppSettingsDB> {
+    let settings = await this.getAppSettings(userId);
+    if (!settings) {
+      const result = await db
+        .insert(appSettings)
+        .values({ userId })
+        .returning();
+      settings = result[0];
+    }
+    return settings;
+  }
+
+  async updateAppSettings(
+    userId: string,
+    updates: Partial<Omit<AppSettingsInsert, "userId">>
+  ): Promise<AppSettingsDB | null> {
+    const result = await db
+      .update(appSettings)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(appSettings.userId, userId))
+      .returning();
+    return result[0] || null;
+  }
+}
+
 export const userSettingsStorage = new UserSettingsStorage();
+export const appSettingsStorage = new AppSettingsStorage();

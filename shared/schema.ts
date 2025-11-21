@@ -101,6 +101,17 @@ export const fieldMappingSchema = z.record(z.string(), z.string());
 
 export type FieldMapping = z.infer<typeof fieldMappingSchema>;
 
+export const appSettingsSchema = z.object({
+  userId: z.string(),
+  currency: z.enum(["RUB", "USD", "EUR", "KZT"]).default("RUB"),
+  dateFormat: z.string().default("dd.MM.yyyy"),
+  notificationsEnabled: z.boolean().default(true),
+  overdueAlerts: z.boolean().default(true),
+  visibleColumns: z.array(z.string()).optional(), // Column names to show in table
+});
+
+export type AppSettings = z.infer<typeof appSettingsSchema>;
+
 export const userSettingsSchema = z.object({
   userId: z.string(),
   spreadsheetId: z.string().optional(),
@@ -164,3 +175,18 @@ export const userSettings = pgTable("user_settings", {
 
 export type UserSettingsDB = typeof userSettings.$inferSelect;
 export type UserSettingsInsert = typeof userSettings.$inferInsert;
+
+// App settings table for currency, date format, etc
+export const appSettings = pgTable("app_settings", {
+  userId: text("user_id").primaryKey(),
+  currency: text("currency").default("RUB"),
+  dateFormat: text("date_format").default("dd.MM.yyyy"),
+  notificationsEnabled: text("notifications_enabled").default("true"),
+  overdueAlerts: text("overdue_alerts").default("true"),
+  visibleColumns: text("visible_columns"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type AppSettingsDB = typeof appSettings.$inferSelect;
+export type AppSettingsInsert = typeof appSettings.$inferInsert;
