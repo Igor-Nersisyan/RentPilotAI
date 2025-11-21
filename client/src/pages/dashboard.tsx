@@ -4,7 +4,6 @@ import { UpcomingEvents } from "@/components/upcoming-events";
 import { DebtorsList } from "@/components/debtors-list";
 import { ActionButtons } from "@/components/action-buttons";
 import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
-import { AIAssistant } from "@/components/ai-assistant";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -56,8 +55,6 @@ export default function Dashboard() {
           AI-анализ и аналитика для ваших объектов в аренде
         </p>
       </div>
-
-      <AIAssistant />
 
       <div className="flex justify-end gap-2">
         <Button
