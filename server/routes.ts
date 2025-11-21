@@ -1835,10 +1835,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
               <p>Окно закроется автоматически...</p>
             </div>
             <script>
-              if (window.opener) {
-                window.opener.postMessage({ type: 'oauth-success' }, '*');
-              }
-              setTimeout(() => window.close(), 2000);
+              // Delay message sending to ensure tokens are fully saved
+              setTimeout(() => {
+                if (window.opener) {
+                  window.opener.postMessage({ type: 'oauth-success' }, '*');
+                }
+              }, 500);
+              setTimeout(() => window.close(), 2500);
             </script>
           </body>
         </html>

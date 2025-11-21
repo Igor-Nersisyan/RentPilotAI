@@ -68,13 +68,15 @@ export function GoogleSheetsConnect() {
     mutationFn: async () => {
       return new Promise<void>((resolve, reject) => {
         // Handle OAuth messages from popup window
-        const handleMessage = (event: MessageEvent) => {
+        const handleMessage = async (event: MessageEvent) => {
           if (event.data?.type === 'oauth-success') {
             window.removeEventListener('message', handleMessage);
             console.log('[OAuth] Success message received from popup');
-            // Refetch user settings and spreadsheets
-            queryClient.refetchQueries({ queryKey: ["/api/user-settings"] });
-            queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] });
+            // Refetch user settings and spreadsheets - wait for them to complete
+            await Promise.all([
+              queryClient.refetchQueries({ queryKey: ["/api/user-settings"] }),
+              queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] }),
+            ]);
             toast({
               title: "Google Sheets подключен",
               description: "Теперь выберите таблицу для работы",
@@ -90,8 +92,8 @@ export function GoogleSheetsConnect() {
         window.addEventListener('message', handleMessage);
         
         // Open popup window for OAuth
-        const width = 500;
-        const height = 600;
+        const width = 700;
+        const height = 900;
         const left = window.screenX + (window.outerWidth - width) / 2;
         const top = window.screenY + (window.outerHeight - height) / 2;
         
