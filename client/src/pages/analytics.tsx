@@ -13,6 +13,7 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
+  ComposedChart,
 } from "recharts";
 import { TrendingUp, DollarSign, AlertTriangle, CheckCircle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,15 +50,19 @@ export default function AnalyticsPage() {
   const isLoading = propertiesLoading || statsLoading;
 
   // Prepare chart data
-  const statusData = [
+  const allStatusData = [
     { name: "Оплачено", value: stats?.paidCount || 0, color: "hsl(var(--primary))" },
     { name: "Ожидается", value: stats?.pendingCount || 0, color: "hsl(var(--muted))" },
     { name: "Просрочено", value: stats?.overdueCount || 0, color: "hsl(var(--destructive))" },
   ];
+  
+  // Filter out zero values for better pie chart display
+  const statusData = allStatusData.filter(item => item.value > 0);
 
   const revenueByProperty = properties
     ?.map((property) => ({
-      name: property.address, // Full address
+      name: property.address.length > 35 ? property.address.substring(0, 32) + "..." : property.address, // Truncate long addresses
+      fullAddress: property.address, // Keep full address for tooltip
       amount: property.rentAmount,
       status: property.paymentStatus,
     }))
@@ -176,9 +181,9 @@ export default function AnalyticsPage() {
                   data={statusData}
                   cx="50%"
                   cy="50%"
-                  labelLine={false}
-                  label={(entry) => `${entry.name}: ${entry.value}`}
-                  outerRadius={100}
+                  labelLine={true}
+                  label={({ name, value }) => `${name}: ${value}`}
+                  outerRadius={80}
                   fill="#8884d8"
                   dataKey="value"
                 >
@@ -186,7 +191,7 @@ export default function AnalyticsPage() {
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip formatter={(value: number) => value} />
               </PieChart>
             </ResponsiveContainer>
           </CardContent>
@@ -200,19 +205,24 @@ export default function AnalyticsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={revenueByProperty}>
+            <ResponsiveContainer width="100%" height={350}>
+              <BarChart data={revenueByProperty} margin={{ top: 20, right: 30, left: 0, bottom: 120 }}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis
                   dataKey="name"
                   angle={-45}
                   textAnchor="end"
-                  height={100}
-                  tick={{ fontSize: 12 }}
+                  height={120}
+                  tick={{ fontSize: 11 }}
+                  interval={0}
                 />
                 <YAxis tickFormatter={(value) => `${value / 1000}k`} />
                 <Tooltip
                   formatter={(value: number) => formatCurrency(value)}
+                  labelFormatter={(label) => {
+                    const item = revenueByProperty.find(p => p.name === label);
+                    return item?.fullAddress || label;
+                  }}
                   labelStyle={{ color: "hsl(var(--foreground))" }}
                   contentStyle={{
                     backgroundColor: "hsl(var(--card))",
