@@ -117,6 +117,15 @@ export function GoogleSheetsConnect() {
         const mainWindowUserId = userSettings?.userId || "demo-user";
         const authUrl = `/api/google-sheets/auth?mainUserId=${encodeURIComponent(mainWindowUserId)}`;
         
+        // Set COOP header on main window to allow popup communication
+        const coopMeta = document.querySelector('meta[http-equiv="Cross-Origin-Opener-Policy"]');
+        if (!coopMeta) {
+          const meta = document.createElement('meta');
+          meta.httpEquiv = 'Cross-Origin-Opener-Policy';
+          meta.content = 'same-origin-allow-popups';
+          document.head.appendChild(meta);
+        }
+        
         const width = 700;
         const height = 900;
         const left = window.screenX + (window.outerWidth - width) / 2;
