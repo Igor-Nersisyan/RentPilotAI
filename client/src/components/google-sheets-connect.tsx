@@ -501,7 +501,8 @@ export function GoogleSheetsConnect() {
           <AlertDialogCancel>Отмена</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              window.location.href = `/api/google-sheets/auth`;
+              const mainWindowUserId = userSettings?.userId || "demo-user";
+              window.location.href = `/api/google-sheets/auth?mainUserId=${encodeURIComponent(mainWindowUserId)}`;
             }}
           >
             Продолжить
