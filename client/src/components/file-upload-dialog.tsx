@@ -48,7 +48,7 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
       
       return data;
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       if (data.success) {
         const hasErrors = data.error && data.error.length > 0;
         toast({
@@ -56,10 +56,16 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
           description: hasErrors ? `${data.message}\n\nНекоторые строки не были импортированы:\n${data.error}` : data.message,
           variant: hasErrors ? "default" : "default",
         });
-        queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
+        
+        // Wait for all cache invalidations to complete before closing dialog
+        await Promise.all([
+          queryClient.refetchQueries({ queryKey: ["/api/properties"] }),
+          queryClient.refetchQueries({ queryKey: ["/api/dashboard-stats"] }),
+          queryClient.refetchQueries({ queryKey: ["/api/upcoming-events"] }),
+          queryClient.refetchQueries({ queryKey: ["/api/debtors"] }),
+          queryClient.refetchQueries({ queryKey: ["/api/user-settings"] }),
+        ]);
+        
         setFile(null);
         setPreview(null);
         onOpenChange(false);
