@@ -259,6 +259,10 @@
     @apply transition-all duration-200 ease-out;
   }
 
+  .transition-fast {
+    @apply transition-all duration-150 ease-out;
+  }
+
   /* Shimmer loading effect */
   .skeleton {
     background: linear-gradient(
@@ -278,6 +282,105 @@
     100% {
       background-position: 200% 0;
     }
+  }
+
+  /* Page transition animation */
+  @keyframes pageEnter {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .page-enter {
+    animation: pageEnter 0.3s ease-out;
+  }
+
+  /* Enhanced focus states */
+  input:focus,
+  textarea:focus,
+  select:focus {
+    @apply ring-2 ring-offset-2 transition-all duration-200;
+  }
+
+  /* Smooth button transitions */
+  button {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  /* Input placeholder animation */
+  input::placeholder,
+  textarea::placeholder {
+    @apply transition-colors duration-200;
+  }
+
+  input:focus::placeholder,
+  textarea:focus::placeholder {
+    @apply text-muted-foreground/50;
+  }
+
+  /* Enhanced form control focus */
+  .form-input:focus,
+  .form-textarea:focus,
+  .form-select:focus {
+    @apply ring-2 ring-primary ring-offset-2 ring-offset-background;
+  }
+
+  /* Smooth icon transitions */
+  [class*="icon"] {
+    @apply transition-transform duration-200;
+  }
+
+  button:hover [class*="icon"],
+  a:hover [class*="icon"] {
+    @apply scale-110;
+  }
+
+  /* Link smooth transitions */
+  a {
+    @apply transition-colors duration-200;
+  }
+
+  /* Badge smooth transitions */
+  .badge {
+    @apply transition-all duration-200;
+  }
+
+  /* Card smooth transitions */
+  .card {
+    @apply transition-all duration-300;
+  }
+
+  /* Sidebar smooth transitions */
+  .sidebar {
+    @apply transition-all duration-300;
+  }
+
+  /* Dialog smooth transitions */
+  [role="dialog"] {
+    @apply transition-all duration-300;
+  }
+
+  /* Tooltip smooth transitions */
+  [role="tooltip"] {
+    @apply transition-opacity duration-200;
+  }
+
+  /* Select smooth transitions */
+  select {
+    @apply transition-all duration-200;
+  }
+
+  select:hover {
+    @apply border-ring/50;
+  }
+
+  select:focus {
+    @apply ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
 
   /* Hide ugly search cancel button in Chrome until we can style it properly */

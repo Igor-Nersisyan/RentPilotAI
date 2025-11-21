@@ -26,12 +26,12 @@ export function ThemeToggle() {
       size="icon"
       onClick={toggleTheme}
       data-testid="button-theme-toggle"
-      className="h-9 w-9"
+      className="h-9 w-9 transition-all duration-300 hover:bg-muted/60 group"
     >
       {theme === "light" ? (
-        <Moon className="h-4 w-4" />
+        <Moon className="h-5 w-5 transition-all duration-300 group-hover:rotate-12 group-active:rotate-45" />
       ) : (
-        <Sun className="h-4 w-4" />
+        <Sun className="h-5 w-5 transition-all duration-300 group-hover:rotate-12 group-active:rotate-45" />
       )}
     </Button>
   );

@@ -44,7 +44,7 @@ export default function App() {
                 <ThemeToggle />
               </header>
               <main className="flex-1 overflow-auto">
-                <div className="container mx-auto max-w-7xl p-6">
+                <div className="container mx-auto max-w-7xl p-6 page-enter">
                   <Router />
                 </div>
               </main>
