@@ -40,13 +40,14 @@ export function GoogleSheetsConnect() {
   const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
   const [isReconnectDialogOpen, setIsReconnectDialogOpen] = useState(false);
 
-  const { data: userSettings, isLoading: isLoadingSettings } = useQuery<UserSettingsDB>({
+  const { data: userSettings, isLoading: isLoadingSettings, refetch: refetchUserSettings } = useQuery<UserSettingsDB>({
     queryKey: ["/api/user-settings"],
     queryFn: async () => {
       const response = await fetch(`/api/user-settings`);
       if (!response.ok) throw new Error("Failed to load settings");
       return response.json();
     },
+    staleTime: 0,  // Always consider data stale to ensure OAuth changes are reflected immediately
   });
 
   const { data: spreadsheets, isLoading: isLoadingSpreadsheets, error: spreadsheetsError } = useQuery<SpreadsheetInfo[]>({
@@ -73,17 +74,15 @@ export function GoogleSheetsConnect() {
           if (event.data?.type === 'oauth-success') {
             window.removeEventListener('message', handleMessage);
             console.log('[OAuth] Success message received from popup');
-            // Invalidate and refetch user settings and spreadsheets with force refresh
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] }),
-              queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] }),
-            ]);
-            // Wait a bit for invalidation to take effect, then refetch
-            await new Promise(resolve => setTimeout(resolve, 100));
-            await Promise.all([
-              queryClient.refetchQueries({ queryKey: ["/api/user-settings"] }),
+            // Wait for tokens to be fully saved on server before refetching
+            await new Promise(resolve => setTimeout(resolve, 600));
+            // Refetch user settings and spreadsheets to get updated OAuth data
+            const results = await Promise.all([
+              refetchUserSettings(),
               queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] }),
             ]);
+            // Log the results for debugging
+            console.log('[OAuth] Refetch results:', results);
             toast({
               title: "Google Sheets подключен",
               description: "Теперь выберите таблицу для работы",
