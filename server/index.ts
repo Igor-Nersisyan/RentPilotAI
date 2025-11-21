@@ -41,6 +41,9 @@ app.use((req, res, next) => {
   if (!req.session.userId) {
     req.session.userId = `user_${nanoid()}`;
     console.log(`[Session] Created new session with userId: ${req.session.userId}`);
+    req.session.save((err) => {
+      if (err) console.error("[Session] Error saving session:", err);
+    });
   }
   next();
 });
