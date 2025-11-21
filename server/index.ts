@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import pgSimple from "connect-pg-simple";
+import { nanoid } from "nanoid";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
@@ -26,7 +27,7 @@ app.use(session({
   }),
   secret: process.env.SESSION_SECRET || "development-secret-change-in-production",
   resave: false,
-  saveUninitialized: false,
+  saveUninitialized: true,
   cookie: {
     secure: process.env.NODE_ENV === "production",
     httpOnly: true,
@@ -34,6 +35,15 @@ app.use(session({
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
   },
 }));
+
+// Initialize userId for each new session
+app.use((req, res, next) => {
+  if (!req.session.userId) {
+    req.session.userId = `user_${nanoid()}`;
+    console.log(`[Session] Created new session with userId: ${req.session.userId}`);
+  }
+  next();
+});
 
 app.use(express.json({
   verify: (req, _res, buf) => {
