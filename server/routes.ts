@@ -1,4 +1,3 @@
-import { randomUUID } from "crypto";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
@@ -240,10 +239,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/properties/:propertyId", async (req, res) => {
     try {
       const { propertyId } = req.params;
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -298,10 +294,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Clear all properties (delete all data rows, keeping headers)
   app.post("/api/properties/clear-all", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -393,10 +386,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all properties (with dynamic field mapping)
   app.get("/api/properties", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       console.log(`[Properties] Fetching properties for user ${userId}`);
 
@@ -487,10 +477,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create new property (with dynamic field mapping)
   app.post("/api/properties", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const propertyData = req.body;
 
       console.log(`[Properties] Creating property for user ${userId}`);
@@ -564,10 +551,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/properties/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       console.log(`[Properties] Updating property ${id} for user ${userId}`);
 
@@ -604,10 +588,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/properties/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       console.log(`[Properties] Patching property ${id} for user ${userId}`);
 
@@ -679,10 +660,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get dashboard statistics (with dynamic field mapping)
   app.get("/api/dashboard-stats", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -738,10 +716,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get upcoming events (with dynamic field mapping)
   app.get("/api/upcoming-events", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -825,10 +800,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get debtors (with dynamic field mapping)
   app.get("/api/debtors", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -1282,10 +1254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/process-text", async (req, res) => {
     try {
       const { message } = req.body;
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       if (!message) {
         return res.status(400).json({ 
@@ -1359,10 +1328,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log(`[Voice] 🎤 Request received at ${new Date().toISOString()}`);
 
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       if (!req.file) {
         console.error(`[Voice] ❌ No audio file provided`);
@@ -1463,10 +1429,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Process document upload - FULL AI CONTROL
   app.post("/api/process-document", upload.single("file"), async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       if (!req.file) {
         return res.status(400).json({ 
@@ -1804,10 +1767,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Initiate OAuth flow
   app.get("/api/google-sheets/auth", (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const authUrl = getAuthUrl(userId);
       res.redirect(authUrl);
     } catch (error: any) {
@@ -1889,10 +1849,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // List user's spreadsheets
   app.get("/api/google-sheets/list", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
@@ -1934,10 +1891,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create template spreadsheet
   app.post("/api/google-sheets/create-template", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
       if (!settings?.oauthTokens?.access_token) {
@@ -1979,10 +1933,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get spreadsheet headers
   app.get("/api/google-sheets/headers/:spreadsheetId", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const { spreadsheetId } = req.params;
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
@@ -2043,16 +1994,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get user settings
   app.get("/api/user-settings", async (req, res) => {
     try {
-      let userId = req.session.userId;
-      
-      // Create new session for new users
-      if (!userId) {
-        userId = "user_" + randomUUID();
-        req.session.userId = userId;
-      }
-      
-      const settings = await storage.getOrCreateUserSettings(userId);
-      res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
+      const userId = req.session.userId || "demo-user";
+      const settings = await storage.getOrCreateUserSettings(userId); // Use `storage` alias
       res.json(settings);
     } catch (error: any) {
       console.error("Error getting user settings:", error);
@@ -2063,10 +2006,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update spreadsheet
   app.post("/api/user-settings/spreadsheet", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       // Validate request body
       const validation = updateSpreadsheetRequestSchema.safeParse(req.body);
@@ -2095,10 +2035,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update field mapping
   app.post("/api/user-settings/field-mapping", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       // Validate request body
       const validation = updateFieldMappingRequestSchema.safeParse(req.body);
@@ -2126,10 +2063,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get app settings
   app.get("/api/app-settings", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const settings = await appSettingsStorage.getOrCreateAppSettings(userId);
       res.json({
         currency: settings.currency || "RUB",
@@ -2154,10 +2088,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update app settings
   app.post("/api/app-settings", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const { currency, dateFormat, notificationsEnabled, overdueAlerts, visibleColumns } = req.body;
 
       const settings = await appSettingsStorage.updateAppSettings(userId, {
@@ -2195,10 +2126,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update OAuth tokens
   app.post("/api/user-settings/oauth-tokens", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
 
       // Validate request body
       const validation = updateOAuthTokensRequestSchema.safeParse(req.body);
@@ -2227,10 +2155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Disconnect from Google Sheets (clear OAuth tokens)
   app.post("/api/google-sheets/disconnect", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       
       // Clear OAuth tokens but keep other settings
       const settings = await storage.updateOAuthTokens(userId, {
@@ -2249,10 +2174,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Delete user settings
   app.delete("/api/user-settings", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const deleted = await storage.deleteUserSettings(userId); // Use `storage` alias
 
       if (!deleted) {
@@ -2355,10 +2277,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update custom fields
   app.post("/api/custom-fields", async (req, res) => {
     try {
-      const userId = req.session.userId;
-    if (!userId) {
-      return res.status(401).json({ error: "Пожалуйста, подключите Google Sheets через настройки" });
-    }
+      const userId = req.session.userId || "demo-user";
       const { customFields } = req.body;
 
       if (!Array.isArray(customFields)) {

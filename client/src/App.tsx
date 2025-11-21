@@ -12,6 +12,7 @@ import MapPage from "@/pages/map";
 import AnalyticsPage from "@/pages/analytics";
 import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
+import { useEffect } from "react";
 
 function Router() {
   return (
@@ -27,6 +28,11 @@ function Router() {
 }
 
 function AppContent() {
+  // Clear cache on mount to ensure fresh data for new sessions (e.g., incognito mode)
+  useEffect(() => {
+    queryClient.clear();
+  }, []);
+
   const style = {
     "--sidebar-width": "16rem",
     "--sidebar-width-icon": "3rem",

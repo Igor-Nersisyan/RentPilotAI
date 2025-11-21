@@ -41,12 +41,6 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: false }));
-app.use((req, res, next) => {
-  if (req.path.startsWith("/api/")) {
-    res.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
-  }
-  next();
-});
 
 app.use((req, res, next) => {
   const start = Date.now();
