@@ -1794,11 +1794,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log(`Session userId:`, req.session.userId);
     console.log(`Session id:`, req.sessionID);
     
-    // CRITICAL: Allow popup window to communicate with parent window via postMessage
-    // This COOP header allows popup-parent communication in production with different origins
-    res.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
-    res.set('Cross-Origin-Opener-Policy-Report-Only', 'same-origin');
-    
     // Prevent browser caching of OAuth callback to ensure fresh token data
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.set('Pragma', 'no-cache');

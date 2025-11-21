@@ -57,6 +57,14 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: false }));
 
+// CRITICAL: Set COOP header globally for OAuth popup support
+// This allows popup windows to communicate with opener via postMessage
+// Must be on ALL responses, not just callback, so main window has the policy
+app.use((req, res, next) => {
+  res.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
+
 // Log all Google Sheets OAuth requests
 app.use((req, res, next) => {
   if (req.path.includes('google-sheets')) {
