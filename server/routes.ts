@@ -1779,12 +1779,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // OAuth callback
   app.get("/api/google-sheets/callback", async (req, res) => {
     try {
-      const { code } = req.query;
-      const userId = req.session.userId || "demo-user";
+      const { code, state: stateUserId } = req.query;
+      const sessionUserId = req.session.userId || "demo-user";
+      
+      // Prefer state from Google (more reliable), fallback to session userId
+      const userId = (typeof stateUserId === "string" ? stateUserId : sessionUserId) || "demo-user";
 
       if (!code || typeof code !== "string") {
         console.error(`[OAuth] Invalid code parameter from Google`);
         return res.status(400).send("Invalid OAuth callback parameters");
+      }
+
+      if (sessionUserId !== userId) {
+        console.warn(`[OAuth] Session mismatch: session=${sessionUserId}, state=${userId}. Using state parameter.`);
       }
 
       console.log(`[OAuth] Processing callback for user ${userId}`);
