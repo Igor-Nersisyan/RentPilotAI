@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { MapPin, User, FileText, DollarSign, Calendar, StickyNote } from "lucide-react";
 import type { UserSettings } from "@shared/schema";
 
 const propertyFormSchema = z.object({
@@ -199,60 +201,28 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="address"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Адрес</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="ул. Вертковская, 20, Новосибирск"
-                      {...field}
-                      data-testid="input-address"
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    Формат: улица, номер дома, город
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="tenant"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Арендатор</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Иванов И.П."
-                      {...field}
-                      data-testid="input-tenant"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* Основная информация */}
+            <div className="space-y-4 p-4 bg-gradient-to-br from-green-50 to-transparent dark:from-green-950/20 rounded-lg border border-green-200 dark:border-green-800/30">
+              <h3 className="text-sm font-semibold text-green-700 dark:text-green-300 flex items-center gap-2">
+                <MapPin className="w-4 h-4" /> Основная информация
+              </h3>
+              
               <FormField
                 control={form.control}
-                name="contractDate"
+                name="address"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Дата договора</FormLabel>
+                    <FormLabel className="font-medium">Адрес объекта</FormLabel>
                     <FormControl>
                       <Input
-                        type="date"
+                        placeholder="ул. Вертковская, 20, Новосибирск"
                         {...field}
-                        data-testid="input-contract-date"
+                        data-testid="input-address"
+                        className="text-base"
                       />
                     </FormControl>
+                    <FormDescription>Улица, номер дома, город</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -260,16 +230,18 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
 
               <FormField
                 control={form.control}
-                name="rentAmount"
+                name="tenant"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Сумма аренды (₽)</FormLabel>
+                    <FormLabel className="font-medium flex items-center gap-2">
+                      <User className="w-4 h-4" /> Арендатор
+                    </FormLabel>
                     <FormControl>
                       <Input
-                        type="number"
-                        placeholder="30000"
+                        placeholder="Иванов И.П."
                         {...field}
-                        data-testid="input-rent-amount"
+                        data-testid="input-tenant"
+                        className="text-base"
                       />
                     </FormControl>
                     <FormMessage />
@@ -278,41 +250,115 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="paymentDueDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Дата платежа</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="date"
-                        {...field}
-                        data-testid="input-payment-due-date"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            {/* Даты контракта */}
+            <div className="space-y-4 p-4 bg-gradient-to-br from-blue-50 to-transparent dark:from-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800/30">
+              <h3 className="text-sm font-semibold text-blue-700 dark:text-blue-300 flex items-center gap-2">
+                <Calendar className="w-4 h-4" /> Даты контракта
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="contractDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-medium">Дата договора</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="date"
+                          {...field}
+                          data-testid="input-contract-date"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="lastPaymentDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-medium">Последний платеж</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="date"
+                          {...field}
+                          data-testid="input-last-payment-date"
+                        />
+                      </FormControl>
+                      <FormDescription className="text-xs">Необязательно</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </div>
+
+            {/* Платежи */}
+            <div className="space-y-4 p-4 bg-gradient-to-br from-purple-50 to-transparent dark:from-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800/30">
+              <h3 className="text-sm font-semibold text-purple-700 dark:text-purple-300 flex items-center gap-2">
+                <DollarSign className="w-4 h-4" /> Платежи
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="rentAmount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-medium">Сумма аренды</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="30000"
+                          {...field}
+                          data-testid="input-rent-amount"
+                          className="text-base"
+                        />
+                      </FormControl>
+                      <FormDescription className="text-xs">В рублях (базовая валюта)</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="paymentDueDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-medium">Дата платежа</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="date"
+                          {...field}
+                          data-testid="input-payment-due-date"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
               <FormField
                 control={form.control}
                 name="paymentStatus"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Статус платежа</FormLabel>
+                    <FormLabel className="font-medium">Статус платежа</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
-                        <SelectTrigger data-testid="select-payment-status">
+                        <SelectTrigger data-testid="select-payment-status" className="text-base">
                           <SelectValue placeholder="Выберите статус" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="paid">Оплачено</SelectItem>
-                        <SelectItem value="pending">Ожидается</SelectItem>
-                        <SelectItem value="overdue">Просрочено</SelectItem>
+                        <SelectItem value="paid">✓ Оплачено</SelectItem>
+                        <SelectItem value="pending">⏳ Ожидается</SelectItem>
+                        <SelectItem value="overdue">⚠️ Просрочено</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -321,74 +367,70 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
               />
             </div>
 
-            <FormField
-              control={form.control}
-              name="lastPaymentDate"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Последний платеж (необязательно)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="date"
-                      {...field}
-                      data-testid="input-last-payment-date"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="notes"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Примечания (необязательно)</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Дополнительная информация"
-                      {...field}
-                      data-testid="input-notes"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Примечания */}
+            <div className="space-y-4 p-4 bg-gradient-to-br from-amber-50 to-transparent dark:from-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800/30">
+              <h3 className="text-sm font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
+                <StickyNote className="w-4 h-4" /> Примечания
+              </h3>
+              
+              <FormField
+                control={form.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="font-medium">Дополнительная информация</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Добавьте любые заметки о объекте..."
+                        {...field}
+                        data-testid="input-notes"
+                        className="min-h-20 text-base resize-none"
+                      />
+                    </FormControl>
+                    <FormDescription className="text-xs">Необязательно</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             {/* Custom Fields Section */}
             {customFields.length > 0 && (
-              <div className="space-y-4 pt-4 border-t">
-                <h3 className="text-sm font-medium">Дополнительные поля</h3>
-                {customFields.map((customField) => {
-                  const fieldName = customField.name;
-                  const inputType = customField.type === "number" || customField.type === "money" ? "number" : customField.type === "date" ? "date" : "text";
-                  
-                  return (
-                    <div key={fieldName}>
-                      <FormLabel>{fieldName}</FormLabel>
-                      <FormControl>
-                        <Input
-                          type={inputType}
-                          placeholder={`Введите ${fieldName}`}
-                          value={(form.watch("customFields") as any)?.[fieldName] || ""}
-                          onChange={(e) => {
-                            const currentCustomFields = form.getValues("customFields") || {};
-                            const value = customField.type === "number" || customField.type === "money"
-                              ? parseFloat(e.target.value) || ""
-                              : e.target.value;
-                            form.setValue("customFields", {
-                              ...currentCustomFields,
-                              [fieldName]: value,
-                            });
-                          }}
-                          data-testid={`input-custom-${fieldName}`}
-                        />
-                      </FormControl>
-                    </div>
-                  );
-                })}
+              <div className="space-y-4 p-4 bg-gradient-to-br from-indigo-50 to-transparent dark:from-indigo-950/20 rounded-lg border border-indigo-200 dark:border-indigo-800/30">
+                <h3 className="text-sm font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+                  <FileText className="w-4 h-4" /> Дополнительные поля
+                </h3>
+                <div className="space-y-3">
+                  {customFields.map((customField) => {
+                    const fieldName = customField.name;
+                    const inputType = customField.type === "number" || customField.type === "money" ? "number" : customField.type === "date" ? "date" : "text";
+                    
+                    return (
+                      <FormItem key={fieldName}>
+                        <FormLabel className="font-medium">{fieldName}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type={inputType}
+                            placeholder={`Введите ${fieldName}`}
+                            value={(form.watch("customFields") as any)?.[fieldName] || ""}
+                            onChange={(e) => {
+                              const currentCustomFields = form.getValues("customFields") || {};
+                              const value = customField.type === "number" || customField.type === "money"
+                                ? parseFloat(e.target.value) || ""
+                                : e.target.value;
+                              form.setValue("customFields", {
+                                ...currentCustomFields,
+                                [fieldName]: value,
+                              });
+                            }}
+                            data-testid={`input-custom-${fieldName}`}
+                            className="text-base"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
