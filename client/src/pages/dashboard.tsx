@@ -33,10 +33,6 @@ export default function Dashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] }),
     ]);
     
-    toast({
-      title: "✓ Обновлено",
-      description: "Данные успешно обновлены",
-    });
   };
 
   return (

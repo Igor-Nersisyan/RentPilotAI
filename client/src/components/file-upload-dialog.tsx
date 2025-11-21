@@ -51,11 +51,6 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
     onSuccess: async (data) => {
       if (data.success) {
         const hasErrors = data.error && data.error.length > 0;
-        toast({
-          title: hasErrors ? "Частично успешно" : "Успешно",
-          description: hasErrors ? `${data.message}\n\nНекоторые строки не были импортированы:\n${data.error}` : data.message,
-          variant: hasErrors ? "default" : "default",
-        });
         
         // Wait for all cache invalidations to complete before closing dialog
         await Promise.all([
@@ -71,21 +66,9 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
         onOpenChange(false);
       } else {
         const errorMessage = data.error || "Не удалось обработать документ";
-        toast({
-          variant: "destructive",
-          title: "Ошибка",
-          description: errorMessage.includes("Quota exceeded") || errorMessage.includes("quota")
-            ? "Превышен лимит запросов к Google Sheets. Пожалуйста, подождите минуту и попробуйте снова."
-            : errorMessage,
-        });
       }
     },
     onError: (error: Error) => {
-      toast({
-        variant: "destructive",
-        title: "Ошибка",
-        description: error.message || "Не удалось обработать документ",
-      });
     },
   });
 
@@ -104,11 +87,6 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
     );
     
     if (!isAllowed) {
-      toast({
-        variant: "destructive",
-        title: "Ошибка",
-        description: "Пожалуйста, выберите изображение, PDF, Excel или Word файл",
-      });
       return;
     }
     
