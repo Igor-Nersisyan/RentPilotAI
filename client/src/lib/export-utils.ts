@@ -4,30 +4,32 @@ interface ExportOptions {
   format: "csv" | "json" | "html";
   properties: Property[];
   filename?: string;
+  visibleColumns?: Record<string, boolean>;
 }
 
-function propertyToCSVRow(property: Property, customFields: string[]): string[] {
-  const row = [
-    property.address,
-    property.tenant,
-    property.contractDate,
-    property.rentAmount.toString(),
-    property.paymentDueDate,
-    property.paymentStatus,
-    property.lastPaymentDate || "",
-    property.daysOverdue || "",
-    property.notes || "",
-  ];
+function propertyToCSVRow(property: Property, customFields: string[], visibleColumns?: Record<string, boolean>): string[] {
+  const row: string[] = [];
+  
+  if (visibleColumns?.address !== false) row.push(property.address);
+  if (visibleColumns?.tenant !== false) row.push(property.tenant);
+  if (visibleColumns?.date !== false) row.push(property.contractDate);
+  if (visibleColumns?.rent !== false) row.push(property.rentAmount.toString());
+  row.push(property.paymentDueDate); // Always include payment due date
+  if (visibleColumns?.status !== false) row.push(property.paymentStatus);
+  row.push(property.lastPaymentDate || ""); // Always include last payment
+  if (visibleColumns?.notes !== false) row.push(property.notes || "");
 
   for (const field of customFields) {
-    row.push(property.customFields?.[field] || "");
+    if (visibleColumns?.[field] !== false) {
+      row.push(property.customFields?.[field] || "");
+    }
   }
 
   return row;
 }
 
 export function exportToCSV(options: ExportOptions): void {
-  const { properties, filename = "properties" } = options;
+  const { properties, filename = "properties", visibleColumns } = options;
 
   if (properties.length === 0) {
     alert("Нет данных для экспорта");
@@ -37,22 +39,20 @@ export function exportToCSV(options: ExportOptions): void {
   // Get all custom fields
   const customFields = Array.from(
     new Set(properties.flatMap(p => Object.keys(p.customFields || {})))
-  );
+  ).filter(f => visibleColumns?.[f] !== false);
 
-  const headers = [
-    "Адрес",
-    "Арендатор",
-    "Дата договора",
-    "Сумма аренды",
-    "Срок оплаты",
-    "Статус",
-    "Последняя оплата",
-    "Дней просрочки",
-    "Примечания",
-    ...customFields,
-  ];
+  const headers: string[] = [];
+  if (visibleColumns?.address !== false) headers.push("Адрес");
+  if (visibleColumns?.tenant !== false) headers.push("Арендатор");
+  if (visibleColumns?.date !== false) headers.push("Дата договора");
+  if (visibleColumns?.rent !== false) headers.push("Сумма аренды");
+  headers.push("Срок оплаты");
+  if (visibleColumns?.status !== false) headers.push("Статус");
+  headers.push("Последняя оплата");
+  if (visibleColumns?.notes !== false) headers.push("Примечания");
+  headers.push(...customFields);
 
-  const rows = properties.map(p => propertyToCSVRow(p, customFields));
+  const rows = properties.map(p => propertyToCSVRow(p, customFields, visibleColumns));
 
   const csv = [
     headers.join(","),
@@ -77,7 +77,7 @@ export function exportToJSON(options: ExportOptions): void {
 }
 
 export function exportToHTML(options: ExportOptions): void {
-  const { properties, filename = "properties" } = options;
+  const { properties, filename = "properties", visibleColumns } = options;
 
   if (properties.length === 0) {
     alert("Нет данных для экспорта");
@@ -86,22 +86,31 @@ export function exportToHTML(options: ExportOptions): void {
 
   const customFields = Array.from(
     new Set(properties.flatMap(p => Object.keys(p.customFields || {})))
-  );
+  ).filter(f => visibleColumns?.[f] !== false);
+
+  const tableHeaders: string[] = [];
+  if (visibleColumns?.address !== false) tableHeaders.push("Адрес");
+  if (visibleColumns?.tenant !== false) tableHeaders.push("Арендатор");
+  if (visibleColumns?.date !== false) tableHeaders.push("Дата договора");
+  if (visibleColumns?.rent !== false) tableHeaders.push("Сумма аренды");
+  tableHeaders.push("Срок оплаты");
+  if (visibleColumns?.status !== false) tableHeaders.push("Статус");
+  tableHeaders.push("Последняя оплата");
+  if (visibleColumns?.notes !== false) tableHeaders.push("Примечания");
+  tableHeaders.push(...customFields);
 
   const tableRows = properties
     .map(p => {
-      const cells = [
-        p.address,
-        p.tenant,
-        p.contractDate,
-        p.rentAmount,
-        p.paymentDueDate,
-        p.paymentStatus,
-        p.lastPaymentDate || "",
-        p.daysOverdue || "",
-        p.notes || "",
-        ...customFields.map(f => p.customFields?.[f] || ""),
-      ];
+      const cells: string[] = [];
+      if (visibleColumns?.address !== false) cells.push(p.address);
+      if (visibleColumns?.tenant !== false) cells.push(p.tenant);
+      if (visibleColumns?.date !== false) cells.push(p.contractDate);
+      if (visibleColumns?.rent !== false) cells.push(String(p.rentAmount));
+      cells.push(p.paymentDueDate);
+      if (visibleColumns?.status !== false) cells.push(p.paymentStatus);
+      cells.push(p.lastPaymentDate || "");
+      if (visibleColumns?.notes !== false) cells.push(p.notes || "");
+      cells.push(...customFields.map(f => p.customFields?.[f] || ""));
       return `<tr>${cells.map(cell => `<td>${String(cell).replace(/</g, "&lt;")}</td>`).join("")}</tr>`;
     })
     .join("\n");
@@ -128,16 +137,7 @@ export function exportToHTML(options: ExportOptions): void {
   <table>
     <thead>
       <tr>
-        <th>Адрес</th>
-        <th>Арендатор</th>
-        <th>Дата договора</th>
-        <th>Сумма аренды</th>
-        <th>Срок оплаты</th>
-        <th>Статус</th>
-        <th>Последняя оплата</th>
-        <th>Дней просрочки</th>
-        <th>Примечания</th>
-        ${customFields.map(f => `<th>${f}</th>`).join("")}
+        ${tableHeaders.map(h => `<th>${h}</th>`).join("")}
       </tr>
     </thead>
     <tbody>

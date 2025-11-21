@@ -3,6 +3,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -13,7 +21,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Download, Bell, Calendar, DollarSign, Sheet, Save } from "lucide-react";
+import { Download, Bell, Calendar, DollarSign, Sheet, Save, Edit2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { exportToCSV, exportToJSON, exportToHTML } from "@/lib/export-utils";
@@ -46,18 +54,42 @@ export default function Settings() {
     date: true,
     notes: true,
   });
+  const [editingColumnName, setEditingColumnName] = useState<string | null>(null);
+  const [columnEditName, setColumnEditName] = useState("");
+  const [columnEditFormat, setColumnEditFormat] = useState<"text" | "number" | "date">("text");
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
 
+  const customFields = (userSettings as any)?.customFields || [];
+
+  // Initialize visible columns with all custom fields by default
   useEffect(() => {
-    if (appSettings) {
+    if (appSettings && customFields.length > 0) {
+      const allCustom: Record<string, boolean> = {};
+      customFields.forEach((field: any) => {
+        allCustom[field.name] = true;
+      });
+      const newVisible = appSettings.visibleColumns || {
+        address: true,
+        tenant: true,
+        rent: true,
+        status: true,
+        date: true,
+        notes: true,
+        ...allCustom,
+      };
+      setVisibleColumns(newVisible);
       setCurrency(appSettings.currency || "RUB");
       setDateFormat(appSettings.dateFormat || "dd.MM.yyyy");
       setNotificationsEnabled(appSettings.notificationsEnabled !== false);
       setOverdueAlerts(appSettings.overdueAlerts !== false);
-      if (appSettings.visibleColumns) {
-        setVisibleColumns(appSettings.visibleColumns);
-      }
+    } else if (customFields.length > 0 && !appSettings?.visibleColumns) {
+      const allCustom: Record<string, boolean> = {};
+      customFields.forEach((field: any) => {
+        allCustom[field.name] = true;
+      });
+      setVisibleColumns(prev => ({ ...prev, ...allCustom }));
     }
-  }, [appSettings]);
+  }, [appSettings, customFields]);
 
   const saveSettingsMutation = useMutation({
     mutationFn: async () => {
@@ -266,7 +298,8 @@ export default function Settings() {
               exportToCSV({ 
                 properties: properties || [], 
                 format: "csv",
-                filename: `properties_${new Date().toISOString().split('T')[0]}`
+                filename: `properties_${new Date().toISOString().split('T')[0]}`,
+                visibleColumns
               });
               toast({
                 title: "Экспорт завершён",
@@ -354,9 +387,114 @@ export default function Settings() {
               <Label htmlFor="col-notes" className="text-sm cursor-pointer">Примечания</Label>
             </div>
           </div>
+          
+          {customFields.length > 0 && (
+            <>
+              <p className="text-xs text-muted-foreground mb-3 mt-6">Пользовательские колонки:</p>
+              <div className="grid grid-cols-2 gap-3">
+                {customFields.map((field: any) => (
+                  <div key={field.name} className="flex items-center justify-between gap-2 p-2 rounded border border-card-border">
+                    <div className="flex items-center gap-2 flex-1">
+                      <Checkbox 
+                        id={`col-custom-${field.name}`}
+                        checked={visibleColumns[field.name] ?? true}
+                        onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, [field.name]: Boolean(checked)})}
+                        data-testid={`checkbox-col-custom-${field.name}`}
+                      />
+                      <Label htmlFor={`col-custom-${field.name}`} className="text-sm cursor-pointer flex-1">
+                        {field.name}
+                        <span className="text-xs text-muted-foreground ml-1">({field.type})</span>
+                      </Label>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-6 w-6"
+                      onClick={() => {
+                        setEditingColumnName(field.name);
+                        setColumnEditName(field.name);
+                        setColumnEditFormat(field.type);
+                        setEditDialogOpen(true);
+                      }}
+                      data-testid={`button-edit-column-${field.name}`}
+                    >
+                      <Edit2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          
           <p className="text-xs text-muted-foreground mt-4">Примечание: Эти настройки будут сохранены с остальными параметрами приложения</p>
         </CardContent>
       </Card>
+
+      {/* Edit Column Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Редактировать колонку</DialogTitle>
+            <DialogDescription>Измените название и формат колонки</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-column-name">Название колонки</Label>
+              <Input
+                id="edit-column-name"
+                value={columnEditName}
+                onChange={(e) => setColumnEditName(e.target.value)}
+                placeholder="Название колонки"
+                data-testid="input-edit-column-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-column-format">Формат данных</Label>
+              <Select value={columnEditFormat} onValueChange={(val: any) => setColumnEditFormat(val)}>
+                <SelectTrigger id="edit-column-format" data-testid="select-edit-column-format">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text">Текст</SelectItem>
+                  <SelectItem value="number">Число</SelectItem>
+                  <SelectItem value="date">Дата</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-2 justify-end pt-4">
+              <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+                Отмена
+              </Button>
+              <Button
+                onClick={() => {
+                  if (editingColumnName && columnEditName) {
+                    const updatedFields = customFields.map((f: any) => 
+                      f.name === editingColumnName 
+                        ? { ...f, name: columnEditName, type: columnEditFormat }
+                        : f
+                    );
+                    // Update visible columns to reflect name change
+                    const newVisible = { ...visibleColumns };
+                    if (newVisible[editingColumnName] && editingColumnName !== columnEditName) {
+                      delete newVisible[editingColumnName];
+                      newVisible[columnEditName] = true;
+                    }
+                    setVisibleColumns(newVisible);
+                    setEditDialogOpen(false);
+                    toast({
+                      title: "Колонка обновлена",
+                      description: `Колонка переименована на "${columnEditName}"`,
+                    });
+                  }
+                }}
+                data-testid="button-save-column-edit"
+              >
+                Сохранить
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Account Info */}
       <Card className="border-dashed hover-elevate transition-all-smooth">
