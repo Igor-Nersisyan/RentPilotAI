@@ -1790,6 +1790,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           "https://www.googleapis.com/auth/spreadsheets",
           "https://www.googleapis.com/auth/drive.readonly",
         ],
+        prompt: "consent",
       });
       
       console.log(`[OAuth] Redirecting to Google auth URL`);
