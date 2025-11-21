@@ -1789,7 +1789,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // OAuth callback
   app.get("/api/google-sheets/callback", async (req, res) => {
-    console.log(`🔵 [OAuth CALLBACK START] Full query:`, req.query, `Session:`, req.session.id);
+    console.log(`\n🔴🔴🔴 [CALLBACK INVOKED] 🔴🔴🔴`);
+    console.log(`Query params:`, req.query);
+    console.log(`Session userId:`, req.session.userId);
+    console.log(`Session id:`, req.sessionID);
     
     // Prevent browser caching of OAuth callback to ensure fresh token data
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
@@ -1799,7 +1802,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { code, state: stateUserId, error: googleError } = req.query;
       
-      console.log(`🔵 [OAuth] Received from Google - code: ${code ? 'YES' : 'NO'}, state: ${stateUserId}, error: ${googleError}`);
+      console.log(`Code present: ${code ? 'YES' : 'NO'}`);
+      console.log(`State: ${stateUserId}`);
+      console.log(`Google error: ${googleError}`);
       
       // Check for Google auth errors
       if (googleError) {
@@ -1834,18 +1839,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const userId = stateUserId; // Use state parameter which contains main window's userId
-      console.log(`🔵 [OAuth] Will save tokens for userId: ${userId}`);
+      console.log(`Saving for userId: ${userId}`);
       
       // Exchange code for tokens
-      console.log(`🔵 [OAuth] Exchanging code for tokens...`);
+      console.log(`Getting tokens from Google...`);
       const tokens = await getTokensFromCode(code);
+      console.log(`Got tokens:`, { 
+        hasAccessToken: !!tokens.access_token, 
+        hasRefreshToken: !!tokens.refresh_token,
+        accessTokenLength: tokens.access_token?.length
+      });
       
       if (!tokens.access_token) {
-        console.error(`❌ [OAuth] Failed to obtain access token`);
-        throw new Error("Failed to obtain access token from Google");
+        throw new Error("No access token from Google");
       }
-      
-      console.log(`🔵 [OAuth] ✓ Got access token (length: ${tokens.access_token.length})`);
       
       // Save OAuth tokens for the user
       const tokenData = {
@@ -1854,17 +1861,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiry_date: tokens.expiry_date || undefined,
       };
 
-      console.log(`🔵 [OAuth] Saving tokens to database for userId: ${userId}`);
+      console.log(`Saving tokens to database...`);
       await storage.updateOAuthTokens(userId, tokenData);
-      console.log(`✅ [OAuth] Tokens saved to database`);
+      console.log(`✅ TOKENS SAVED`);
 
-      // Verify tokens were actually saved
+      // Verify immediately
       const savedSettings = await storage.getUserSettings(userId);
-      const verified = !!savedSettings?.oauthTokens?.access_token;
-      console.log(`🔵 [OAuth] Verification - tokens in database: ${verified ? 'YES ✅' : 'NO ❌'}`);
+      console.log(`Verification:`, { 
+        hasAccessToken: !!savedSettings?.oauthTokens?.access_token,
+        hasRefreshToken: !!savedSettings?.oauthTokens?.refresh_token
+      });
       
-      if (!verified) {
-        throw new Error("Failed to verify tokens were saved to database");
+      if (!savedSettings?.oauthTokens?.access_token) {
+        throw new Error("Verification failed - tokens not in database");
       }
 
       // Success response with postMessage to parent window
@@ -1905,11 +1914,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         </html>
       `;
       
-      console.log(`✅ [OAuth CALLBACK SUCCESS] Sending HTML response`);
+      console.log(`✅✅✅ CALLBACK SUCCESS - SENDING HTML RESPONSE`);
       res.send(response);
       
     } catch (error: any) {
-      console.error(`❌ [OAuth CALLBACK ERROR]`, error);
+      console.error(`❌❌❌ CALLBACK ERROR:`, error.message);
       const errorMessage = error.message || "Не удалось подключить Google Sheets";
       
       const errorResponse = `
@@ -1938,7 +1947,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         </html>
       `;
       
-      console.log(`❌ [OAuth CALLBACK ERROR RESPONSE] Sending error HTML`);
+      console.log(`Sending error response...`);
       res.status(500).send(errorResponse);
     }
   });

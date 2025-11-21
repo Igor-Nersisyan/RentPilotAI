@@ -57,6 +57,14 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: false }));
 
+// Log all Google Sheets OAuth requests
+app.use((req, res, next) => {
+  if (req.path.includes('google-sheets')) {
+    console.log(`📍 [ALL REQUESTS] ${req.method} ${req.path} | Query:`, req.query, '| Session:', req.session.userId);
+  }
+  next();
+});
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;

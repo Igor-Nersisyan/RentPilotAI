@@ -1,0 +1,235 @@
+dashboard-stats:1  Failed to load resource: the server responded with a status of 401 ()Understand this error
+debtors:1  Failed to load resource: the server responded with a status of 401 ()Understand this error
+upcoming-events:1  Failed to load resource: the server responded with a status of 401 ()Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 Cross-Origin-Opener-Policy policy would block the window.closed call.
+(anonymous) @ index-BJP7Ulmq.js:361
+setInterval
+(anonymous) @ index-BJP7Ulmq.js:361
+mutationFn @ index-BJP7Ulmq.js:361
+fn @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+execute @ index-BJP7Ulmq.js:48
+await in execute
+mutate @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+onClick @ index-BJP7Ulmq.js:361
+Mre @ index-BJP7Ulmq.js:37
+jre @ index-BJP7Ulmq.js:37
+Hre @ index-BJP7Ulmq.js:37
+TL @ index-BJP7Ulmq.js:37
+qH @ index-BJP7Ulmq.js:37
+(anonymous) @ index-BJP7Ulmq.js:37
+yN @ index-BJP7Ulmq.js:40
+yH @ index-BJP7Ulmq.js:37
+pS @ index-BJP7Ulmq.js:37
+zO @ index-BJP7Ulmq.js:37
+ine @ index-BJP7Ulmq.js:37Understand this error
+index-BJP7Ulmq.js:361 [OAuth] Success message received from popup
+index-BJP7Ulmq.js:361 [OAuth] Starting refetch of user settings and spreadsheets
+index-BJP7Ulmq.js:361 [OAuth] Refetch completed: {userId: 'user_LOZ9_-cu7q0dt-2xqxazg', hasTokens: false}hasTokens: falseuserId: "user_LOZ9_-cu7q0dt-2xqxazg"[[Prototype]]: Objectconstructor: ƒ Object()hasOwnProperty: ƒ hasOwnProperty()isPrototypeOf: ƒ isPrototypeOf()propertyIsEnumerable: ƒ propertyIsEnumerable()toLocaleString: ƒ toLocaleString()toString: ƒ toString()valueOf: ƒ valueOf()__defineGetter__: ƒ __defineGetter__()__defineSetter__: ƒ __defineSetter__()__lookupGetter__: ƒ __lookupGetter__()__lookupSetter__: ƒ __lookupSetter__()__proto__: (...)get __proto__: ƒ __proto__()set __proto__: ƒ __proto__()
+index-BJP7Ulmq.js:48  GET https://rent-pilot-ai-rimilik134.replit.app/api/dashboard-stats 401 (Unauthorized)
+(anonymous) @ index-BJP7Ulmq.js:48
+a @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+fetch @ index-BJP7Ulmq.js:48
+ev @ index-BJP7Ulmq.js:48
+setOptions @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+S_ @ index-BJP7Ulmq.js:40
+K0 @ index-BJP7Ulmq.js:40
+aU @ index-BJP7Ulmq.js:40
+Tf @ index-BJP7Ulmq.js:38
+wie @ index-BJP7Ulmq.js:40
+nd @ index-BJP7Ulmq.js:40
+$9 @ index-BJP7Ulmq.js:40
+_ @ index-BJP7Ulmq.js:25
+k @ index-BJP7Ulmq.js:25Understand this error
+index-BJP7Ulmq.js:48  GET https://rent-pilot-ai-rimilik134.replit.app/api/debtors 401 (Unauthorized)
+(anonymous) @ index-BJP7Ulmq.js:48
+a @ index-BJP7Ulmq.js:48
+p @ index-BJP7Ulmq.js:48
+start @ index-BJP7Ulmq.js:48
+fetch @ index-BJP7Ulmq.js:48
+ev @ index-BJP7Ulmq.js:48
+setOptions @ index-BJP7Ulmq.js:48
+(anonymous) @ index-BJP7Ulmq.js:48
+S_ @ index-BJP7Ulmq.js:40
+K0 @ index-BJP7Ulmq.js:40
+aU @ index-BJP7Ulmq.js:40
+Tf @ index-BJP7Ulmq.js:38
+wie @ index-BJP7Ulmq.js:40
+nd @ index-BJP7Ulmq.js:40
+$9 @ index-BJP7Ulmq.js:40
+_ @ index-BJP7Ulmq.js:25
+k @ index-BJP7Ulmq.js:25Understand this error
+index-BJP7Ulmq.js:48  GET https://rent-pilot-ai-rimilik134.replit.app/api/upcoming-events 401 (Unauthorized)
