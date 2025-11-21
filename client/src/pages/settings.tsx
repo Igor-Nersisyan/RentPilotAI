@@ -4,12 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Plus, Trash2, Loader2 } from "lucide-react";
 
-const DEMO_USER_ID = "demo-user";
-
 export default function Settings() {
 
   const { data: userSettings, isLoading } = useQuery({
-    queryKey: ["/api/user-settings", DEMO_USER_ID],
+    queryKey: ["/api/user-settings"],
   });
 
   return (

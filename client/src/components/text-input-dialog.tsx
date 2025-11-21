@@ -75,7 +75,7 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
   const handleRefresh = () => {
     queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
     queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
-    queryClient.invalidateQueries({ queryKey: ["/api/user-settings/demo-user"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
     toast({
       title: "Обновлено",
       description: "Данные были обновлены.",

@@ -22,8 +22,6 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { FieldMappingDialog } from "@/components/field-mapping-dialog";
 import type { UserSettingsDB, SpreadsheetInfo } from "@shared/schema";
 
-const DEMO_USER_ID = "demo-user";
-
 export function GoogleSheetsConnect() {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
@@ -31,18 +29,18 @@ export function GoogleSheetsConnect() {
   const [isMappingDialogOpen, setIsMappingDialogOpen] = useState(false);
 
   const { data: userSettings, isLoading: isLoadingSettings } = useQuery<UserSettingsDB>({
-    queryKey: ["/api/user-settings", DEMO_USER_ID],
+    queryKey: ["/api/user-settings"],
     queryFn: async () => {
-      const response = await fetch(`/api/user-settings/${DEMO_USER_ID}`);
+      const response = await fetch(`/api/user-settings`);
       if (!response.ok) throw new Error("Failed to load settings");
       return response.json();
     },
   });
 
   const { data: spreadsheets, isLoading: isLoadingSpreadsheets, error: spreadsheetsError } = useQuery<SpreadsheetInfo[]>({
-    queryKey: ["/api/google-sheets/list", DEMO_USER_ID],
+    queryKey: ["/api/google-sheets/list"],
     queryFn: async () => {
-      const response = await fetch(`/api/google-sheets/list/${DEMO_USER_ID}`);
+      const response = await fetch(`/api/google-sheets/list`);
       if (!response.ok) {
         if (response.status === 401) return [];
         const errorData = await response.json().catch(() => ({ error: "Failed to load spreadsheets" }));
@@ -56,17 +54,17 @@ export function GoogleSheetsConnect() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      window.location.href = `/api/google-sheets/auth/${DEMO_USER_ID}`;
+      window.location.href = `/api/google-sheets/auth`;
     },
   });
 
   const createTemplateMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/google-sheets/create-template/${DEMO_USER_ID}`, {});
+      const res = await apiRequest("POST", `/api/google-sheets/create-template`, {});
       return await res.json();
     },
     onSuccess: (data: { id: string; name: string; url: string }) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list", DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
       toast({
         title: "Таблица создана!",
         description: `Создана таблица "${data.name}". Теперь выберите её для подключения.`,
@@ -84,7 +82,7 @@ export function GoogleSheetsConnect() {
   const selectSpreadsheetMutation = useMutation({
     mutationFn: async (spreadsheetId: string) => {
       const spreadsheet = spreadsheets?.find((s) => s.id === spreadsheetId);
-      const response = await fetch(`/api/user-settings/${DEMO_USER_ID}/spreadsheet`, {
+      const response = await fetch(`/api/user-settings/spreadsheet`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -96,7 +94,7 @@ export function GoogleSheetsConnect() {
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user-settings", DEMO_USER_ID] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
       toast({
         title: "Таблица подключена",
@@ -213,7 +211,7 @@ export function GoogleSheetsConnect() {
                     variant="outline"
                     size="sm"
                     className="w-full mt-2"
-                    onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list", DEMO_USER_ID] })}
+                    onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] })}
                     data-testid="button-retry-spreadsheets"
                   >
                     Повторить
@@ -307,7 +305,7 @@ export function GoogleSheetsConnect() {
                 className="w-full text-muted-foreground"
                 onClick={() => {
                   if (confirm("Вы уверены что хотите отключить Google Sheets? Вам придется войти заново.")) {
-                    window.location.href = `/api/google-sheets/auth/${DEMO_USER_ID}`;
+                    window.location.href = `/api/google-sheets/auth`;
                   }
                 }}
                 data-testid="button-reconnect-oauth"
@@ -324,7 +322,6 @@ export function GoogleSheetsConnect() {
       <FieldMappingDialog
         open={isMappingDialogOpen}
         onOpenChange={setIsMappingDialogOpen}
-        userId={DEMO_USER_ID}
         spreadsheetId={userSettings?.spreadsheetId || ""}
       />
     )}

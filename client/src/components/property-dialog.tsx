@@ -73,7 +73,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
 
   // Fetch user settings to get custom fields
   const { data: userSettings } = useQuery<UserSettings>({
-    queryKey: ["/api/user-settings/demo-user"],
+    queryKey: ["/api/user-settings"],
   });
 
   // Use real custom fields from settings (not system fields like ID)
