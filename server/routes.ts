@@ -1826,8 +1826,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       console.log(`[OAuth] Saving tokens for user from state: ${userId} (popup session was: ${sessionUserId})`);
+      console.log(`[OAuth CALLBACK] Token data to save:`, { access_token: tokenData.access_token ? `***${tokenData.access_token.slice(-10)}` : 'MISSING', refresh_token: tokenData.refresh_token ? '***' : 'MISSING', expiry_date: tokenData.expiry_date });
+      
       await storage.updateOAuthTokens(userId, tokenData);
       console.log(`[OAuth] ✓ Tokens saved for user ${userId}`);
+
+      // Verify tokens were actually saved
+      const savedSettings = await storage.getUserSettings(userId);
+      console.log(`[OAuth CALLBACK] Verification - tokens saved for user ${userId}:`, { 
+        hasAccessToken: !!savedSettings?.oauthTokens?.access_token,
+        hasRefreshToken: !!savedSettings?.oauthTokens?.refresh_token 
+      });
 
       // Wait extra time to ensure tokens are fully persisted in database before telling frontend
       // This is critical in production where database writes may be slower
