@@ -162,15 +162,54 @@ export default function MapPage() {
         maximumFractionDigits: 0,
       }).format(property.rentAmount);
 
-      const popupContent = `
-        <div style="min-width: 200px;">
-          <strong style="font-size: 14px;">${property.address}</strong><br/>
-          <strong>Арендатор:</strong> ${property.tenant}<br/>
-          <strong>Сумма:</strong> ${rentAmountFormatted}<br/>
-          <strong>Статус:</strong> ${paymentStatusText}<br/>
-          ${property.notes ? `<strong>Примечания:</strong> ${property.notes}` : ""}
-        </div>
+      const formatDate = (dateStr?: string) => {
+        if (!dateStr) return "";
+        try {
+          return new Date(dateStr).toLocaleDateString("ru-RU");
+        } catch {
+          return dateStr;
+        }
+      };
+
+      let popupContent = `
+        <div style="min-width: 280px; font-size: 12px;">
+          <div style="margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #ddd;">
+            <strong style="font-size: 14px;">${property.address}</strong>
+          </div>
+          <div style="margin-bottom: 4px;"><strong>Арендатор:</strong> ${property.tenant}</div>
+          <div style="margin-bottom: 4px;"><strong>Сумма:</strong> ${rentAmountFormatted}</div>
+          <div style="margin-bottom: 4px;"><strong>Статус:</strong> ${paymentStatusText}</div>
       `;
+
+      if (property.contractDate) {
+        popupContent += `<div style="margin-bottom: 4px;"><strong>Дата договора:</strong> ${formatDate(property.contractDate)}</div>`;
+      }
+
+      if (property.paymentDueDate) {
+        popupContent += `<div style="margin-bottom: 4px;"><strong>Срок оплаты:</strong> ${formatDate(property.paymentDueDate)}</div>`;
+      }
+
+      if (property.lastPaymentDate) {
+        popupContent += `<div style="margin-bottom: 4px;"><strong>Последняя оплата:</strong> ${formatDate(property.lastPaymentDate)}</div>`;
+      }
+
+      // Display custom fields
+      if (property.customFields && Object.keys(property.customFields).length > 0) {
+        popupContent += `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd;">`;
+        for (const [key, value] of Object.entries(property.customFields)) {
+          if (value !== null && value !== undefined && value !== "") {
+            const displayKey = key.startsWith("custom_") ? key.substring(7) : key;
+            popupContent += `<div style="margin-bottom: 4px;"><strong>${displayKey}:</strong> ${value}</div>`;
+          }
+        }
+        popupContent += `</div>`;
+      }
+
+      if (property.notes) {
+        popupContent += `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd;"><strong>Примечания:</strong> ${property.notes}</div>`;
+      }
+
+      popupContent += `</div>`;
       
       marker.bindPopup(popupContent);
     });
