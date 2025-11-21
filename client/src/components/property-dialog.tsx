@@ -41,7 +41,7 @@ const propertyFormSchema = z.object({
   tenant: z.string().min(1, "Арендатор обязателен"),
   contractDate: z.string().min(1, "Дата договора обязательна"),
   rentAmount: z.coerce.number().min(0, "Сумма аренды должна быть положительной"),
-  paymentDueDate: z.string().min(1, "Дата платежа обязательна"),
+  paymentDueDate: z.string().optional(),
   paymentStatus: z.enum(["paid", "pending", "overdue"]),
   lastPaymentDate: z.string().optional(),
   notes: z.string().optional(),
@@ -337,6 +337,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
                           data-testid="input-payment-due-date"
                         />
                       </FormControl>
+                      <FormDescription className="text-xs">Необязательно</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
