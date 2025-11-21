@@ -28,7 +28,7 @@ export default function MapPage() {
       if (typeof window === "undefined") return;
 
       // Check if Leaflet is already loaded
-      if ((window as any).L) {
+      if ((window as any).L && (window as any).L.markerClusterGroup) {
         setIsMapReady(true);
         return;
       }
@@ -36,11 +36,13 @@ export default function MapPage() {
       // Check if we already added the link/script tags
       const existingLink = document.querySelector('link[href*="leaflet"]');
       const existingScript = document.querySelector('script[src*="leaflet"]');
+      const clusterLink = document.querySelector('link[href*="markercluster"]');
+      const clusterScript = document.querySelector('script[src*="markercluster"]');
       
-      if (existingLink && existingScript) {
-        // Wait for script to load
+      if (existingLink && existingScript && clusterLink && clusterScript) {
+        // Wait for scripts to load
         const checkLeaflet = setInterval(() => {
-          if ((window as any).L) {
+          if ((window as any).L && (window as any).L.markerClusterGroup) {
             setIsMapReady(true);
             clearInterval(checkLeaflet);
           }
@@ -48,6 +50,7 @@ export default function MapPage() {
         return;
       }
 
+      // Load Leaflet CSS
       const link = document.createElement("link");
       link.rel = "stylesheet";
       link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
@@ -55,13 +58,34 @@ export default function MapPage() {
       link.crossOrigin = "";
       document.head.appendChild(link);
 
+      // Load MarkerCluster CSS
+      const clusterCssLink = document.createElement("link");
+      clusterCssLink.rel = "stylesheet";
+      clusterCssLink.href = "https://unpkg.com/leaflet.markercluster@1.5.1/dist/MarkerCluster.css";
+      clusterCssLink.crossOrigin = "";
+      document.head.appendChild(clusterCssLink);
+
+      const clusterDefaultCssLink = document.createElement("link");
+      clusterDefaultCssLink.rel = "stylesheet";
+      clusterDefaultCssLink.href = "https://unpkg.com/leaflet.markercluster@1.5.1/dist/MarkerCluster.Default.css";
+      clusterDefaultCssLink.crossOrigin = "";
+      document.head.appendChild(clusterDefaultCssLink);
+
+      // Load Leaflet JS
       const script = document.createElement("script");
       script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
       script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
       script.crossOrigin = "";
       
       script.onload = () => {
-        setIsMapReady(true);
+        // Load MarkerCluster JS after Leaflet
+        const clusterScript = document.createElement("script");
+        clusterScript.src = "https://unpkg.com/leaflet.markercluster@1.5.1/dist/leaflet.markercluster.js";
+        clusterScript.crossOrigin = "";
+        clusterScript.onload = () => {
+          setIsMapReady(true);
+        };
+        document.head.appendChild(clusterScript);
       };
 
       document.head.appendChild(script);
@@ -138,6 +162,31 @@ export default function MapPage() {
       maxZoom: 19,
     }).addTo(map);
 
+    // Create marker cluster group
+    const markerClusterGroup = L.markerClusterGroup({
+      maxClusterRadius: 80,
+      disableClusteringAtZoom: 16,
+      iconCreateFunction: function(cluster: any) {
+        const count = cluster.getChildCount();
+        let size, color;
+        if (count < 5) {
+          size = 'small';
+          color = '#3b82f6';
+        } else if (count < 15) {
+          size = 'medium';
+          color = '#0ea5e9';
+        } else {
+          size = 'large';
+          color = '#0284c7';
+        }
+        return new (L as any).DivIcon({
+          html: `<div style="background-color: ${color}; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">${count}</div>`,
+          className: 'marker-cluster',
+          iconSize: [40, 40]
+        });
+      }
+    });
+
     const defaultIcon = L.icon({
       iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
       iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
@@ -149,7 +198,7 @@ export default function MapPage() {
     });
 
     validProperties.forEach((property) => {
-      const marker = L.marker([property.lat!, property.lon!], { icon: defaultIcon }).addTo(map);
+      const marker = L.marker([property.lat!, property.lon!], { icon: defaultIcon });
       
       const paymentStatusText = 
         property.paymentStatus === "paid" ? "Оплачено" :
@@ -212,7 +261,10 @@ export default function MapPage() {
       popupContent += `</div>`;
       
       marker.bindPopup(popupContent);
+      markerClusterGroup.addLayer(marker);
     });
+
+    map.addLayer(markerClusterGroup);
 
     return () => {
       if (mapInstanceRef.current) {

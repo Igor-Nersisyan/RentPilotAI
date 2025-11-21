@@ -471,8 +471,14 @@ export default function PropertiesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {properties.map((property) => (
-                    <TableRow key={property.id} data-testid={`row-property-${property.id}`}>
+                  {properties.map((property, idx) => (
+                    <TableRow 
+                      key={property.id} 
+                      data-testid={`row-property-${property.id}`}
+                      className={`transition-all-smooth hover-elevate ${
+                        idx % 2 === 0 ? "bg-muted/20 hover:bg-muted/40" : "hover:bg-muted/20"
+                      }`}
+                    >
                       <TableCell className="font-medium" data-testid={`cell-address-${property.id}`}>
                         {property.address}
                       </TableCell>
