@@ -1848,7 +1848,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(spreadsheets);
     } catch (error: any) {
       console.error("Error listing spreadsheets:", error);
-      res.status(500).json({ error: error.message || "Failed to list spreadsheets" });
+      
+      // Check if this is the "unregistered callers" error (API not enabled)
+      if (error?.message?.includes("unregistered callers") || error?.status === 403) {
+        const helpMessage = "Method doesn't allow unregistered callers (callers without established identity). Please use API Key or other form of API consumer identity to call this API. You need to enable Google Drive API and Google Sheets API in Google Cloud Console for your project.";
+        console.error(`[List] API not enabled error for user ${userId}:`, helpMessage);
+        res.status(500).json({ error: helpMessage });
+      } else {
+        res.status(500).json({ error: error.message || "Failed to list spreadsheets" });
+      }
     }
   });
 
