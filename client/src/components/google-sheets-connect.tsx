@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +39,13 @@ export function GoogleSheetsConnect() {
   const [isMappingDialogOpen, setIsMappingDialogOpen] = useState(false);
   const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
   const [isReconnectDialogOpen, setIsReconnectDialogOpen] = useState(false);
+  const [isUserDisconnected, setIsUserDisconnected] = useState(false);
+
+  // Check localStorage on mount to see if user manually disconnected
+  useEffect(() => {
+    const disconnected = localStorage.getItem("gs_user_disconnected") === "true";
+    setIsUserDisconnected(disconnected);
+  }, []);
 
   const { data: userSettings, isLoading: isLoadingSettings, refetch: refetchUserSettings } = useQuery<UserSettingsDB>({
     queryKey: ["/api/user-settings"],
@@ -61,7 +68,7 @@ export function GoogleSheetsConnect() {
       }
       return response.json();
     },
-    enabled: !!userSettings?.oauthTokens,
+    enabled: !!userSettings?.oauthTokens && !isUserDisconnected,
     retry: false,
     staleTime: 0,  // Always consider data stale to force refetch when enabled changes
   });
@@ -79,6 +86,10 @@ export function GoogleSheetsConnect() {
     },
     onSuccess: () => {
       console.log('[OAuth] Replit Connectors - authorization successful');
+      // Clear the user disconnect flag when they connect
+      localStorage.removeItem("gs_user_disconnected");
+      setIsUserDisconnected(false);
+      
       // Refetch user settings and spreadsheets
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
@@ -163,6 +174,10 @@ export function GoogleSheetsConnect() {
       return await res.json();
     },
     onSuccess: async () => {
+      // Set flag in localStorage to track user manually disconnected
+      localStorage.setItem("gs_user_disconnected", "true");
+      setIsUserDisconnected(true);
+      
       // Force immediate refetch to update UI with cleared data
       await Promise.all([
         queryClient.refetchQueries({ queryKey: ["/api/user-settings"] }),
@@ -185,7 +200,7 @@ export function GoogleSheetsConnect() {
     },
   });
 
-  const isConnected = !!userSettings?.oauthTokens;
+  const isConnected = !!userSettings?.oauthTokens && !isUserDisconnected;
   const hasSpreadsheet = !!userSettings?.spreadsheetId;
 
   return (
