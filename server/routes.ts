@@ -1789,67 +1789,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // OAuth callback
   app.get("/api/google-sheets/callback", async (req, res) => {
+    console.log(`🔵 [OAuth CALLBACK START] Full query:`, req.query, `Session:`, req.session.id);
+    
     // Prevent browser caching of OAuth callback to ensure fresh token data
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
-    console.log(`[OAuth CALLBACK] Started. Query params:`, req.query);
+    
     try {
-      const { code, state: stateUserId } = req.query;
-      const sessionUserId = req.session.userId || "demo-user";
+      const { code, state: stateUserId, error: googleError } = req.query;
       
-      console.log(`[OAuth CALLBACK] code=${code}, state=${stateUserId}, sessionUserId=${sessionUserId}`);
+      console.log(`🔵 [OAuth] Received from Google - code: ${code ? 'YES' : 'NO'}, state: ${stateUserId}, error: ${googleError}`);
       
-      // Prefer state from Google (more reliable), fallback to session userId
-      const userId = (typeof stateUserId === "string" ? stateUserId : sessionUserId) || "demo-user";
-
+      // Check for Google auth errors
+      if (googleError) {
+        console.error(`❌ [OAuth] Google returned error: ${googleError}`);
+        return res.status(400).send(`
+          <html>
+            <body>
+              <h1>Ошибка авторизации Google</h1>
+              <p>${googleError}</p>
+              <script>
+                setTimeout(() => {
+                  if (window.opener) {
+                    window.opener.postMessage({ type: 'oauth-error', error: '${googleError}' }, window.location.origin);
+                  }
+                  window.close();
+                }, 500);
+              </script>
+            </body>
+          </html>
+        `);
+      }
+      
+      // Validate code and state
       if (!code || typeof code !== "string") {
-        console.error(`[OAuth] Invalid code parameter from Google`);
-        return res.status(400).send("Invalid OAuth callback parameters");
+        console.error(`❌ [OAuth] Invalid code parameter`);
+        throw new Error("Missing authorization code from Google");
       }
-
-      if (sessionUserId !== userId) {
-        console.warn(`[OAuth] Session mismatch: session=${sessionUserId}, state=${userId}. Using state parameter.`);
+      
+      if (!stateUserId || typeof stateUserId !== "string") {
+        console.error(`❌ [OAuth] Invalid state parameter`);
+        throw new Error("Missing state parameter from Google");
       }
-
-      console.log(`[OAuth] Processing callback for user ${userId}`);
-
+      
+      const userId = stateUserId; // Use state parameter which contains main window's userId
+      console.log(`🔵 [OAuth] Will save tokens for userId: ${userId}`);
+      
+      // Exchange code for tokens
+      console.log(`🔵 [OAuth] Exchanging code for tokens...`);
       const tokens = await getTokensFromCode(code);
-      console.log(`[OAuth CALLBACK] Got tokens, access_token length:`, tokens.access_token?.length);
-
+      
       if (!tokens.access_token) {
-        console.error(`[OAuth] Failed to obtain access token for user ${userId}`);
-        return res.status(500).send("Failed to obtain access token");
+        console.error(`❌ [OAuth] Failed to obtain access token`);
+        throw new Error("Failed to obtain access token from Google");
       }
-
-      // Save OAuth tokens ONLY for userId from state parameter
-      // In production, popup and main window have different session IDs
-      // The state parameter is set from main window's userId, so we must trust it
+      
+      console.log(`🔵 [OAuth] ✓ Got access token (length: ${tokens.access_token.length})`);
+      
+      // Save OAuth tokens for the user
       const tokenData = {
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || undefined,
         expiry_date: tokens.expiry_date || undefined,
       };
 
-      console.log(`[OAuth] Saving tokens for user from state: ${userId} (popup session was: ${sessionUserId})`);
-      console.log(`[OAuth CALLBACK] Token data to save:`, { access_token: tokenData.access_token ? `***${tokenData.access_token.slice(-10)}` : 'MISSING', refresh_token: tokenData.refresh_token ? '***' : 'MISSING', expiry_date: tokenData.expiry_date });
-      
+      console.log(`🔵 [OAuth] Saving tokens to database for userId: ${userId}`);
       await storage.updateOAuthTokens(userId, tokenData);
-      console.log(`[OAuth] ✓ Tokens saved for user ${userId}`);
+      console.log(`✅ [OAuth] Tokens saved to database`);
 
       // Verify tokens were actually saved
       const savedSettings = await storage.getUserSettings(userId);
-      console.log(`[OAuth CALLBACK] Verification - tokens saved for user ${userId}:`, { 
-        hasAccessToken: !!savedSettings?.oauthTokens?.access_token,
-        hasRefreshToken: !!savedSettings?.oauthTokens?.refresh_token 
-      });
+      const verified = !!savedSettings?.oauthTokens?.access_token;
+      console.log(`🔵 [OAuth] Verification - tokens in database: ${verified ? 'YES ✅' : 'NO ❌'}`);
+      
+      if (!verified) {
+        throw new Error("Failed to verify tokens were saved to database");
+      }
 
-      // Wait extra time to ensure tokens are fully persisted in database before telling frontend
-      // This is critical in production where database writes may be slower
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // Send success response with postMessage to parent window
-      res.send(`
+      // Success response with postMessage to parent window
+      const response = `
         <html>
           <head>
             <title>Успешно подключено</title>
@@ -1866,20 +1885,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
               <p>Окно закроется автоматически...</p>
             </div>
             <script>
-              // Delay message sending to ensure tokens are fully saved
+              console.log('📤 [Callback] Sending oauth-success message to parent');
               setTimeout(() => {
-                if (window.opener) {
-                  window.opener.postMessage({ type: 'oauth-success' }, '*');
+                if (window.opener && !window.opener.closed) {
+                  // Use window.location.origin for security (same-origin only)
+                  window.opener.postMessage({ type: 'oauth-success' }, window.location.origin);
+                  console.log('📤 [Callback] Message sent');
+                } else {
+                  console.error('❌ [Callback] window.opener not available or closed');
                 }
-              }, 500);
-              setTimeout(() => window.close(), 2500);
+              }, 300);
+              
+              setTimeout(() => {
+                console.log('🔴 [Callback] Closing popup window');
+                window.close();
+              }, 2000);
             </script>
           </body>
         </html>
-      `);
+      `;
+      
+      console.log(`✅ [OAuth CALLBACK SUCCESS] Sending HTML response`);
+      res.send(response);
+      
     } catch (error: any) {
-      console.error("Error in OAuth callback:", error);
-      res.status(500).send(`
+      console.error(`❌ [OAuth CALLBACK ERROR]`, error);
+      const errorMessage = error.message || "Не удалось подключить Google Sheets";
+      
+      const errorResponse = `
         <html>
           <head>
             <title>Ошибка</title>
@@ -1893,17 +1926,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           <body>
             <div class="container">
               <h1>✗ Ошибка подключения</h1>
-              <p>${error.message || "Не удалось подключить Google Sheets"}</p>
+              <p>${errorMessage}</p>
             </div>
             <script>
               if (window.opener) {
-                window.opener.postMessage({ type: 'oauth-error', error: '${error.message}' }, '*');
+                window.opener.postMessage({ type: 'oauth-error', error: '${errorMessage}' }, window.location.origin);
               }
               setTimeout(() => window.close(), 3000);
             </script>
           </body>
         </html>
-      `);
+      `;
+      
+      console.log(`❌ [OAuth CALLBACK ERROR RESPONSE] Sending error HTML`);
+      res.status(500).send(errorResponse);
     }
   });
 
