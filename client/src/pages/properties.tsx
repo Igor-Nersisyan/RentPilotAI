@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search, CheckCircle2 } from "lucide-react";
 import { convertCurrency } from "@/lib/currency-converter";
@@ -107,6 +107,41 @@ export default function PropertiesPage() {
     date: true,
     notes: true,
   };
+
+  // Calculate days until payment due
+  const getDaysUntilDue = (dueDate: string): number => {
+    if (!dueDate) return Infinity;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = new Date(dueDate);
+    due.setHours(0, 0, 0, 0);
+    return Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  };
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+N: New property
+      if (e.ctrlKey && e.key === 'n') {
+        e.preventDefault();
+        handleAddProperty();
+      }
+      // Ctrl+F: Focus search
+      if (e.ctrlKey && e.key === 'f') {
+        e.preventDefault();
+        document.querySelector('[data-testid="input-search-properties"]')?.focus();
+      }
+      // Ctrl+M: Mark all pending as paid
+      if (e.ctrlKey && e.key === 'm') {
+        e.preventDefault();
+        const markBtn = document.querySelector('[data-testid="button-mark-all-paid"]') as HTMLButtonElement;
+        markBtn?.click();
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [properties]);
 
   // Filter and sort properties
   const filteredAndSortedProperties = properties ? [...properties]
@@ -442,9 +477,10 @@ export default function PropertiesPage() {
               onClick={handleAddProperty}
               variant="default"
               data-testid="button-add-property"
+              title="Ctrl+N"
             >
               <Plus className="h-4 w-4 mr-2" />
-              Добавить объект
+              Добавить объект <span className="text-xs ml-2 opacity-60">(Ctrl+N)</span>
             </Button>
             {selectedIds.size > 0 && (
               <Button
@@ -502,7 +538,7 @@ export default function PropertiesPage() {
           <div className="flex-1 min-w-64 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Поиск по адресу или арендатору..."
+              placeholder="Поиск по адресу или арендатору... (Ctrl+F)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9"
@@ -579,8 +615,9 @@ export default function PropertiesPage() {
               size="sm"
               className="bg-green-600 hover:bg-green-700 whitespace-nowrap"
               data-testid="button-mark-all-paid"
+              title="Ctrl+M"
             >
-              ✓ Все ожидающие оплачены
+              ✓ Все ожидающие оплачены <span className="text-xs ml-1 opacity-60">(Ctrl+M)</span>
             </Button>
           )}
         </div>
@@ -733,12 +770,16 @@ export default function PropertiesPage() {
                       key={property.id} 
                       data-testid={`row-property-${property.id}`}
                       className={`hover-elevate ${
-                        property.paymentStatus === "overdue" 
+                        selectedIds.has(property.id) 
+                          ? "bg-blue-100 dark:bg-blue-950"
+                          : property.paymentStatus === "overdue" 
                           ? "bg-red-50 dark:bg-red-950" 
+                          : property.paymentStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0
+                          ? "bg-yellow-50 dark:bg-yellow-950"
                           : idx % 2 === 0 
                           ? "bg-muted/20 hover:bg-muted/40" 
                           : "hover:bg-muted/20"
-                      }${selectedIds.has(property.id) ? " bg-blue-100 dark:bg-blue-950" : ""}`}
+                      }`}
                     >
                       <TableCell className="w-12">
                         <input
@@ -794,7 +835,14 @@ export default function PropertiesPage() {
                       </TableCell>
                       {visibleColumns.status && (
                         <TableCell data-testid={`cell-status-${property.id}`}>
-                          {getPaymentStatusBadge(property.paymentStatus)}
+                          <div className="flex items-center gap-2">
+                            {getPaymentStatusBadge(property.paymentStatus)}
+                            {property.paymentStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0 && (
+                              <Badge variant="secondary" className="text-xs bg-yellow-200 dark:bg-yellow-900">
+                                За {getDaysUntilDue(property.paymentDueDate)} дн.
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
                       )}
                       <TableCell data-testid={`cell-last-payment-${property.id}`}>
