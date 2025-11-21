@@ -1953,6 +1953,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Disconnect from Google Sheets (clear OAuth tokens)
+  app.post("/api/google-sheets/disconnect", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      
+      // Clear OAuth tokens but keep other settings
+      const settings = await storage.updateOAuthTokens(userId, {
+        access_token: undefined,
+        refresh_token: undefined,
+        expiry_date: undefined,
+      });
+
+      res.json({ success: true, message: "Отключено от Google Sheets" });
+    } catch (error: any) {
+      console.error("Error disconnecting from Google Sheets:", error);
+      res.status(500).json({ error: error.message || "Failed to disconnect" });
+    }
+  });
+
   // Delete user settings
   app.delete("/api/user-settings", async (req, res) => {
     try {

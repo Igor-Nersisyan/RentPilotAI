@@ -113,6 +113,30 @@ export function GoogleSheetsConnect() {
     },
   });
 
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/google-sheets/disconnect", {});
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Отключено",
+        description: "Вы отключились от Google Sheets",
+      });
+      setIsOpen(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось отключиться",
+        variant: "destructive",
+      });
+    },
+  });
+
   const isConnected = !!userSettings?.oauthTokens;
   const hasSpreadsheet = !!userSettings?.spreadsheetId;
 
@@ -299,19 +323,36 @@ export function GoogleSheetsConnect() {
                 </Button>
               </div>
 
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full text-muted-foreground"
-                onClick={() => {
-                  if (confirm("Вы уверены что хотите отключить Google Sheets? Вам придется войти заново.")) {
-                    window.location.href = `/api/google-sheets/auth`;
-                  }
-                }}
-                data-testid="button-reconnect-oauth"
-              >
-                Войти с другим аккаунтом
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    if (confirm("Вы уверены что хотите отключиться от Google Sheets?")) {
+                      disconnectMutation.mutate();
+                    }
+                  }}
+                  disabled={disconnectMutation.isPending}
+                  data-testid="button-disconnect-oauth"
+                >
+                  Отключиться
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-muted-foreground"
+                  onClick={() => {
+                    if (confirm("Вы уверены что хотите войти с другим Google аккаунтом?")) {
+                      window.location.href = `/api/google-sheets/auth`;
+                    }
+                  }}
+                  data-testid="button-reconnect-oauth"
+                >
+                  Войти с другим аккаунтом
+                </Button>
+              </div>
             </div>
           </div>
         )}
