@@ -1102,6 +1102,7 @@ export default function PropertiesPage() {
                 <SelectContent>
                   <SelectItem value="text">Текст</SelectItem>
                   <SelectItem value="number">Число</SelectItem>
+                  <SelectItem value="money">Деньги (₽)</SelectItem>
                   <SelectItem value="date">Дата</SelectItem>
                 </SelectContent>
               </Select>
