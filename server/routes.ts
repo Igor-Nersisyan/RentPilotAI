@@ -19,7 +19,7 @@ import {
   createTemplateSpreadsheet,
   type SheetProperty,
 } from "./google-oauth";
-import { getUncachableGoogleSheetClient } from "./google-sheets";
+import { getUncachableGoogleSheetClient, getAccessToken } from "./google-sheets";
 import { 
   type Property, 
   type DashboardStats, 
@@ -1779,23 +1779,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`[CONNECT] Step 2: Got sheets client successfully ✅`);
       
-      // CRITICAL: Save dummy oauth tokens to DB so user is marked as connected
-      // The real tokens are managed by Replit Connectors, but we need to flag that user authorized
-      console.log(`[CONNECT] Step 3: Saving authorization marker to user settings...`);
+      // CRITICAL: Save real oauth tokens to DB from Replit Connectors
+      console.log(`[CONNECT] Step 3: Getting real access token from Replit...`);
+      const realAccessToken = await getAccessToken();
+      
+      console.log(`[CONNECT] Step 4: Saving authorization to user settings...`);
       await storage.updateOAuthTokens(userId, {
-        access_token: "replit-connector-authorized", // Marker token
+        access_token: realAccessToken,
         refresh_token: undefined,
         expiry_date: undefined,
       });
       
-      console.log(`[CONNECT] Step 4: User settings updated ✅`);
+      console.log(`[CONNECT] Step 5: User settings updated ✅`);
       
       // If we got here, user is authorized
       console.log(`✅✅✅ [CONNECT] Google Sheets authorized via Replit for user ${userId}`);
       res.json({ 
         connected: true, 
-        message: "Google Sheets connected",
-        userId: userId
+        message: "Google Sheets connected successfully",
+        userId: userId,
+        tokenSaved: true
       });
     } catch (error: any) {
       console.error(`\n❌❌❌ [CONNECT] Authorization failed:`);

@@ -3,7 +3,7 @@ import { google } from 'googleapis';
 
 let connectionSettings: any;
 
-async function getAccessToken() {
+export async function getAccessToken() {
   console.log(`[Connectors] Getting access token...`);
   
   if (connectionSettings && connectionSettings.settings?.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
