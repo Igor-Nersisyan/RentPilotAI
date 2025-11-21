@@ -34,11 +34,14 @@ export function DebtorsList({ debtors, isLoading }: DebtorsListProps) {
               ))}
             </div>
           ) : debtors && debtors.length > 0 ? (
-            <div className="space-y-4" data-testid="debtors-list">
-              {debtors.map((debtor) => (
+            <div className="space-y-3" data-testid="debtors-list">
+              {debtors.map((debtor, idx) => (
                 <div
                   key={debtor.id}
-                  className="flex items-start justify-between gap-4 rounded-md border border-card-border p-4 hover-elevate"
+                  className={`flex items-start justify-between gap-4 rounded-md border border-card-border p-4 hover-elevate transition-all-smooth animate-slide-in-left ${
+                    idx % 2 === 0 ? "bg-muted/30" : "bg-transparent"
+                  }`}
+                  style={{ animationDelay: `${idx * 30}ms` }}
                   data-testid={`debtor-${debtor.id}`}
                 >
                   <div className="flex-1 min-w-0">
