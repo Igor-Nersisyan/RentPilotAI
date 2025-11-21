@@ -105,10 +105,12 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card data-testid="card-total-revenue">
+        <Card data-testid="card-total-revenue" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "0ms" }}>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Общий доход</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
+            <div className="bg-emerald-100 dark:bg-emerald-950 p-2 rounded-lg">
+              <DollarSign className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-total-revenue">
@@ -120,10 +122,12 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-paid-count">
+        <Card data-testid="card-paid-count" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "50ms" }}>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Оплачено</CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            <div className="bg-green-100 dark:bg-green-950 p-2 rounded-lg">
+              <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-paid-count">
@@ -135,10 +139,12 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-pending-count">
+        <Card data-testid="card-pending-count" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "100ms" }}>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Ожидается</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            <div className="bg-blue-100 dark:bg-blue-950 p-2 rounded-lg">
+              <TrendingUp className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-pending-count">
@@ -150,10 +156,12 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-overdue-count">
+        <Card data-testid="card-overdue-count" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "150ms" }}>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Просрочено</CardTitle>
-            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+            <div className="bg-red-100 dark:bg-red-950 p-2 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+            </div>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-destructive" data-testid="text-overdue-count">
@@ -167,7 +175,7 @@ export default function AnalyticsPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card data-testid="card-status-chart">
+        <Card data-testid="card-status-chart" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "200ms" }}>
           <CardHeader>
             <CardTitle>Распределение статусов</CardTitle>
             <CardDescription>
@@ -197,7 +205,7 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        <Card data-testid="card-revenue-chart">
+        <Card data-testid="card-revenue-chart" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "250ms" }}>
           <CardHeader>
             <CardTitle>Доход по объектам</CardTitle>
             <CardDescription>
@@ -237,7 +245,7 @@ export default function AnalyticsPage() {
       </div>
 
       {properties && properties.length > 0 && (
-        <Card data-testid="card-top-debtors">
+        <Card data-testid="card-top-debtors" className="hover-elevate transition-all-smooth animate-fade-in-up" style={{ animationDelay: "300ms" }}>
           <CardHeader>
             <CardTitle>Должники</CardTitle>
             <CardDescription>
@@ -250,10 +258,13 @@ export default function AnalyticsPage() {
                 .filter((p) => p.paymentStatus === "overdue")
                 .sort((a, b) => (b.daysOverdue || 0) - (a.daysOverdue || 0))
                 .slice(0, 5)
-                .map((property) => (
+                .map((property, idx) => (
                   <div
                     key={property.id}
-                    className="flex items-center justify-between p-3 rounded-md border"
+                    className={`flex items-center justify-between p-3 rounded-lg border transition-all-smooth hover-elevate animate-slide-in-left ${
+                      idx % 2 === 0 ? "bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900" : "border-card-border"
+                    }`}
+                    style={{ animationDelay: `${idx * 30}ms` }}
                     data-testid={`debtor-item-${property.id}`}
                   >
                     <div className="space-y-1">
