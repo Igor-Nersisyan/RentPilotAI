@@ -1966,58 +1966,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Address is required" });
       }
 
-      // Clean address: remove postal code, "Россия", region suffixes
-      let cleanedAddress = address
+      // Extract city name (last part after comma, or the whole address if no comma)
+      const addressParts = address.split(',').map(p => p.trim());
+      let cityName = addressParts[addressParts.length - 1];
+      
+      // Remove apartment number (кв. X) but keep street and house number
+      let streetAddress = address
+        .replace(/,?\s*кв\.?\s*\d+\s*/gi, '') // Remove "кв. 143" or "кв 143"
+        .replace(/,?\s*квартира\s+\d+\s*/gi, '') // Remove "квартира 143"
         .replace(/,?\s*Россия\s*/gi, '') // Remove "Россия"
         .replace(/,?\s*\d{6}\s*$/gi, '') // Remove 6-digit postal code at end
-        .replace(/,?\s*[А-Яа-я\s]+\s+обл\.?\s*/gi, (match) => {
-          // Remove region suffixes like "Новосибирская обл."
-          // But keep city names that might contain "обл"
-          const parts = match.split(',');
-          return parts.length > 1 ? ',' : '';
-        })
+        .replace(/,?\s*[А-Яа-я\s]+\s+обл\.?\s*/gi, '') // Remove region suffixes
         .replace(/,?\s*[А-Яа-я\s]+\s+край\s*/gi, '') // Remove "край"
         .trim();
 
-      console.log(`[Geocode] Original: "${address}" → Cleaned: "${cleanedAddress}"`);
+      console.log(`[Geocode] Original: "${address}" → City: "${cityName}" → Street address: "${streetAddress}"`);
 
-      // Try exact address first
-      let encodedAddress = encodeURIComponent(cleanedAddress + ", Россия");
-      let nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
+      let data = [];
+      
+      // Strategy 1: Try street address + city
+      if (streetAddress.includes('ул.') || streetAddress.includes('пр.')) {
+        const searchAddress = streetAddress + ", " + cityName + ", Россия";
+        console.log(`[Geocode] Strategy 1 - Trying street address: "${searchAddress}"`);
+        let response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchAddress)}&limit=1&countrycodes=ru`, {
+          headers: { "User-Agent": "RentalManagement/1.0" }
+        });
 
-      let response = await fetch(nominatimUrl, {
-        headers: {
-          "User-Agent": "RentalManagement/1.0"
+        if (response.ok) {
+          data = await response.json();
         }
-      });
-
-      if (!response.ok) {
-        throw new Error(`Nominatim API returned ${response.status}`);
       }
 
-      let data = await response.json();
+      // Strategy 2: Try street address without city
+      if (data.length === 0 && streetAddress.includes('ул.')) {
+        console.log(`[Geocode] Strategy 2 - Trying street address without city: "${streetAddress}"`);
+        let response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(streetAddress + ", Россия")}&limit=1&countrycodes=ru`, {
+          headers: { "User-Agent": "RentalManagement/1.0" }
+        });
 
-      // Fallback: try city only if exact address not found
+        if (response.ok) {
+          data = await response.json();
+        }
+      }
+
+      // Strategy 3: Try city only
       if (data.length === 0) {
-        // Extract city name from address (usually the last part after comma)
-        const parts = address.split(',').map(p => p.trim());
-        // Take the last part which is typically the city name
-        const cityGuess = parts[parts.length - 1];
+        console.log(`[Geocode] Strategy 3 - Trying city only: "${cityName}"`);
+        let response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cityName + ", Россия")}&limit=1&countrycodes=ru`, {
+          headers: { "User-Agent": "RentalManagement/1.0" }
+        });
 
-        if (cityGuess && cityGuess.length > 2 && !cityGuess.match(/^д\.|^кв\.|^ул\./i)) {
-          console.log(`[Geocode] Exact address not found, trying city: ${cityGuess}`);
-          encodedAddress = encodeURIComponent(cityGuess + ", Россия");
-          nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
-
-          response = await fetch(nominatimUrl, {
-            headers: {
-              "User-Agent": "RentalManagement/1.0"
-            }
-          });
-
-          if (response.ok) {
-            data = await response.json();
-          }
+        if (response.ok) {
+          data = await response.json();
         }
       }
 
@@ -2029,6 +2029,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = data[0];
+      console.log(`[Geocode] Found: ${result.display_name} (${result.lat}, ${result.lon})`);
       res.json({
         address,
         lat: parseFloat(result.lat),
