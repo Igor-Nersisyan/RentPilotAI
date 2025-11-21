@@ -363,7 +363,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
                 <h3 className="text-sm font-medium">Дополнительные поля</h3>
                 {customFields.map((customField) => {
                   const fieldName = customField.name;
-                  const inputType = customField.type === "number" ? "number" : customField.type === "date" ? "date" : "text";
+                  const inputType = customField.type === "number" || customField.type === "money" ? "number" : customField.type === "date" ? "date" : "text";
                   
                   return (
                     <div key={fieldName}>
@@ -375,7 +375,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
                           value={(form.watch("customFields") as any)?.[fieldName] || ""}
                           onChange={(e) => {
                             const currentCustomFields = form.getValues("customFields") || {};
-                            const value = customField.type === "number" 
+                            const value = customField.type === "number" || customField.type === "money"
                               ? parseFloat(e.target.value) || ""
                               : e.target.value;
                             form.setValue("customFields", {
