@@ -201,7 +201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/properties/:propertyId", async (req, res) => {
     try {
       const { propertyId } = req.params;
-      const userId = (req.query.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -256,7 +256,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Clear all properties (delete all data rows, keeping headers)
   app.post("/api/properties/clear-all", async (req, res) => {
     try {
-      const userId = (req.query.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -348,7 +348,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all properties (with dynamic field mapping)
   app.get("/api/properties", async (req, res) => {
     try {
-      const userId = (req.query.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       console.log(`[Properties] Fetching properties for user ${userId}`);
 
@@ -417,7 +417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create new property (with dynamic field mapping)
   app.post("/api/properties", async (req, res) => {
     try {
-      const userId = (req.query.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
       const propertyData = req.body;
 
       console.log(`[Properties] Creating property for user ${userId}`);
@@ -491,7 +491,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/properties/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const userId = req.query.userId as string || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       console.log(`[Properties] Updating property ${id} for user ${userId}`);
 
@@ -527,7 +527,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get dashboard statistics (with dynamic field mapping)
   app.get("/api/dashboard-stats", async (req, res) => {
     try {
-      const userId = (req.query.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -583,7 +583,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get upcoming events (with dynamic field mapping)
   app.get("/api/upcoming-events", async (req, res) => {
     try {
-      const userId = (req.query.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -667,7 +667,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get debtors (with dynamic field mapping)
   app.get("/api/debtors", async (req, res) => {
     try {
-      const userId = (req.query.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       const userSettings = await getUserSettingsWithToken(userId);
 
@@ -1116,7 +1116,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/process-text", async (req, res) => {
     try {
       const { message } = req.body;
-      const userId = (req.body.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       if (!message) {
         return res.status(400).json({ 
@@ -1190,7 +1190,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log(`[Voice] 🎤 Request received at ${new Date().toISOString()}`);
 
     try {
-      const userId = (req.body.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       if (!req.file) {
         console.error(`[Voice] ❌ No audio file provided`);
@@ -1291,7 +1291,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Process document upload - FULL AI CONTROL
   app.post("/api/process-document", upload.single("file"), async (req, res) => {
     try {
-      const userId = (req.body.userId as string) || "demo-user";
+      const userId = req.session.userId || "demo-user";
 
       if (!req.file) {
         return res.status(400).json({ 
