@@ -1784,13 +1784,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Replit Connectors manages tokens automatically - just save a marker to DB
       // to indicate this user has connected to Google Sheets
       console.log(`[CONNECT] Step 3: Saving connection marker to user settings...`);
-      const saved = await storage.updateUserSettings(userId, {
-        oauthTokens: {
-          access_token: "replit-connectors-enabled", // Marker: real tokens managed by Replit
-          refresh_token: undefined,
-          expiry_date: undefined,
-        },
-        isDisconnected: "false", // Reset disconnect flag when reconnecting
+      const saved = await storage.updateOAuthTokens(userId, {
+        access_token: "replit-connectors-enabled", // Marker: real tokens managed by Replit
+        refresh_token: undefined,
+        expiry_date: undefined,
       });
       
       console.log(`[CONNECT] Step 4: User settings saved ✅`);
@@ -2168,13 +2165,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "demo-user";
       
-      // Clear OAuth tokens AND spreadsheet data completely, mark as disconnected
+      // Clear OAuth tokens AND spreadsheet data completely
       const settings = await storage.updateUserSettings(userId, {
         oauthTokens: undefined,
         spreadsheetId: undefined,
         spreadsheetName: undefined,
         fieldMapping: undefined,
-        isDisconnected: "true",
       });
 
       res.json({ success: true, message: "Отключено от Google Sheets" });

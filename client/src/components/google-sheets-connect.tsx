@@ -61,7 +61,7 @@ export function GoogleSheetsConnect() {
       }
       return response.json();
     },
-    enabled: !!userSettings?.oauthTokens && userSettings?.isDisconnected !== "true",
+    enabled: !!userSettings?.oauthTokens,
     retry: false,
     staleTime: 0,  // Always consider data stale to force refetch when enabled changes
   });
@@ -185,7 +185,7 @@ export function GoogleSheetsConnect() {
     },
   });
 
-  const isConnected = !!userSettings?.oauthTokens && userSettings?.isDisconnected !== "true";
+  const isConnected = !!userSettings?.oauthTokens;
   const hasSpreadsheet = !!userSettings?.spreadsheetId;
 
   return (
