@@ -2411,6 +2411,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Google OAuth - Start authorization flow
+  app.get("/api/google-sheets/auth", async (req, res) => {
+    try {
+      const { getAuthUrl } = await import("./google-oauth-flow");
+      const authUrl = getAuthUrl();
+      res.redirect(authUrl);
+    } catch (error) {
+      res.status(500).send(`Error: ${(error as any).message}`);
+    }
+  });
+
+  // Google OAuth - Callback after user authorizes
+  app.get("/api/google-sheets/callback", async (req, res) => {
+    try {
+      const { code, error } = req.query;
+      
+      if (error) {
+        return res.send(`<h1>Authorization Failed</h1><p>${error}</p>`);
+      }
+
+      if (!code || typeof code !== 'string') {
+        return res.status(400).send('Missing authorization code');
+      }
+
+      const { getTokensFromCode } = await import("./google-oauth-flow");
+      const tokens = await getTokensFromCode(code);
+      const userId = req.session.userId || "demo-user";
+      
+      await storage.updateOAuthTokens(userId, {
+        access_token: tokens.access_token || '',
+        refresh_token: tokens.refresh_token,
+        expiry_date: tokens.expiry_date,
+      });
+
+      res.send(`<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),2000);</script>`);
+    } catch (error) {
+      res.status(500).send(`<h1>Error</h1><p>${(error as any).message}</p>`);
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

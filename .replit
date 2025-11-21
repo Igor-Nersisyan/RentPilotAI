@@ -23,6 +23,10 @@ localPort = 37979
 externalPort = 3000
 
 [[ports]]
+localPort = 40439
+externalPort = 5000
+
+[[ports]]
 localPort = 41661
 externalPort = 4200
 
@@ -60,3 +64,13 @@ waitForPort = 5000
 
 [agent]
 integrations = ["javascript_openai_ai_integrations:1.0.0", "google-sheet:1.0.0"]
+
+[userenv]
+
+[userenv.shared]
+GOOGLE_OAUTH_CLIENT_ID = "PLACEHOLDER_CLIENT_ID"
+GOOGLE_OAUTH_CLIENT_SECRET = "PLACEHOLDER_CLIENT_SECRET"
+GOOGLE_OAUTH_REDIRECT_URI = "http://localhost:5000/api/google-sheets/callback"
+VITE_HMR_PROTOCOL = "wss"
+VITE_HMR_HOST = "localhost"
+VITE_HMR_PORT = "5000"
