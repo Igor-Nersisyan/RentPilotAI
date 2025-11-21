@@ -20,8 +20,8 @@ export function StatsCards({ stats, isLoading, currency = "RUB" }: StatsCardsPro
       value: stats?.totalProperties ?? 0,
       icon: Building2,
       testId: "stat-total-properties",
-      bgColor: "bg-blue-100 dark:bg-blue-950",
-      textColor: "text-blue-600 dark:text-blue-400",
+      bgColor: "bg-green-100 dark:bg-green-950",
+      textColor: "text-green-600 dark:text-green-400",
     },
     {
       title: "Общий доход",
