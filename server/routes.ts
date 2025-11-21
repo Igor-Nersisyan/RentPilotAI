@@ -1999,15 +1999,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Fallback: try city only if exact address not found
       if (data.length === 0) {
-        // Extract city name from address (usually after comma)
+        // Extract city name from address (usually the last part after comma)
         const parts = address.split(',').map(p => p.trim());
-        const cityGuess = parts.find(p => 
-          !p.match(/^\d/) && // not starting with number
-          !p.match(/^ул\.|^пр\.|^пер\.|^наб\./i) && // not street prefix
-          p.length > 2
-        );
+        // Take the last part which is typically the city name
+        const cityGuess = parts[parts.length - 1];
 
-        if (cityGuess) {
+        if (cityGuess && cityGuess.length > 2 && !cityGuess.match(/^д\.|^кв\.|^ул\./i)) {
           console.log(`[Geocode] Exact address not found, trying city: ${cityGuess}`);
           encodedAddress = encodeURIComponent(cityGuess + ", Россия");
           nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodedAddress}&limit=1&countrycodes=ru`;
