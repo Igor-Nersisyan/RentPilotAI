@@ -343,7 +343,7 @@ export default function PropertiesPage() {
   const handleSaveColumnVisibility = async () => {
     try {
       const response = await fetch("/api/app-settings", {
-        method: "PATCH",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ visibleColumns: columnVisibility }),
       });
