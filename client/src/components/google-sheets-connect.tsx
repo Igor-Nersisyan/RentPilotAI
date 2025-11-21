@@ -10,6 +10,16 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -27,6 +37,8 @@ export function GoogleSheetsConnect() {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedSpreadsheetId, setSelectedSpreadsheetId] = useState<string>("");
   const [isMappingDialogOpen, setIsMappingDialogOpen] = useState(false);
+  const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
+  const [isReconnectDialogOpen, setIsReconnectDialogOpen] = useState(false);
 
   const { data: userSettings, isLoading: isLoadingSettings } = useQuery<UserSettingsDB>({
     queryKey: ["/api/user-settings"],
@@ -328,11 +340,7 @@ export function GoogleSheetsConnect() {
                   variant="outline"
                   size="sm"
                   className="w-full"
-                  onClick={() => {
-                    if (confirm("Вы уверены что хотите отключиться от Google Sheets?")) {
-                      disconnectMutation.mutate();
-                    }
-                  }}
+                  onClick={() => setIsDisconnectDialogOpen(true)}
                   disabled={disconnectMutation.isPending}
                   data-testid="button-disconnect-oauth"
                 >
@@ -343,11 +351,7 @@ export function GoogleSheetsConnect() {
                   variant="ghost"
                   size="sm"
                   className="w-full text-muted-foreground"
-                  onClick={() => {
-                    if (confirm("Вы уверены что хотите войти с другим Google аккаунтом?")) {
-                      window.location.href = `/api/google-sheets/auth`;
-                    }
-                  }}
+                  onClick={() => setIsReconnectDialogOpen(true)}
                   data-testid="button-reconnect-oauth"
                 >
                   Войти с другим аккаунтом
@@ -366,6 +370,51 @@ export function GoogleSheetsConnect() {
         spreadsheetId={userSettings?.spreadsheetId || ""}
       />
     )}
+
+    <AlertDialog open={isDisconnectDialogOpen} onOpenChange={setIsDisconnectDialogOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Отключиться от Google Sheets?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Вы потеряете доступ к таблице, но данные в приложении сохранятся. Вы сможете подключиться заново когда угодно.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Отмена</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              disconnectMutation.mutate();
+              setIsDisconnectDialogOpen(false);
+            }}
+            disabled={disconnectMutation.isPending}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            {disconnectMutation.isPending ? "Отключение..." : "Отключиться"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog open={isReconnectDialogOpen} onOpenChange={setIsReconnectDialogOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Войти с другим аккаунтом?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Текущее подключение будет отменено и потребуется авторизация с другим Google аккаунтом.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Отмена</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              window.location.href = `/api/google-sheets/auth`;
+            }}
+          >
+            Продолжить
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </>
   );
 }
