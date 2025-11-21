@@ -18,6 +18,7 @@ import {
 import { TrendingUp, DollarSign, AlertTriangle, CheckCircle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { convertCurrency } from "@/lib/currency-converter";
 
 interface Property {
   id: string;
@@ -47,7 +48,12 @@ export default function AnalyticsPage() {
     queryKey: ["/api/dashboard-stats"],
   });
 
+  const { data: appSettings } = useQuery({
+    queryKey: ["/api/app-settings"],
+  });
+
   const isLoading = propertiesLoading || statsLoading;
+  const currentCurrency = (appSettings as any)?.currency || "RUB";
 
   // Prepare chart data
   const allStatusData = [
@@ -69,11 +75,13 @@ export default function AnalyticsPage() {
     .slice(0, 10) || []; // Top 10 properties
 
   const formatCurrency = (value: number) => {
+    const converted = convertCurrency(value, "RUB", currentCurrency);
+    const currencyCode = currentCurrency;
     return new Intl.NumberFormat("ru-RU", {
       style: "currency",
-      currency: "RUB",
+      currency: currencyCode,
       minimumFractionDigits: 0,
-    }).format(value);
+    }).format(converted);
   };
 
   if (isLoading) {
