@@ -1937,7 +1937,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dateFormat: settings.dateFormat || "dd.MM.yyyy",
         notificationsEnabled: settings.notificationsEnabled !== "false",
         overdueAlerts: settings.overdueAlerts !== "false",
-        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : [],
+        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : {
+          address: true,
+          tenant: true,
+          rent: true,
+          status: true,
+          date: true,
+          notes: true,
+        },
       });
     } catch (error: any) {
       console.error("Error getting app settings:", error);
@@ -1968,7 +1975,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dateFormat: settings.dateFormat || "dd.MM.yyyy",
         notificationsEnabled: settings.notificationsEnabled !== "false",
         overdueAlerts: settings.overdueAlerts !== "false",
-        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : [],
+        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : {
+          address: true,
+          tenant: true,
+          rent: true,
+          status: true,
+          date: true,
+          notes: true,
+        },
       });
     } catch (error: any) {
       console.error("Error updating app settings:", error);
