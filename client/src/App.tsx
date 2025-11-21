@@ -12,6 +12,7 @@ import MapPage from "@/pages/map";
 import AnalyticsPage from "@/pages/analytics";
 import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
+import { useEffect } from "react";
 
 function Router() {
   return (
@@ -26,36 +27,47 @@ function Router() {
   );
 }
 
-export default function App() {
+function AppContent() {
+  // Clear cache on mount to ensure fresh data for new sessions (e.g., incognito mode)
+  useEffect(() => {
+    queryClient.clear();
+  }, []);
+
   const style = {
     "--sidebar-width": "16rem",
     "--sidebar-width-icon": "3rem",
   };
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <SidebarProvider style={style as React.CSSProperties}>
-          <div className="flex h-screen w-full">
-            <AppSidebar />
-            <div className="flex flex-col flex-1 overflow-hidden">
-              <header className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-10">
-                <SidebarTrigger data-testid="button-sidebar-toggle" className="hover:bg-muted/60" />
-                <div className="text-center flex-1 hidden sm:block">
-                  <p className="text-xs font-medium text-muted-foreground tracking-wide">AI-УПРАВЛЯЮЩИЙ АРЕНДОЙ</p>
-                </div>
-                <ThemeToggle />
-              </header>
-              <main className="flex-1 overflow-auto">
-                <div className="container mx-auto max-w-7xl p-6">
-                  <Router />
-                </div>
-              </main>
-            </div>
+    <TooltipProvider>
+      <SidebarProvider style={style as React.CSSProperties}>
+        <div className="flex h-screen w-full">
+          <AppSidebar />
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <header className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-background/80 backdrop-blur-sm sticky top-0 z-10">
+              <SidebarTrigger data-testid="button-sidebar-toggle" className="hover:bg-muted/60" />
+              <div className="text-center flex-1 hidden sm:block">
+                <p className="text-xs font-medium text-muted-foreground tracking-wide">AI-УПРАВЛЯЮЩИЙ АРЕНДОЙ</p>
+              </div>
+              <ThemeToggle />
+            </header>
+            <main className="flex-1 overflow-auto">
+              <div className="container mx-auto max-w-7xl p-6">
+                <Router />
+              </div>
+            </main>
           </div>
-        </SidebarProvider>
-        <Toaster />
-      </TooltipProvider>
+        </div>
+      </SidebarProvider>
+      <Toaster />
+    </TooltipProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AppContent />
     </QueryClientProvider>
   );
 }
