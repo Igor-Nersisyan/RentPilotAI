@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search, CheckCircle2 } from "lucide-react";
 import { convertCurrency } from "@/lib/currency-converter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -660,7 +660,11 @@ export default function PropertiesPage() {
                       key={property.id} 
                       data-testid={`row-property-${property.id}`}
                       className={`hover-elevate ${
-                        idx % 2 === 0 ? "bg-muted/20 hover:bg-muted/40" : "hover:bg-muted/20"
+                        property.paymentStatus === "overdue" 
+                          ? "bg-red-50 dark:bg-red-950" 
+                          : idx % 2 === 0 
+                          ? "bg-muted/20 hover:bg-muted/40" 
+                          : "hover:bg-muted/20"
                       }${selectedIds.has(property.id) ? " bg-blue-100 dark:bg-blue-950" : ""}`}
                     >
                       <TableCell className="w-12">
@@ -728,6 +732,41 @@ export default function PropertiesPage() {
                       ))}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          {property.paymentStatus === "pending" && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={async () => {
+                                try {
+                                  const updated = { ...property, paymentStatus: "paid" as const };
+                                  const response = await fetch(`/api/properties/${property.id}`, {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify(updated),
+                                  });
+                                  if (response.ok) {
+                                    queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+                                    queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
+                                    toast({
+                                      title: "Платёж отмечен",
+                                      description: "Статус обновлён на оплачено",
+                                    });
+                                  }
+                                } catch (error: any) {
+                                  toast({
+                                    title: "Ошибка",
+                                    description: error.message,
+                                    variant: "destructive",
+                                  });
+                                }
+                              }}
+                              className="text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-950"
+                              data-testid={`button-mark-paid-${property.id}`}
+                              title="Отметить как оплачено"
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             size="icon"
                             variant="ghost"
