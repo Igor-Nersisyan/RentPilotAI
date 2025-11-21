@@ -2370,7 +2370,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           await addColumnToSheet(
             accessToken,
-            settings.spreadsheetId,
+            settings.spreadsheetId!,
             field.name
           );
           console.log(`[CustomFields] Added column "${field.name}" to spreadsheet`);
@@ -2385,7 +2385,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           await deleteColumnFromSheet(
             accessToken,
-            settings.spreadsheetId,
+            settings.spreadsheetId!,
             field.name
           );
           console.log(`[CustomFields] Removed column "${field.name}" from spreadsheet`);
