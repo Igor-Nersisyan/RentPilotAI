@@ -1,6 +1,7 @@
 import type { Property } from "@shared/schema";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import * as XLSX from "xlsx";
 
 interface ExportOptions {
   format: "csv" | "json" | "html" | "pdf";
@@ -64,6 +65,51 @@ export function exportToCSV(options: ExportOptions): void {
   ].join("\n");
 
   downloadFile(csv, `${filename}.csv`, "text/csv");
+}
+
+export function exportToExcel(options: ExportOptions): void {
+  const { properties, filename = "properties", visibleColumns } = options;
+
+  if (properties.length === 0) {
+    alert("Нет данных для экспорта");
+    return;
+  }
+
+  const customFields = Array.from(
+    new Set(properties.flatMap(p => Object.keys(p.customFields || {})))
+  ).filter(f => visibleColumns?.[f] !== false);
+
+  const headers: string[] = [];
+  if (visibleColumns?.address !== false) headers.push("Адрес");
+  if (visibleColumns?.tenant !== false) headers.push("Арендатор");
+  if (visibleColumns?.date !== false) headers.push("Дата договора");
+  if (visibleColumns?.rent !== false) headers.push("Сумма аренды");
+  headers.push("Срок оплаты");
+  if (visibleColumns?.status !== false) headers.push("Статус");
+  headers.push("Последняя оплата");
+  if (visibleColumns?.notes !== false) headers.push("Примечания");
+  headers.push(...customFields);
+
+  const rows = properties.map(p => {
+    const row: any[] = [];
+    if (visibleColumns?.address !== false) row.push(p.address);
+    if (visibleColumns?.tenant !== false) row.push(p.tenant);
+    if (visibleColumns?.date !== false) row.push(p.contractDate);
+    if (visibleColumns?.rent !== false) row.push(p.rentAmount);
+    row.push(p.paymentDueDate);
+    if (visibleColumns?.status !== false) row.push(p.paymentStatus);
+    row.push(p.lastPaymentDate || "");
+    if (visibleColumns?.notes !== false) row.push(p.notes || "");
+    row.push(...customFields.map(f => p.customFields?.[f] || ""));
+    return row;
+  });
+
+  const data = [headers, ...rows];
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Объекты");
+
+  XLSX.writeFile(wb, `${filename}.xlsx`);
 }
 
 export function exportToJSON(options: ExportOptions): void {

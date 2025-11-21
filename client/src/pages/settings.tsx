@@ -24,7 +24,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Download, Bell, Calendar, DollarSign, Sheet, Save, Edit2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { exportToCSV, exportToJSON, exportToHTML, exportToPDF } from "@/lib/export-utils";
+import { exportToCSV, exportToJSON, exportToHTML, exportToPDF, exportToExcel } from "@/lib/export-utils";
 import type { Property } from "@shared/schema";
 
 export default function Settings() {
@@ -293,14 +293,15 @@ export default function Settings() {
             className="w-full justify-start gap-2"
             data-testid="button-export-excel"
             onClick={() => {
-              exportToJSON({ 
+              exportToExcel({ 
                 properties: properties || [], 
-                format: "json",
-                filename: `properties_${new Date().toISOString().split('T')[0]}`
+                format: "xlsx",
+                filename: `properties_${new Date().toISOString().split('T')[0]}`,
+                visibleColumns
               });
               toast({
                 title: "Экспорт завершён",
-                description: "Данные скачаны в формате Excel JSON",
+                description: "Данные скачаны в формате Excel",
               });
             }}
           >
