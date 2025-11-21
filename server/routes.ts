@@ -1814,8 +1814,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
+    const userId = req.session.userId || "demo-user";
     try {
-      const userId = req.session.userId || "demo-user";
       console.log(`[List] Current userId: ${userId}, sessionId: ${req.sessionID}`);
       const settings = await storage.getUserSettings(userId);
 
