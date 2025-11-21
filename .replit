@@ -64,4 +64,4 @@ integrations = ["javascript_openai_ai_integrations:1.0.0", "google-sheet:1.0.0"]
 [userenv]
 
 [userenv.shared]
-GOOGLE_OAUTH_REDIRECT_URI = "http://localhost:5000/api/google-sheets/callback"
+GOOGLE_OAUTH_REDIRECT_URI = "https://a91b41be-7d91-49c2-bd6c-90fd95c93947-00-2tj46yogyskv0.janeway.replit.dev/api/google-sheets/callback"

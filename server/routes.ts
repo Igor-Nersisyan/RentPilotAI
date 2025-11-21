@@ -1774,10 +1774,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google-sheets/auth", async (req, res) => {
     try {
       const { google } = await import("googleapis");
+      
+      // Build redirect URI - use env var or construct from request
+      const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || 
+        `https://${req.get("host")}/api/google-sheets/callback`;
+      
       const oauth2Client = new google.auth.OAuth2(
         process.env.GOOGLE_CLIENT_ID,
         process.env.GOOGLE_CLIENT_SECRET,
-        `${req.protocol}://${req.get("host")}/api/google-sheets/callback`
+        redirectUri
       );
       
       const authUrl = oauth2Client.generateAuthUrl({
@@ -1812,10 +1817,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { google } = await import("googleapis");
+      
+      // Build redirect URI - must match what was used in the auth endpoint
+      const redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI || 
+        `https://${req.get("host")}/api/google-sheets/callback`;
+      
       const oauth2Client = new google.auth.OAuth2(
         process.env.GOOGLE_CLIENT_ID,
         process.env.GOOGLE_CLIENT_SECRET,
-        `${req.protocol}://${req.get("host")}/api/google-sheets/callback`
+        redirectUri
       );
 
       console.log(`[OAuth] Exchanging code for tokens...`);
