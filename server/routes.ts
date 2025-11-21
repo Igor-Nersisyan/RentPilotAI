@@ -1767,52 +1767,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Google Sheets connection check - uses Replit Connectors built-in OAuth
-  // No popup needed, users authorize via Replit integrations panel
+  // Replit Connectors automatically manages OAuth tokens - no need to extract/save them
+  // Just mark user as "connected" and use the connector on-demand
   app.get("/api/google-sheets/connect", async (req, res) => {
     try {
       const userId = req.session.userId || "demo-user";
-      console.log(`\n🔵 [CONNECT] User ${userId} attempting to connect Google Sheets...`);
-      console.log(`[CONNECT] Step 1: Getting uncachable Google Sheet client...`);
+      console.log(`\n🔵 [CONNECT] User ${userId} attempting to connect Google Sheets via Replit Connectors...`);
       
-      // This will throw if not connected via Replit Connectors
+      // Verify user is authorized via Replit Connectors
+      // This will throw if not connected
+      console.log(`[CONNECT] Step 1: Verifying Replit Connectors authorization...`);
       const sheets = await getUncachableGoogleSheetClient();
+      console.log(`[CONNECT] Step 2: Verified! Replit Connectors is authorized ✅`);
       
-      console.log(`[CONNECT] Step 2: Got sheets client successfully ✅`);
-      
-      // CRITICAL: Save real oauth tokens to DB from Replit Connectors
-      console.log(`[CONNECT] Step 3: Getting real access token from Replit...`);
-      let realAccessToken = "";
-      try {
-        realAccessToken = await getAccessToken();
-        console.log(`[CONNECT] Got access token from Replit: ${realAccessToken?.substring(0, 20)}...`);
-      } catch (tokenError: any) {
-        console.error(`[CONNECT] Failed to get token directly, using marker token. Error: ${tokenError.message}`);
-        realAccessToken = "replit-connector-authorized";
-      }
-      
-      console.log(`[CONNECT] Step 4: Saving authorization to user settings...`);
+      // Replit Connectors manages tokens automatically - just save a marker to DB
+      // to indicate this user has connected to Google Sheets
+      console.log(`[CONNECT] Step 3: Saving connection marker to user settings...`);
       const saved = await storage.updateOAuthTokens(userId, {
-        access_token: realAccessToken,
+        access_token: "replit-connectors-enabled", // Marker: real tokens managed by Replit
         refresh_token: undefined,
         expiry_date: undefined,
       });
       
-      console.log(`[CONNECT] Step 5: User settings updated ✅ - userId: ${saved.userId}, hasToken: ${!!saved.oauthTokens?.access_token}`);
+      console.log(`[CONNECT] Step 4: User settings saved ✅`);
+      console.log(`✅✅✅ [CONNECT] Google Sheets Replit Connectors authorized for user ${userId}`);
       
-      // If we got here, user is authorized
-      console.log(`✅✅✅ [CONNECT] Google Sheets authorized via Replit for user ${userId}`);
       res.json({ 
         connected: true, 
-        message: "Google Sheets connected successfully",
+        message: "Google Sheets connected via Replit Connectors",
         userId: userId,
-        tokenSaved: true
+        method: "replit-connectors"
       });
     } catch (error: any) {
       console.error(`\n❌❌❌ [CONNECT] Authorization failed:`);
-      console.error(`Error message: ${error.message}`);
-      console.error(`Stack: ${error.stack}`);
+      console.error(`Error: ${error.message}`);
       res.status(401).json({ 
-        error: error.message || "Google Sheets not connected. Please authorize Google Sheets in Replit integrations first." 
+        error: error.message || "Google Sheets not authorized via Replit Connectors. Please authorize in Replit integrations panel first." 
       });
     }
   });
@@ -1828,35 +1818,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[List] Current userId: ${userId}, sessionId: ${req.sessionID}`);
       const settings = await storage.getUserSettings(userId); // Use `storage` alias
 
+      // Check if user has connected to Replit Connectors (marker token)
       if (!settings?.oauthTokens?.access_token) {
-        console.log(`[OAuth] User ${userId} not authenticated`);
+        console.log(`[List] User ${userId} not connected to Replit Connectors`);
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Check if token is expired and refresh if needed
-      let accessToken = settings.oauthTokens.access_token;
-      if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
-        if (settings.oauthTokens.refresh_token) {
-          console.log(`[OAuth] Refreshing expired token for user ${userId}`);
-          const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
-
-          accessToken = newTokens.access_token!;
-
-          // Update stored tokens
-          await storage.updateOAuthTokens(userId, { // Use `storage` alias
-            access_token: accessToken,
-            refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
-            expiry_date: newTokens.expiry_date || undefined,
-          });
-
-          console.log(`[OAuth] Token refreshed for user ${userId}`);
-        } else {
-          return res.status(401).json({ error: "Token expired and no refresh token available" });
-        }
-      }
-
-      const spreadsheets = await listSpreadsheets(accessToken);
-      console.log(`[OAuth] Found ${spreadsheets.length} spreadsheets for user ${userId}`);
+      // Replit Connectors manages tokens automatically - just use the sheets client
+      console.log(`[List] Getting spreadsheets for user ${userId} via Replit Connectors...`);
+      const sheets = await getUncachableGoogleSheetClient();
+      
+      // List all files in user's Google Drive (spreadsheets)
+      const response = await sheets.spreadsheets.values.get({
+        spreadsheetId: 'DRIVE_ROOT',
+        range: 'Files',
+      }).catch(async () => {
+        // Fallback: use Drive API to list spreadsheets
+        const drive = require('googleapis').google.drive({ version: 'v3', auth: sheets.auth });
+        const files = await drive.files.list({
+          q: "mimeType='application/vnd.google-apps.spreadsheet'",
+          spaces: 'drive',
+          fields: 'files(id, name)',
+          pageSize: 50,
+        });
+        return files.data.files || [];
+      });
+      
+      const spreadsheets = Array.isArray(response) ? response : response.data?.files || [];
+      console.log(`[List] Found ${spreadsheets.length} spreadsheets for user ${userId}`);
       res.json(spreadsheets);
     } catch (error: any) {
       console.error("Error listing spreadsheets:", error);
@@ -1875,31 +1864,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Check if token is expired and refresh if needed
-      let accessToken = settings.oauthTokens.access_token;
-      if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
-        if (settings.oauthTokens.refresh_token) {
-          console.log(`[Template] Refreshing expired token for user ${userId}`);
-          const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
+      // Use Replit Connectors to create template - tokens managed automatically
+      console.log(`[Template] Creating template spreadsheet for user ${userId} via Replit Connectors...`);
+      const sheets = await getUncachableGoogleSheetClient();
+      
+      const spreadsheet = await sheets.spreadsheets.create({
+        requestBody: {
+          properties: {
+            title: `Property Management ${new Date().toLocaleDateString('ru-RU')}`,
+          },
+          sheets: [{
+            properties: { title: 'Объекты' },
+            data: [{
+              rowData: [{
+                values: [
+                  { userEnteredValue: { stringValue: 'ID' } },
+                  { userEnteredValue: { stringValue: 'Адрес' } },
+                  { userEnteredValue: { stringValue: 'Арендатор' } },
+                  { userEnteredValue: { stringValue: 'Дата контракта' } },
+                  { userEnteredValue: { stringValue: 'Сумма аренды' } },
+                  { userEnteredValue: { stringValue: 'Дата оплаты' } },
+                  { userEnteredValue: { stringValue: 'Статус' } },
+                  { userEnteredValue: { stringValue: 'Последняя оплата' } },
+                  { userEnteredValue: { stringValue: 'Заметки' } },
+                ].map(v => ({ values: [v] })),
+              }],
+            }],
+          }],
+        },
+      });
 
-          accessToken = newTokens.access_token!;
+      const id = spreadsheet.data.spreadsheetId;
+      const name = spreadsheet.data.properties?.title;
+      console.log(`[Template] Created template spreadsheet ${id} for user ${userId}`);
 
-          await storage.updateOAuthTokens(userId, { // Use `storage` alias
-            access_token: accessToken,
-            refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
-            expiry_date: newTokens.expiry_date || undefined,
-          });
-
-          console.log(`[Template] Token refreshed for user ${userId}`);
-        } else {
-          return res.status(401).json({ error: "Token expired and no refresh token available" });
-        }
-      }
-
-      const spreadsheet = await createTemplateSpreadsheet(accessToken);
-      console.log(`[Template] Created template spreadsheet ${spreadsheet.id} for user ${userId}`);
-
-      res.json(spreadsheet);
+      res.json({ id, name, url: `https://docs.google.com/spreadsheets/d/${id}` });
     } catch (error: any) {
       console.error("Error creating template spreadsheet:", error);
       res.status(500).json({ error: error.message || "Failed to create template spreadsheet" });
