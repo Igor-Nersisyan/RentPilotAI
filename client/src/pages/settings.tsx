@@ -1,26 +1,206 @@
 import { GoogleSheetsConnect } from "@/components/google-sheets-connect";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Plus, Trash2, Loader2 } from "lucide-react";
+import { Download, Bell, Calendar, DollarSign, Sheet } from "lucide-react";
+import { useState } from "react";
 
 export default function Settings() {
-
   const { data: userSettings, isLoading } = useQuery({
     queryKey: ["/api/user-settings"],
   });
 
+  const [currency, setCurrency] = useState("RUB");
+  const [dateFormat, setDateFormat] = useState("dd.MM.yyyy");
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [overdueAlerts, setOverdueAlerts] = useState(true);
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-w-4xl">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Настройки</h1>
         <p className="text-muted-foreground mt-2">
-          Подключите Google Sheets для управления вашей недвижимостью
+          Настройте приложение под свои нужды
         </p>
       </div>
 
-      <GoogleSheetsConnect />
+      {/* Google Sheets Integration */}
+      <Card className="hover-elevate transition-all-smooth">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100 dark:bg-green-950">
+              <Sheet className="h-5 w-5 text-green-600 dark:text-green-400" />
+            </div>
+            <div>
+              <CardTitle>Google Sheets</CardTitle>
+              <CardDescription>Подключите таблицу для синхронизации данных</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <GoogleSheetsConnect />
+        </CardContent>
+      </Card>
 
+      {/* Display Settings */}
+      <Card className="hover-elevate transition-all-smooth">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 dark:bg-blue-950">
+              <DollarSign className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div>
+              <CardTitle>Отображение</CardTitle>
+              <CardDescription>Выберите валюту и формат данных</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="currency">Валюта</Label>
+            <Select value={currency} onValueChange={setCurrency}>
+              <SelectTrigger id="currency" data-testid="select-currency">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="RUB">RUB - Российский рубль</SelectItem>
+                <SelectItem value="USD">USD - Доллар США</SelectItem>
+                <SelectItem value="EUR">EUR - Евро</SelectItem>
+                <SelectItem value="KZT">KZT - Казахстанский тенге</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">Текущая валюта: <span className="font-medium">{currency}</span></p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="dateFormat">Формат даты</Label>
+            <Select value={dateFormat} onValueChange={setDateFormat}>
+              <SelectTrigger id="dateFormat" data-testid="select-date-format">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="dd.MM.yyyy">dd.MM.yyyy (01.12.2025)</SelectItem>
+                <SelectItem value="yyyy-MM-dd">yyyy-MM-dd (2025-12-01)</SelectItem>
+                <SelectItem value="dd/MM/yyyy">dd/MM/yyyy (01/12/2025)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">Пример: <span className="font-medium">{new Date().toLocaleDateString("ru-RU")}</span></p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Notifications Settings */}
+      <Card className="hover-elevate transition-all-smooth">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-950">
+              <Bell className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <CardTitle>Уведомления</CardTitle>
+              <CardDescription>Управляйте оповещениями о событиях</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="flex items-center justify-between p-4 rounded-lg border border-card-border hover-elevate transition-all-smooth">
+            <div className="flex-1">
+              <Label className="text-base font-medium cursor-pointer">Включить уведомления</Label>
+              <p className="text-sm text-muted-foreground mt-1">Получайте уведомления об важных событиях</p>
+            </div>
+            <Switch 
+              checked={notificationsEnabled} 
+              onCheckedChange={setNotificationsEnabled}
+              data-testid="toggle-notifications"
+            />
+          </div>
+
+          {notificationsEnabled && (
+            <div className="flex items-center justify-between p-4 rounded-lg border border-card-border hover-elevate transition-all-smooth">
+              <div className="flex-1">
+                <Label className="text-base font-medium cursor-pointer">Оповещения о просрочках</Label>
+                <p className="text-sm text-muted-foreground mt-1">Уведомлять об просроченных платежах</p>
+              </div>
+              <Switch 
+                checked={overdueAlerts} 
+                onCheckedChange={setOverdueAlerts}
+                data-testid="toggle-overdue-alerts"
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Data Export */}
+      <Card className="hover-elevate transition-all-smooth">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100 dark:bg-purple-950">
+              <Download className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+            </div>
+            <div>
+              <CardTitle>Экспорт данных</CardTitle>
+              <CardDescription>Скачайте данные в различных форматах</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2"
+            data-testid="button-export-pdf"
+          >
+            <Download className="h-4 w-4" />
+            Экспортировать в PDF
+          </Button>
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2"
+            data-testid="button-export-excel"
+          >
+            <Download className="h-4 w-4" />
+            Экспортировать в Excel
+          </Button>
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2"
+            data-testid="button-export-csv"
+          >
+            <Download className="h-4 w-4" />
+            Экспортировать в CSV
+          </Button>
+          <p className="text-xs text-muted-foreground mt-4">
+            Экспорт содержит все объекты, платежи и уведомления за выбранный период
+          </p>
+        </CardContent>
+      </Card>
+
+      {/* Account Info */}
+      <Card className="border-dashed hover-elevate transition-all-smooth">
+        <CardHeader>
+          <CardTitle className="text-base">Информация об аккаунте</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <div className="flex justify-between items-center py-2 border-b border-card-border">
+            <span className="text-sm text-muted-foreground">Версия приложения</span>
+            <span className="text-sm font-medium">1.0.0</span>
+          </div>
+          <div className="flex justify-between items-center py-2">
+            <span className="text-sm text-muted-foreground">Последнее обновление</span>
+            <span className="text-sm font-medium">Сегодня</span>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
