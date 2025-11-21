@@ -133,10 +133,19 @@ export function FieldMappingDialog({
         mappingSourceRef.current = "ai";
         console.log("[Field Mapping] AI mapping generated:", data?.mapping);
 
+        toast({
+          title: "AI маппинг создан",
+          description: "Проверьте предложенное соответствие полей",
+        });
       } else {
         console.log("[Field Mapping] AI response ignored - mapping already set from:", mappingSourceRef.current);
       }
     } catch (error: any) {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось создать маппинг",
+        variant: "destructive",
+      });
     } finally {
       setIsGeneratingMapping(false);
     }
@@ -183,9 +192,18 @@ export function FieldMappingDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
+      toast({
+        title: "Сохранено",
+        description: "Маппинг полей успешно настроен",
+      });
       onOpenChange(false);
     },
     onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось сохранить маппинг",
+        variant: "destructive",
+      });
     },
   });
 

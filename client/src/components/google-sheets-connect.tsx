@@ -65,8 +65,17 @@ export function GoogleSheetsConnect() {
     },
     onSuccess: (data: { id: string; name: string; url: string }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
+      toast({
+        title: "Таблица создана!",
+        description: `Создана таблица "${data.name}". Теперь выберите её для подключения.`,
+      });
     },
     onError: () => {
+      toast({
+        title: "Ошибка создания таблицы",
+        description: "Не удалось создать шаблонную таблицу",
+        variant: "destructive",
+      });
     },
   });
 
@@ -87,11 +96,20 @@ export function GoogleSheetsConnect() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Таблица подключена",
+        description: "Теперь настройте соответствие полей",
+      });
       setIsOpen(false);
       // Open field mapping dialog after selecting spreadsheet
       setIsMappingDialogOpen(true);
     },
     onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось подключить таблицу",
+        variant: "destructive",
+      });
     },
   });
 
@@ -104,9 +122,18 @@ export function GoogleSheetsConnect() {
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Отключено",
+        description: "Вы отключились от Google Sheets",
+      });
       setIsOpen(false);
     },
     onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось отключиться",
+        variant: "destructive",
+      });
     },
   });
 

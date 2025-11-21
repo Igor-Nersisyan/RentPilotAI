@@ -104,8 +104,17 @@ export default function PropertiesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
+      toast({
+        title: "Объект удален",
+        description: "Объект успешно удален из таблицы",
+      });
     },
     onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -131,8 +140,17 @@ export default function PropertiesPage() {
       setNewColumnName("");
       setNewColumnType("text");
       setColumnDialogOpen(false);
+      toast({
+        title: "Колонка добавлена",
+        description: "Новая колонка добавлена в таблицу",
+      });
     },
     onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -155,8 +173,17 @@ export default function PropertiesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
+      toast({
+        title: "Колонка удалена",
+        description: "Колонка удалена из таблицы",
+      });
     },
     onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -179,8 +206,17 @@ export default function PropertiesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
       setClearAllDialogOpen(false);
+      toast({
+        title: "Таблица очищена",
+        description: `${data.deletedCount || 0} объектов удалено`,
+      });
     },
     onError: (error: Error) => {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
     },
   });
 
@@ -193,6 +229,10 @@ export default function PropertiesPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/debtors"] }),
     ]);
     
+    toast({
+      title: "✓ Обновлено",
+      description: "Данные успешно обновлены",
+    });
   };
 
   const handleAddProperty = () => {
@@ -220,10 +260,20 @@ export default function PropertiesPage() {
 
   const handleAddColumn = () => {
     if (!newColumnName.trim()) {
+      toast({
+        title: "Ошибка",
+        description: "Введите название колонки",
+        variant: "destructive",
+      });
       return;
     }
 
     if (customFields.some((f: CustomField) => f.name === newColumnName)) {
+      toast({
+        title: "Ошибка",
+        description: "Колонка с таким названием уже существует",
+        variant: "destructive",
+      });
       return;
     }
 

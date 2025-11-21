@@ -33,6 +33,10 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
     },
     onSuccess: (data: AIProcessingResult) => {
       if (data.success) {
+        toast({
+          title: "Успешно",
+          description: data.message,
+        });
         // Invalidate queries to refetch data after successful mutation
         queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
         queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
@@ -40,14 +44,29 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
         setMessage("");
         onOpenChange(false);
       } else {
+        toast({
+          variant: "destructive",
+          title: "Ошибка",
+          description: data.error || "Не удалось обработать текст",
+        });
       }
     },
     onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "Ошибка",
+        description: error.message || "Не удалось обработать текст",
+      });
     },
   });
 
   const handleSubmit = () => {
     if (!message.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Ошибка",
+        description: "Пожалуйста, введите сообщение",
+      });
       return;
     }
     mutation.mutate(message);
@@ -57,6 +76,10 @@ export function TextInputDialog({ open, onOpenChange }: TextInputDialogProps) {
     queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
     queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
     queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
+    toast({
+      title: "Обновлено",
+      description: "Данные были обновлены.",
+    });
   };
 
   return (

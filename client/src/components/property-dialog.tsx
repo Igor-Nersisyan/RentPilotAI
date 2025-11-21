@@ -133,10 +133,19 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
+      toast({
+        title: "Успех",
+        description: "Объект успешно создан",
+      });
       onOpenChange(false);
       form.reset();
     },
     onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось создать объект",
+        variant: "destructive",
+      });
     },
   });
 
@@ -150,9 +159,18 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/upcoming-events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/debtors"] });
+      toast({
+        title: "Успех",
+        description: "Объект успешно обновлен",
+      });
       onOpenChange(false);
     },
     onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось обновить объект",
+        variant: "destructive",
+      });
     },
   });
 

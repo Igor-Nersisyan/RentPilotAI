@@ -58,15 +58,29 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
     },
     onSuccess: (data) => {
       if (data.success) {
+        toast({
+          title: "Успешно",
+          description: data.message,
+        });
         queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
         queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
         queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
         setAudioBlob(null);
         onOpenChange(false);
       } else {
+        toast({
+          variant: "destructive",
+          title: "Ошибка",
+          description: data.error || "Не удалось обработать голосовой ввод",
+        });
       }
     },
     onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "Ошибка",
+        description: error.message || "Не удалось обработать голосовой ввод",
+      });
     },
   });
 
@@ -92,6 +106,11 @@ export function VoiceInputDialog({ open, onOpenChange }: VoiceInputDialogProps) 
       mediaRecorder.start();
       setIsRecording(true);
     } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Ошибка",
+        description: "Не удалось получить доступ к микрофону",
+      });
     }
   };
 
