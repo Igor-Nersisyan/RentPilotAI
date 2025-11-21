@@ -897,11 +897,16 @@ export default function PropertiesPage() {
                           {property.notes || "—"}
                         </TableCell>
                       )}
-                      {customFields.map((field: CustomField) => (
-                        <TableCell key={field.name} data-testid={`cell-custom-${field.name}-${property.id}`}>
-                          {property.customFields?.[field.name] || "—"}
-                        </TableCell>
-                      ))}
+                      {customFields.map((field: CustomField) => {
+                        const value = property.customFields?.[field.name];
+                        const isMoneyField = field.type === "money";
+                        const displayValue = isMoneyField && value ? formatCurrency(parseFloat(value)) : value || "—";
+                        return (
+                          <TableCell key={field.name} data-testid={`cell-custom-${field.name}-${property.id}`} className={isMoneyField ? "text-right" : ""}>
+                            {displayValue}
+                          </TableCell>
+                        );
+                      })}
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           {property.paymentStatus === "pending" && (

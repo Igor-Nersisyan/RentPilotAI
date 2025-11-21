@@ -56,7 +56,7 @@ export default function Settings() {
   });
   const [editingColumnName, setEditingColumnName] = useState<string | null>(null);
   const [columnEditName, setColumnEditName] = useState("");
-  const [columnEditFormat, setColumnEditFormat] = useState<"text" | "number" | "date">("text");
+  const [columnEditFormat, setColumnEditFormat] = useState<"text" | "number" | "date" | "money">("text");
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [customFields, setCustomFields] = useState<any[]>([]);
 
@@ -460,6 +460,7 @@ export default function Settings() {
                 <SelectContent>
                   <SelectItem value="text">Текст</SelectItem>
                   <SelectItem value="number">Число</SelectItem>
+                  <SelectItem value="money">Деньги (₽)</SelectItem>
                   <SelectItem value="date">Дата</SelectItem>
                 </SelectContent>
               </Select>
