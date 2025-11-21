@@ -479,10 +479,7 @@ export default function Settings() {
                     
                     try {
                       // Save to backend
-                      await apiRequest("/api/custom-fields", {
-                        method: "POST",
-                        body: JSON.stringify({ customFields: updatedFields }),
-                      });
+                      await apiRequest("POST", "/api/custom-fields", { customFields: updatedFields });
                       
                       setCustomFields(updatedFields);
                       
