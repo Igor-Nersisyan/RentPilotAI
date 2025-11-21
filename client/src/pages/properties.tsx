@@ -109,15 +109,37 @@ export default function PropertiesPage() {
   const customFields = (userSettings as any)?.customFields || [];
   const currentCurrency = (appSettings as any)?.currency || "RUB";
   
-  // Sync loaded columns to local state
+  // Sync loaded columns to local state - ensure all columns are visible by default
   useEffect(() => {
+    // Build default visibility for all columns (standard + custom fields)
+    const allColumns: Record<string, boolean> = {
+      address: true,
+      tenant: true,
+      rent: true,
+      status: true,
+      date: true,
+      notes: true,
+    };
+    
+    // Add all custom fields as visible by default
+    customFields.forEach((field: CustomField) => {
+      allColumns[field.name] = true;
+    });
+    
     if (appSettings) {
       const loaded = (appSettings as any)?.columnVisibility;
       if (loaded && Object.keys(loaded).length > 0) {
-        setColumnVisibility(loaded);
+        // Merge loaded settings with defaults to ensure new columns are visible
+        setColumnVisibility({ ...allColumns, ...loaded });
+      } else {
+        // No saved settings - use all visible
+        setColumnVisibility(allColumns);
       }
+    } else {
+      // App settings not loaded yet - use all visible
+      setColumnVisibility(allColumns);
     }
-  }, [appSettings?.columnVisibility]);
+  }, [appSettings?.columnVisibility, customFields]);
 
   // Calculate days until payment due
   const getDaysUntilDue = (dueDate: string): number => {
