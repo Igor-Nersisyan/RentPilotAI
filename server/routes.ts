@@ -2165,12 +2165,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "demo-user";
       
-      // Clear OAuth tokens AND spreadsheet data completely
+      // Clear OAuth tokens AND spreadsheet data completely, mark as disconnected
       const settings = await storage.updateUserSettings(userId, {
         oauthTokens: undefined,
         spreadsheetId: undefined,
         spreadsheetName: undefined,
         fieldMapping: undefined,
+        isDisconnected: "true",
       });
 
       res.json({ success: true, message: "Отключено от Google Sheets" });
