@@ -1978,6 +1978,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .replace(/,?\s*\d{6}\s*$/gi, '') // Remove 6-digit postal code at end
         .replace(/,?\s*[А-Яа-я\s]+\s+обл\.?\s*/gi, '') // Remove region suffixes
         .replace(/,?\s*[А-Яа-я\s]+\s+край\s*/gi, '') // Remove "край"
+        .replace(/,?\s*д\.?\s+/g, ', ') // Replace "д. 102" with ", 102" for better Nominatim parsing
         .trim();
 
       console.log(`[Geocode] Original: "${address}" → City: "${cityName}" → Street address: "${streetAddress}"`);
