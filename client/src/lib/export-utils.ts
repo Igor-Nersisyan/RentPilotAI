@@ -10,6 +10,19 @@ interface ExportOptions {
   visibleColumns?: Record<string, boolean>;
 }
 
+function translateStatus(status: string): string {
+  switch(status) {
+    case "paid":
+      return "Оплачено";
+    case "pending":
+      return "Ожидается";
+    case "overdue":
+      return "Просрочено";
+    default:
+      return status;
+  }
+}
+
 function propertyToCSVRow(property: Property, customFields: string[], visibleColumns?: Record<string, boolean>): string[] {
   const row: string[] = [];
   
@@ -18,7 +31,7 @@ function propertyToCSVRow(property: Property, customFields: string[], visibleCol
   if (visibleColumns?.date !== false) row.push(property.contractDate);
   if (visibleColumns?.rent !== false) row.push(property.rentAmount.toString());
   row.push(property.paymentDueDate); // Always include payment due date
-  if (visibleColumns?.status !== false) row.push(property.paymentStatus);
+  if (visibleColumns?.status !== false) row.push(translateStatus(property.paymentStatus));
   row.push(property.lastPaymentDate || ""); // Always include last payment
   if (visibleColumns?.notes !== false) row.push(property.notes || "");
 
@@ -119,7 +132,7 @@ export function exportToExcel(options: ExportOptions): void {
     if (visibleColumns?.date !== false) row.push(p.contractDate);
     if (visibleColumns?.rent !== false) row.push(p.rentAmount);
     row.push(p.paymentDueDate);
-    if (visibleColumns?.status !== false) row.push(p.paymentStatus);
+    if (visibleColumns?.status !== false) row.push(translateStatus(p.paymentStatus));
     row.push(p.lastPaymentDate || "");
     if (visibleColumns?.notes !== false) row.push(p.notes || "");
     row.push(...customFields.map(f => p.customFields?.[f] || ""));
@@ -243,7 +256,7 @@ export function exportToHTML(options: ExportOptions): void {
       if (visibleColumns?.date !== false) cells.push(p.contractDate);
       if (visibleColumns?.rent !== false) cells.push(String(p.rentAmount));
       cells.push(p.paymentDueDate);
-      if (visibleColumns?.status !== false) cells.push(p.paymentStatus);
+      if (visibleColumns?.status !== false) cells.push(translateStatus(p.paymentStatus));
       cells.push(p.lastPaymentDate || "");
       if (visibleColumns?.notes !== false) cells.push(p.notes || "");
       cells.push(...customFields.map(f => p.customFields?.[f] || ""));
@@ -260,10 +273,10 @@ export function exportToHTML(options: ExportOptions): void {
   <title>Отчёт по объектам недвижимости</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; }
-    h1 { color: #333; }
+    h1 { color: #1a7f1f; }
     table { border-collapse: collapse; width: 100%; margin-top: 20px; }
     th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-    th { background-color: #f2f2f2; font-weight: bold; }
+    th { background-color: #d4f1d4; font-weight: bold; color: #1a7f1f; }
     tr:nth-child(even) { background-color: #f9f9f9; }
     .date { color: #666; font-size: 0.9em; margin-top: 20px; }
   </style>
@@ -319,7 +332,7 @@ export async function exportToPDF(options: ExportOptions): Promise<void> {
       if (visibleColumns?.date !== false) cells.push(p.contractDate);
       if (visibleColumns?.rent !== false) cells.push(String(p.rentAmount));
       cells.push(p.paymentDueDate);
-      if (visibleColumns?.status !== false) cells.push(p.paymentStatus);
+      if (visibleColumns?.status !== false) cells.push(translateStatus(p.paymentStatus));
       cells.push(p.lastPaymentDate || "");
       if (visibleColumns?.notes !== false) cells.push(p.notes || "");
       cells.push(...customFields.map(f => p.customFields?.[f] || ""));
