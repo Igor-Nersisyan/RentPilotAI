@@ -1830,15 +1830,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { tokens } = await oauth2Client.getToken(code);
       
       const userId = req.session.userId || "demo-user";
-      console.log(`[OAuth] Got tokens, saving for user: ${userId}`);
-
+      
       await storage.updateOAuthTokens(userId, {
         access_token: tokens.access_token || "",
         refresh_token: tokens.refresh_token,
         expiry_date: tokens.expiry_date,
       });
 
-      console.log(`[OAuth] ✅ Tokens saved successfully for user ${userId}`);
       res.send(
         `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),2000);</script>`
       );
@@ -1927,9 +1925,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-
-
-      const sheetsClient = await getUncachableGoogleSheetClient();
+      const sheetsClient = await getUncachableGoogleSheetClient(userId);
       
       const spreadsheet = await sheetsClient.spreadsheets.create({
         requestBody: {
