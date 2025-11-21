@@ -169,8 +169,8 @@ async function getUserSettingsWithToken(userId: string) {
 
       await storage.updateOAuthTokens(userId, { // Use `storage` alias
         access_token: newTokens.access_token!,
-        refresh_token: newTokens.refresh_token,
-        expiry_date: newTokens.expiry_date,
+        refresh_token: newTokens.refresh_token ?? undefined,
+        expiry_date: newTokens.expiry_date ?? undefined,
       });
 
       accessToken = newTokens.access_token!;
@@ -857,7 +857,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     spreadsheetId: string,
     validatedMapping: Record<string, string>,
     userId: string,
-    properties: any[]
+    properties: any[],
+    message: string = ""
   ): Promise<{ success: boolean; message?: string; error?: string }> => {
     // Get settings once for all actions
     const settings = await storage.getUserSettings(userId); // Use `storage` alias
