@@ -671,13 +671,13 @@ export default function PropertiesPage() {
             <Button
               onClick={async () => {
                 try {
-                  const today = new Date().toISOString().split('T')[0];
+                  const moscowDate = new Date(new Date().getTime() + 3*60*60*1000).toISOString().split('T')[0];
                   const pendingProps = properties.filter(p => p.paymentStatus === "pending");
                   for (const prop of pendingProps) {
                     await fetch(`/api/properties/${prop.id}`, {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ ...prop, paymentStatus: "paid", lastPaymentDate: today }),
+                      body: JSON.stringify({ paymentStatus: "paid", lastPaymentDate: moscowDate }),
                     });
                   }
                   queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
@@ -953,19 +953,18 @@ export default function PropertiesPage() {
                               variant="ghost"
                               onClick={async () => {
                                 try {
-                                  const today = new Date().toISOString().split('T')[0];
-                                  const updated = { ...property, paymentStatus: "paid" as const, lastPaymentDate: today };
+                                  const moscowDate = new Date(new Date().getTime() + 3*60*60*1000).toISOString().split('T')[0];
                                   const response = await fetch(`/api/properties/${property.id}`, {
                                     method: "PATCH",
                                     headers: { "Content-Type": "application/json" },
-                                    body: JSON.stringify(updated),
+                                    body: JSON.stringify({ paymentStatus: "paid", lastPaymentDate: moscowDate }),
                                   });
                                   if (response.ok) {
                                     queryClient.invalidateQueries({ queryKey: ["/api/properties"] });
                                     queryClient.invalidateQueries({ queryKey: ["/api/dashboard-stats"] });
                                     toast({
                                       title: "Платёж отмечен",
-                                      description: "Статус обновлён на оплачено, дата установлена на сегодня",
+                                      description: "Статус обновлён на оплачено, дата установлена на сегодня (МСК)",
                                     });
                                   }
                                 } catch (error: any) {
@@ -978,7 +977,7 @@ export default function PropertiesPage() {
                               }}
                               className="text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-950"
                               data-testid={`button-mark-paid-${property.id}`}
-                              title="Отметить как оплачено (дата - сегодня)"
+                              title="Отметить как оплачено (дата - сегодня МСК)"
                             >
                               <CheckCircle2 className="h-4 w-4" />
                             </Button>

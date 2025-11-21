@@ -524,6 +524,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Patch property (for partial updates like marking as paid)
+  app.patch("/api/properties/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.session.userId || "demo-user";
+
+      console.log(`[Properties] Patching property ${id} for user ${userId}`);
+
+      const userSettings = await getUserSettingsWithToken(userId);
+      if (!userSettings) {
+        return res.status(401).json({ error: "Google Sheets не подключен" });
+      }
+
+      const { settings, accessToken } = userSettings;
+
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ error: "Таблица не выбрана" });
+      }
+
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        return res.status(400).json({ error: "Invalid field mapping" });
+      }
+
+      // Read current properties to find index
+      const sheetProperties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping
+      );
+      
+      const propertyIndex = sheetProperties.findIndex((p: any) => p.id === id);
+      if (propertyIndex === -1) {
+        return res.status(404).json({ error: "Объект не найден" });
+      }
+
+      // Extract data and convert to sheet format
+      const updateData: any = {};
+      
+      if (req.body.paymentStatus) {
+        updateData.paymentStatus = req.body.paymentStatus === "paid" ? "оплачено" : req.body.paymentStatus;
+      }
+      if (req.body.lastPaymentDate) {
+        updateData.lastPaymentDate = req.body.lastPaymentDate;
+      }
+      if (req.body.address !== undefined) updateData.address = req.body.address;
+      if (req.body.tenant !== undefined) updateData.tenant = req.body.tenant;
+      if (req.body.contractDate !== undefined) updateData.contractDate = req.body.contractDate;
+      if (req.body.rentAmount !== undefined) updateData.rentAmount = req.body.rentAmount;
+      if (req.body.paymentDueDate !== undefined) updateData.paymentDueDate = req.body.paymentDueDate;
+      if (req.body.notes !== undefined) updateData.notes = req.body.notes;
+      if (req.body.customFields) updateData.customFields = req.body.customFields;
+
+      console.log(`[Properties] Updating with data:`, updateData);
+
+      // Update in Google Sheets
+      await updatePropertyWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping,
+        propertyIndex,
+        updateData
+      );
+
+      console.log(`[Properties] Property patched successfully`);
+
+      res.json({ success: true, message: "Объект обновлен" });
+    } catch (error: any) {
+      console.error("[Properties] Error patching property:", error);
+      res.status(500).json({ error: error.message || "Не удалось обновить объект" });
+    }
+  });
+
   // Get dashboard statistics (with dynamic field mapping)
   app.get("/api/dashboard-stats", async (req, res) => {
     try {
