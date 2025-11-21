@@ -33,7 +33,7 @@ app.use(session({
   cookie: {
     secure: process.env.NODE_ENV === "production",
     httpOnly: true,
-    sameSite: "strict",
+    sameSite: "lax",  // Changed from "strict" to allow OAuth redirect flow with session cookies
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
   },
 }));
