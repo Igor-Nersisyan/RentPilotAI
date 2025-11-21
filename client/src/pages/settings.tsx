@@ -46,7 +46,7 @@ export default function Settings() {
   const [dateFormat, setDateFormat] = useState("dd.MM.yyyy");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [overdueAlerts, setOverdueAlerts] = useState(true);
-  const [visibleColumns, setVisibleColumns] = useState({
+  const [columnVisibility, setColumnVisibility] = useState({
     address: true,
     tenant: true,
     rent: true,
@@ -74,7 +74,7 @@ export default function Settings() {
       customFields.forEach((field: any) => {
         allCustom[field.name] = true;
       });
-      const newVisible = appSettings.visibleColumns || {
+      const newVisible = appSettings.columnVisibility || {
         address: true,
         tenant: true,
         rent: true,
@@ -83,17 +83,17 @@ export default function Settings() {
         notes: true,
         ...allCustom,
       };
-      setVisibleColumns(newVisible);
+      setColumnVisibility(newVisible);
       setCurrency(appSettings.currency || "RUB");
       setDateFormat(appSettings.dateFormat || "dd.MM.yyyy");
       setNotificationsEnabled(appSettings.notificationsEnabled !== false);
       setOverdueAlerts(appSettings.overdueAlerts !== false);
-    } else if (customFields.length > 0 && !appSettings?.visibleColumns) {
+    } else if (customFields.length > 0 && !appSettings?.columnVisibility) {
       const allCustom: Record<string, boolean> = {};
       customFields.forEach((field: any) => {
         allCustom[field.name] = true;
       });
-      setVisibleColumns(prev => ({ ...prev, ...allCustom }));
+      setColumnVisibility(prev => ({ ...prev, ...allCustom }));
     }
   }, [appSettings, customFields]);
 
@@ -104,7 +104,7 @@ export default function Settings() {
         dateFormat,
         notificationsEnabled,
         overdueAlerts,
-        visibleColumns,
+        visibleColumns: columnVisibility,
       });
     },
     onSuccess: () => {
@@ -118,7 +118,7 @@ export default function Settings() {
         dateFormat,
         notificationsEnabled,
         overdueAlerts,
-        visibleColumns,
+        columnVisibility,
       }));
     },
     onError: (error: any) => {
@@ -270,7 +270,7 @@ export default function Settings() {
                   properties: properties || [], 
                   format: "pdf",
                   filename: `properties_${new Date().toISOString().split('T')[0]}`,
-                  visibleColumns
+                  visibleColumns: columnVisibility
                 });
                 toast({
                   title: "Экспорт завершён",
@@ -297,7 +297,7 @@ export default function Settings() {
                 properties: properties || [], 
                 format: "xlsx",
                 filename: `properties_${new Date().toISOString().split('T')[0]}`,
-                visibleColumns
+                visibleColumns: columnVisibility
               });
               toast({
                 title: "Экспорт завершён",
@@ -317,7 +317,7 @@ export default function Settings() {
                 properties: properties || [], 
                 format: "csv",
                 filename: `properties_${new Date().toISOString().split('T')[0]}`,
-                visibleColumns
+                visibleColumns: columnVisibility
               });
               toast({
                 title: "Экспорт завершён",
@@ -353,8 +353,8 @@ export default function Settings() {
             <div className="flex items-center gap-2">
               <Checkbox 
                 id="col-address" 
-                checked={visibleColumns.address}
-                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, address: Boolean(checked)})}
+                checked={columnVisibility.address}
+                onCheckedChange={(checked) => setColumnVisibility({...columnVisibility, address: Boolean(checked)})}
                 data-testid="checkbox-col-address" 
               />
               <Label htmlFor="col-address" className="text-sm cursor-pointer">Адрес</Label>
@@ -362,8 +362,8 @@ export default function Settings() {
             <div className="flex items-center gap-2">
               <Checkbox 
                 id="col-tenant" 
-                checked={visibleColumns.tenant}
-                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, tenant: Boolean(checked)})}
+                checked={columnVisibility.tenant}
+                onCheckedChange={(checked) => setColumnVisibility({...columnVisibility, tenant: Boolean(checked)})}
                 data-testid="checkbox-col-tenant" 
               />
               <Label htmlFor="col-tenant" className="text-sm cursor-pointer">Арендатор</Label>
@@ -371,8 +371,8 @@ export default function Settings() {
             <div className="flex items-center gap-2">
               <Checkbox 
                 id="col-rent" 
-                checked={visibleColumns.rent}
-                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, rent: Boolean(checked)})}
+                checked={columnVisibility.rent}
+                onCheckedChange={(checked) => setColumnVisibility({...columnVisibility, rent: Boolean(checked)})}
                 data-testid="checkbox-col-rent" 
               />
               <Label htmlFor="col-rent" className="text-sm cursor-pointer">Аренда</Label>
@@ -380,8 +380,8 @@ export default function Settings() {
             <div className="flex items-center gap-2">
               <Checkbox 
                 id="col-status" 
-                checked={visibleColumns.status}
-                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, status: Boolean(checked)})}
+                checked={columnVisibility.status}
+                onCheckedChange={(checked) => setColumnVisibility({...columnVisibility, status: Boolean(checked)})}
                 data-testid="checkbox-col-status" 
               />
               <Label htmlFor="col-status" className="text-sm cursor-pointer">Статус</Label>
@@ -389,8 +389,8 @@ export default function Settings() {
             <div className="flex items-center gap-2">
               <Checkbox 
                 id="col-date" 
-                checked={visibleColumns.date}
-                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, date: Boolean(checked)})}
+                checked={columnVisibility.date}
+                onCheckedChange={(checked) => setColumnVisibility({...columnVisibility, date: Boolean(checked)})}
                 data-testid="checkbox-col-date" 
               />
               <Label htmlFor="col-date" className="text-sm cursor-pointer">Дата договора</Label>
@@ -398,8 +398,8 @@ export default function Settings() {
             <div className="flex items-center gap-2">
               <Checkbox 
                 id="col-notes" 
-                checked={visibleColumns.notes}
-                onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, notes: Boolean(checked)})}
+                checked={columnVisibility.notes}
+                onCheckedChange={(checked) => setColumnVisibility({...columnVisibility, notes: Boolean(checked)})}
                 data-testid="checkbox-col-notes" 
               />
               <Label htmlFor="col-notes" className="text-sm cursor-pointer">Примечания</Label>
@@ -415,8 +415,8 @@ export default function Settings() {
                     <div className="flex items-center gap-2 flex-1">
                       <Checkbox 
                         id={`col-custom-${field.name}`}
-                        checked={visibleColumns[field.name] ?? true}
-                        onCheckedChange={(checked) => setVisibleColumns({...visibleColumns, [field.name]: Boolean(checked)})}
+                        checked={columnVisibility[field.name] ?? true}
+                        onCheckedChange={(checked) => setColumnVisibility({...columnVisibility, [field.name]: Boolean(checked)})}
                         data-testid={`checkbox-col-custom-${field.name}`}
                       />
                       <Label htmlFor={`col-custom-${field.name}`} className="text-sm cursor-pointer flex-1">
@@ -500,12 +500,12 @@ export default function Settings() {
                       setCustomFields(updatedFields);
                       
                       // Update visible columns to reflect name change
-                      const newVisible = { ...visibleColumns };
+                      const newVisible = { ...columnVisibility };
                       if (newVisible[editingColumnName] && editingColumnName !== columnEditName) {
                         delete newVisible[editingColumnName];
                         newVisible[columnEditName] = true;
                       }
-                      setVisibleColumns(newVisible);
+                      setColumnVisibility(newVisible);
                       setEditDialogOpen(false);
                       
                       toast({

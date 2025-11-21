@@ -1937,7 +1937,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dateFormat: settings.dateFormat || "dd.MM.yyyy",
         notificationsEnabled: settings.notificationsEnabled !== "false",
         overdueAlerts: settings.overdueAlerts !== "false",
-        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : {
+        columnVisibility: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : {
           address: true,
           tenant: true,
           rent: true,
@@ -1975,7 +1975,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         dateFormat: settings.dateFormat || "dd.MM.yyyy",
         notificationsEnabled: settings.notificationsEnabled !== "false",
         overdueAlerts: settings.overdueAlerts !== "false",
-        visibleColumns: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : {
+        columnVisibility: settings.visibleColumns ? JSON.parse(settings.visibleColumns) : {
           address: true,
           tenant: true,
           rent: true,
