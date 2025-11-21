@@ -75,6 +75,8 @@ export default function PropertiesPage() {
   const [newColumnName, setNewColumnName] = useState("");
   const [newColumnType, setNewColumnType] = useState<"text" | "number" | "date">("text");
   const [clearAllDialogOpen, setClearAllDialogOpen] = useState(false);
+  const [columnsDialogOpen, setColumnsDialogOpen] = useState(false);
+  const [columnVisibility, setColumnVisibility] = useState<Record<string, boolean>>(visibleColumns);
   const [sortBy, setSortBy] = useState<string>("address");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [searchQuery, setSearchQuery] = useState("");
@@ -338,6 +340,30 @@ export default function PropertiesPage() {
     }
   };
 
+  const handleSaveColumnVisibility = async () => {
+    try {
+      const response = await fetch("/api/app-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visibleColumns: columnVisibility }),
+      });
+      if (!response.ok) throw new Error("Не удалось сохранить настройки");
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/app-settings"] });
+      setColumnsDialogOpen(false);
+      toast({
+        title: "Настройки сохранены",
+        description: "Видимость колонок обновлена",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Ошибка",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleAddColumn = () => {
     if (!newColumnName.trim()) {
       toast({
@@ -481,6 +507,15 @@ export default function PropertiesPage() {
             >
               <Plus className="h-4 w-4 mr-2" />
               Добавить объект <span className="text-xs ml-2 opacity-60">(Ctrl+N)</span>
+            </Button>
+            <Button
+              onClick={() => setColumnsDialogOpen(true)}
+              variant="outline"
+              size="sm"
+              data-testid="button-column-configurator"
+            >
+              <Columns className="h-4 w-4 mr-2" />
+              Колонки
             </Button>
             {selectedIds.size > 0 && (
               <Button
