@@ -9,8 +9,6 @@ import {
 import { transcribeAudio } from "./assemblyai-client";
 import { userSettingsStorage, appSettingsStorage } from "./storage";
 import {
-  getAuthUrl,
-  getTokensFromCode,
   listSpreadsheets,
   refreshAccessToken,
   getSheetHeaders,
@@ -21,6 +19,7 @@ import {
   createTemplateSpreadsheet,
   type SheetProperty,
 } from "./google-oauth";
+import { getUncachableGoogleSheetClient } from "./google-sheets";
 import { 
   type Property, 
   type DashboardStats, 
@@ -1767,188 +1766,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Google Sheets OAuth flow
-
-  // Initiate OAuth flow
-  app.get("/api/google-sheets/auth", (req, res) => {
+  // Google Sheets connection check - uses Replit Connectors built-in OAuth
+  // No popup needed, users authorize via Replit integrations panel
+  app.get("/api/google-sheets/connect", async (req, res) => {
     try {
-      // Get mainUserId from query params (passed from frontend popup)
-      // This ensures tokens are saved to the correct user in production where popup has different session
-      const mainUserId = (req.query.mainUserId as string) || req.session.userId || "demo-user";
+      console.log(`[Connectors] Checking Replit Google Sheets authorization...`);
       
-      console.log(`[OAuth Auth] mainUserId from query=${req.query.mainUserId}, sessionUserId=${req.session.userId}, using=${mainUserId}`);
+      // This will throw if not connected via Replit Connectors
+      const sheets = await getUncachableGoogleSheetClient();
       
-      const authUrl = getAuthUrl(mainUserId);
-      console.log(`[OAuth Auth] Redirecting to Google with state=${mainUserId}`);
-      res.redirect(authUrl);
+      // If we got here, user is authorized
+      console.log(`✅ [Connectors] Google Sheets authorized via Replit`);
+      res.json({ connected: true, message: "Google Sheets connected" });
     } catch (error: any) {
-      console.error("Error initiating OAuth:", error);
-      res.status(500).json({ error: error.message || "Failed to initiate OAuth" });
-    }
-  });
-
-  // OAuth callback
-  app.get("/api/google-sheets/callback", async (req, res) => {
-    console.log(`\n🔴🔴🔴 [CALLBACK INVOKED] 🔴🔴🔴`);
-    console.log(`Query params:`, req.query);
-    console.log(`Session userId:`, req.session.userId);
-    console.log(`Session id:`, req.sessionID);
-    
-    // Prevent browser caching of OAuth callback to ensure fresh token data
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
-    res.set('Pragma', 'no-cache');
-    res.set('Expires', '0');
-    
-    try {
-      const { code, state: stateUserId, error: googleError } = req.query;
-      
-      console.log(`Code present: ${code ? 'YES' : 'NO'}`);
-      console.log(`State: ${stateUserId}`);
-      console.log(`Google error: ${googleError}`);
-      
-      // Check for Google auth errors
-      if (googleError) {
-        console.error(`❌ [OAuth] Google returned error: ${googleError}`);
-        return res.status(400).send(`
-          <html>
-            <body>
-              <h1>Ошибка авторизации Google</h1>
-              <p>${googleError}</p>
-              <script>
-                setTimeout(() => {
-                  if (window.opener) {
-                    window.opener.postMessage({ type: 'oauth-error', error: '${googleError}' }, window.location.origin);
-                  }
-                  window.close();
-                }, 500);
-              </script>
-            </body>
-          </html>
-        `);
-      }
-      
-      // Validate code and state
-      if (!code || typeof code !== "string") {
-        console.error(`❌ [OAuth] Invalid code parameter`);
-        throw new Error("Missing authorization code from Google");
-      }
-      
-      if (!stateUserId || typeof stateUserId !== "string") {
-        console.error(`❌ [OAuth] Invalid state parameter`);
-        throw new Error("Missing state parameter from Google");
-      }
-      
-      const userId = stateUserId; // Use state parameter which contains main window's userId
-      console.log(`Saving for userId: ${userId}`);
-      
-      // Exchange code for tokens
-      console.log(`Getting tokens from Google...`);
-      const tokens = await getTokensFromCode(code);
-      console.log(`Got tokens:`, { 
-        hasAccessToken: !!tokens.access_token, 
-        hasRefreshToken: !!tokens.refresh_token,
-        accessTokenLength: tokens.access_token?.length
+      console.error(`❌ [Connectors] Error:`, error.message);
+      res.status(401).json({ 
+        error: error.message || "Google Sheets not connected. Please authorize in Replit integrations." 
       });
-      
-      if (!tokens.access_token) {
-        throw new Error("No access token from Google");
-      }
-      
-      // Save OAuth tokens for the user
-      const tokenData = {
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token || undefined,
-        expiry_date: tokens.expiry_date || undefined,
-      };
-
-      console.log(`Saving tokens to database...`);
-      await storage.updateOAuthTokens(userId, tokenData);
-      console.log(`✅ TOKENS SAVED`);
-
-      // Verify immediately
-      const savedSettings = await storage.getUserSettings(userId);
-      console.log(`Verification:`, { 
-        hasAccessToken: !!savedSettings?.oauthTokens?.access_token,
-        hasRefreshToken: !!savedSettings?.oauthTokens?.refresh_token
-      });
-      
-      if (!savedSettings?.oauthTokens?.access_token) {
-        throw new Error("Verification failed - tokens not in database");
-      }
-
-      // Success response with postMessage to parent window
-      const response = `
-        <html>
-          <head>
-            <title>Успешно подключено</title>
-            <style>
-              body { font-family: system-ui; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f5f5f5; }
-              .container { text-align: center; background: white; padding: 3rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-              h1 { color: #16a34a; margin: 0 0 1rem; }
-              p { color: #64748b; margin: 0; }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>✓ Google Sheets подключен</h1>
-              <p>Окно закроется автоматически...</p>
-            </div>
-            <script>
-              console.log('📤 [Callback] Sending oauth-success message to parent');
-              setTimeout(() => {
-                if (window.opener && !window.opener.closed) {
-                  // Use window.location.origin for security (same-origin only)
-                  window.opener.postMessage({ type: 'oauth-success' }, window.location.origin);
-                  console.log('📤 [Callback] Message sent');
-                } else {
-                  console.error('❌ [Callback] window.opener not available or closed');
-                }
-              }, 300);
-              
-              setTimeout(() => {
-                console.log('🔴 [Callback] Closing popup window');
-                window.close();
-              }, 2000);
-            </script>
-          </body>
-        </html>
-      `;
-      
-      console.log(`✅✅✅ CALLBACK SUCCESS - SENDING HTML RESPONSE`);
-      res.send(response);
-      
-    } catch (error: any) {
-      console.error(`❌❌❌ CALLBACK ERROR:`, error.message);
-      const errorMessage = error.message || "Не удалось подключить Google Sheets";
-      
-      const errorResponse = `
-        <html>
-          <head>
-            <title>Ошибка</title>
-            <style>
-              body { font-family: system-ui; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f5f5f5; }
-              .container { text-align: center; background: white; padding: 3rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-              h1 { color: #dc2626; margin: 0 0 1rem; }
-              p { color: #64748b; margin: 0; }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <h1>✗ Ошибка подключения</h1>
-              <p>${errorMessage}</p>
-            </div>
-            <script>
-              if (window.opener) {
-                window.opener.postMessage({ type: 'oauth-error', error: '${errorMessage}' }, window.location.origin);
-              }
-              setTimeout(() => window.close(), 3000);
-            </script>
-          </body>
-        </html>
-      `;
-      
-      console.log(`Sending error response...`);
-      res.status(500).send(errorResponse);
     }
   });
 

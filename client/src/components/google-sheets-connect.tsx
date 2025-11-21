@@ -68,102 +68,35 @@ export function GoogleSheetsConnect() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      return new Promise<void>((resolve, reject) => {
-        // Handle OAuth messages from popup window
-        const handleMessage = async (event: MessageEvent) => {
-          if (event.data?.type === 'oauth-success') {
-            window.removeEventListener('message', handleMessage);
-            console.log('[OAuth] Success message received from popup');
-            // Wait for tokens to be fully saved on server before refetching
-            await new Promise(resolve => setTimeout(resolve, 600));
-            console.log('[OAuth] Starting refetch of user settings and spreadsheets');
-            
-            // Invalidate queries first to clear cache
-            queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
-            queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
-            
-            // Wait briefly for invalidation
-            await new Promise(resolve => setTimeout(resolve, 100));
-            
-            // Refetch with staleTime:0 to force fresh data
-            const [userSettingsResult] = await Promise.all([
-              refetchUserSettings(),
-              queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] }),
-            ]);
-            
-            console.log('[OAuth] Refetch completed:', { 
-              userId: userSettingsResult.data?.userId,
-              hasTokens: !!userSettingsResult.data?.oauthTokens 
-            });
-            
-            // Dialog will automatically re-render with new data from userSettings query
-            // The conditional !isConnected will switch from connect screen to table selection
-            toast({
-              title: "Google Sheets подключен",
-              description: "Теперь выберите таблицу для работы",
-            });
-            resolve();
-          } else if (event.data?.type === 'oauth-error') {
-            window.removeEventListener('message', handleMessage);
-            console.error('[OAuth] Error from popup:', event.data.error);
-            reject(new Error(event.data.error || 'OAuth failed'));
-          }
-        };
-        
-        window.addEventListener('message', handleMessage);
-        
-        // Open popup window for OAuth
-        // Pass main window's userId as query param so popup saves tokens to correct user
-        const mainWindowUserId = userSettings?.userId || "demo-user";
-        const authUrl = `/api/google-sheets/auth?mainUserId=${encodeURIComponent(mainWindowUserId)}`;
-        
-        // Set COOP header on main window to allow popup communication
-        const coopMeta = document.querySelector('meta[http-equiv="Cross-Origin-Opener-Policy"]');
-        if (!coopMeta) {
-          const meta = document.createElement('meta');
-          meta.httpEquiv = 'Cross-Origin-Opener-Policy';
-          meta.content = 'same-origin-allow-popups';
-          document.head.appendChild(meta);
-        }
-        
-        const width = 700;
-        const height = 900;
-        const left = window.screenX + (window.outerWidth - width) / 2;
-        const top = window.screenY + (window.outerHeight - height) / 2;
-        
-        const popup = window.open(
-          authUrl,
-          'google-oauth',
-          `width=${width},height=${height},left=${left},top=${top}`
-        );
-        
-        if (!popup) {
-          window.removeEventListener('message', handleMessage);
-          reject(new Error('Failed to open OAuth window. Please check popup blocker settings.'));
-          return;
-        }
-        
-        // Timeout after 5 minutes
-        const timeout = setTimeout(() => {
-          window.removeEventListener('message', handleMessage);
-          popup.close();
-          reject(new Error('OAuth timeout'));
-        }, 5 * 60 * 1000);
-        
-        // Clean up on popup close
-        const checkClosed = setInterval(() => {
-          if (popup.closed) {
-            clearInterval(checkClosed);
-            clearTimeout(timeout);
-            window.removeEventListener('message', handleMessage);
-          }
-        }, 500);
+      // Replit Connectors - built-in OAuth handling, no popup needed
+      // User must authorize through Replit integrations panel first
+      const response = await fetch(`/api/google-sheets/connect`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to connect to Google Sheets');
+      }
+      return await response.json();
+    },
+    onSuccess: () => {
+      console.log('[OAuth] Replit Connectors - authorization successful');
+      // Refetch user settings and spreadsheets
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
+      
+      setTimeout(() => {
+        refetchUserSettings();
+        queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] });
+      }, 200);
+      
+      toast({
+        title: "Google Sheets подключен",
+        description: "Теперь выберите таблицу для работы",
       });
     },
     onError: (error: any) => {
       toast({
         title: "Ошибка подключения",
-        description: error.message || "Не удалось подключить Google Sheets",
+        description: error.message || "Пожалуйста, авторизуйте Google Sheets в интеграциях Replit",
         variant: "destructive",
       });
     },
