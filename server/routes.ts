@@ -1773,7 +1773,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Google OAuth - Start authorization flow
   app.get("/api/google-sheets/auth", async (req, res) => {
     try {
-      const oauth2Client = new (await import("googleapis")).google.auth.OAuth2(
+      const { google } = await import("googleapis");
+      const oauth2Client = new google.auth.OAuth2(
         process.env.GOOGLE_CLIENT_ID,
         process.env.GOOGLE_CLIENT_SECRET,
         `${req.protocol}://${req.get("host")}/api/google-sheets/callback`
@@ -1787,8 +1788,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ],
       });
       
+      console.log(`[OAuth] Redirecting to Google auth URL`);
       res.redirect(authUrl);
     } catch (error: any) {
+      console.error(`[OAuth] Auth error:`, error.message);
       res.status(500).send(`Error: ${error.message}`);
     }
   });
@@ -1798,6 +1801,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { code, error } = req.query;
       
+      console.log(`[OAuth] Callback received - code: ${!!code}, error: ${error}`);
+      
       if (error) {
         return res.send(`<h1>Authorization Failed</h1><p>${error}</p>`);
       }
@@ -1806,14 +1811,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).send("Missing authorization code");
       }
 
-      const oauth2Client = new (await import("googleapis")).google.auth.OAuth2(
+      const { google } = await import("googleapis");
+      const oauth2Client = new google.auth.OAuth2(
         process.env.GOOGLE_CLIENT_ID,
         process.env.GOOGLE_CLIENT_SECRET,
         `${req.protocol}://${req.get("host")}/api/google-sheets/callback`
       );
 
+      console.log(`[OAuth] Exchanging code for tokens...`);
       const { tokens } = await oauth2Client.getToken(code);
+      
       const userId = req.session.userId || "demo-user";
+      console.log(`[OAuth] Got tokens, saving for user: ${userId}`);
 
       await storage.updateOAuthTokens(userId, {
         access_token: tokens.access_token || "",
@@ -1821,10 +1830,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiry_date: tokens.expiry_date,
       });
 
+      console.log(`[OAuth] ✅ Tokens saved successfully for user ${userId}`);
       res.send(
         `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),2000);</script>`
       );
     } catch (error: any) {
+      console.error(`[OAuth] Callback error:`, error.message);
       res.status(500).send(`<h1>Error</h1><p>${error.message}</p>`);
     }
   });

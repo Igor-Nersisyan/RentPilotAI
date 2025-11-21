@@ -76,11 +76,15 @@ export function GoogleSheetsConnect() {
   const connectMutation = useMutation({
     mutationFn: async () => {
       // Open Google OAuth authorization in popup
-      const authWindow = window.open(`${window.location.origin}/api/google-sheets/auth`, 'GoogleAuth', 'width=500,height=700');
+      const authWindow = window.open(`${window.location.origin}/api/google-sheets/auth`, 'GoogleAuth', 'width=600,height=800');
+      
+      if (!authWindow) {
+        throw new Error('Failed to open authorization window. Please check popup blocker settings.');
+      }
       
       return new Promise<any>((resolve, reject) => {
         let attempts = 0;
-        const maxAttempts = 120; // 6 minutes
+        const maxAttempts = 180; // 9 minutes - longer timeout for user to complete auth
         
         const checkAuth = setInterval(async () => {
           attempts++;
@@ -91,7 +95,11 @@ export function GoogleSheetsConnect() {
             
             if (data.connected) {
               clearInterval(checkAuth);
-              authWindow?.close();
+              try {
+                authWindow.close();
+              } catch (e) {
+                // Window already closed
+              }
               resolve(data);
               return;
             }
@@ -99,18 +107,30 @@ export function GoogleSheetsConnect() {
             // Continue checking
           }
           
-          if (authWindow?.closed && attempts > 5) {
-            clearInterval(checkAuth);
-            reject(new Error('Authorization cancelled'));
-            return;
+          // Check if window was closed by user
+          try {
+            if (authWindow.closed) {
+              clearInterval(checkAuth);
+              // Wait a bit longer to see if auth completed
+              if (attempts > 2) {
+                reject(new Error('Authorization cancelled'));
+              }
+              return;
+            }
+          } catch (e) {
+            // Can't access window
           }
           
           if (attempts >= maxAttempts) {
             clearInterval(checkAuth);
-            authWindow?.close();
+            try {
+              authWindow.close();
+            } catch (e) {
+              // Window already closed
+            }
             reject(new Error('Authorization timeout'));
           }
-        }, 3000);
+        }, 2000); // Check every 2 seconds instead of 3
       });
     },
     onSuccess: () => {
