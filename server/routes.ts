@@ -1770,18 +1770,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // No popup needed, users authorize via Replit integrations panel
   app.get("/api/google-sheets/connect", async (req, res) => {
     try {
-      console.log(`[Connectors] Checking Replit Google Sheets authorization...`);
+      console.log(`\n🔵 [CONNECT] User attempting to connect Google Sheets...`);
+      console.log(`[CONNECT] Session: ${req.session.userId}`);
+      console.log(`[CONNECT] Step 1: Getting uncachable Google Sheet client...`);
       
       // This will throw if not connected via Replit Connectors
       const sheets = await getUncachableGoogleSheetClient();
       
+      console.log(`[CONNECT] Step 2: Got sheets client successfully ✅`);
       // If we got here, user is authorized
-      console.log(`✅ [Connectors] Google Sheets authorized via Replit`);
-      res.json({ connected: true, message: "Google Sheets connected" });
+      console.log(`✅✅✅ [CONNECT] Google Sheets authorized via Replit`);
+      res.json({ 
+        connected: true, 
+        message: "Google Sheets connected",
+        userId: req.session.userId
+      });
     } catch (error: any) {
-      console.error(`❌ [Connectors] Error:`, error.message);
+      console.error(`\n❌❌❌ [CONNECT] Authorization failed:`);
+      console.error(`Error message: ${error.message}`);
+      console.error(`Stack: ${error.stack}`);
       res.status(401).json({ 
-        error: error.message || "Google Sheets not connected. Please authorize in Replit integrations." 
+        error: error.message || "Google Sheets not connected. Please authorize Google Sheets in Replit integrations first." 
       });
     }
   });

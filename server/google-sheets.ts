@@ -4,7 +4,10 @@ import { google } from 'googleapis';
 let connectionSettings: any;
 
 async function getAccessToken() {
-  if (connectionSettings && connectionSettings.settings.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
+  console.log(`[Connectors] Getting access token...`);
+  
+  if (connectionSettings && connectionSettings.settings?.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
+    console.log(`[Connectors] Using cached token (not expired)`);
     return connectionSettings.settings.access_token;
   }
 
@@ -15,26 +18,44 @@ async function getAccessToken() {
     ? 'depl ' + process.env.WEB_REPL_RENEWAL 
     : null;
 
-  if (!xReplitToken) {
-    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+  console.log(`[Connectors] hostname=${hostname}, hasToken=${!!xReplitToken}`);
+
+  if (!xReplitToken && !hostname) {
+    throw new Error('❌ Replit environment variables missing. Please authorize Google Sheets in Replit integrations panel first.');
   }
 
-  connectionSettings = await fetch(
-    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=google-sheet',
-    {
+  const connectorUrl = `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=google-sheet`;
+  console.log(`[Connectors] Fetching from: ${connectorUrl}`);
+  
+  try {
+    const response = await fetch(connectorUrl, {
       headers: {
         'Accept': 'application/json',
-        'X_REPLIT_TOKEN': xReplitToken
+        'X_REPLIT_TOKEN': xReplitToken || ''
       }
+    });
+    
+    console.log(`[Connectors] Response status: ${response.status}`);
+    const data = await response.json();
+    console.log(`[Connectors] Response data items count: ${data.items?.length || 0}`);
+    
+    connectionSettings = data.items?.[0];
+
+    const accessToken = connectionSettings?.settings?.access_token || connectionSettings?.settings?.oauth?.credentials?.access_token;
+    
+    console.log(`[Connectors] Has accessToken: ${!!accessToken}`);
+    console.log(`[Connectors] connectionSettings keys: ${connectionSettings ? Object.keys(connectionSettings).join(', ') : 'null'}`);
+
+    if (!connectionSettings || !accessToken) {
+      throw new Error('❌ Google Sheets not authorized. Please click the button to authorize Google Sheets in the Replit integrations panel.');
     }
-  ).then(res => res.json()).then(data => data.items?.[0]);
-
-  const accessToken = connectionSettings?.settings?.access_token || connectionSettings.settings?.oauth?.credentials?.access_token;
-
-  if (!connectionSettings || !accessToken) {
-    throw new Error('Google Sheet not connected');
+    
+    console.log(`✅ [Connectors] Got access token successfully`);
+    return accessToken;
+  } catch (error: any) {
+    console.error(`❌ [Connectors] Error fetching credentials:`, error.message);
+    throw new Error(`Failed to get Google Sheets credentials: ${error.message}`);
   }
-  return accessToken;
 }
 
 // WARNING: Never cache this client.
