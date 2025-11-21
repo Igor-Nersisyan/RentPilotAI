@@ -1768,6 +1768,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
 
+
   // Check if authorized
   app.post("/api/google-sheets/check-auth", async (req, res) => {
     try {
