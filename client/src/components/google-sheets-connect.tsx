@@ -77,14 +77,14 @@ export function GoogleSheetsConnect() {
             // Wait for tokens to be fully saved on server before refetching
             await new Promise(resolve => setTimeout(resolve, 600));
             // Refetch user settings and spreadsheets to get updated OAuth data
-            const results = await Promise.all([
+            const [userSettingsResult] = await Promise.all([
               refetchUserSettings(),
               queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] }),
             ]);
             // Log the results for debugging
-            console.log('[OAuth] Refetch results:', results);
-            // Close the dialog to reset its state
-            setIsOpen(false);
+            console.log('[OAuth] Refetch results:', userSettingsResult);
+            // Don't close dialog - let it re-render with new data automatically
+            // This triggers the conditional rendering to switch from connect screen to table selection
             toast({
               title: "Google Sheets подключен",
               description: "Теперь выберите таблицу для работы",
