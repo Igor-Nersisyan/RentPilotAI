@@ -118,6 +118,7 @@ export const userSettingsSchema = z.object({
   spreadsheetName: z.string().optional(),
   fieldMapping: fieldMappingSchema.optional(),
   customFields: z.array(customFieldSchema).optional(), // User-defined custom fields
+  fieldTypesMapping: z.record(z.string(), z.string()).optional(), // Mapping of field names to types for display
   oauthTokens: z.object({
     access_token: z.string(),
     refresh_token: z.string().optional(),
@@ -164,6 +165,7 @@ export const userSettings = pgTable("user_settings", {
   spreadsheetName: text("spreadsheet_name"),
   fieldMapping: jsonb("field_mapping").$type<FieldMapping>(),
   customFields: jsonb("custom_fields").$type<CustomField[]>(),
+  fieldTypesMapping: jsonb("field_types_mapping").$type<Record<string, string>>(),
   oauthTokens: jsonb("oauth_tokens").$type<{
     access_token: string;
     refresh_token?: string;
