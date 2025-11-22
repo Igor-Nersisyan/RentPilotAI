@@ -1767,8 +1767,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Preview document - load content for preview without processing
+  app.post("/api/preview-document", upload.single("file"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "File is required" });
+      }
 
+      const isExcel = req.file.mimetype === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+                      req.file.mimetype === "application/vnd.ms-excel";
+      const isWord = req.file.mimetype === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+                     req.file.mimetype === "application/msword";
+      const isPDF = req.file.mimetype === "application/pdf";
 
+      if (isExcel) {
+        const XLSX = await import('xlsx');
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const firstSheet = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheet];
+        const data = XLSX.utils.sheet_to_json(worksheet);
+        
+        const preview = `Таблица: ${firstSheet}\nСтрок: ${data.length}\nКолонок: ${Object.keys(data[0] || {}).length}\n\nПервая строка:\n${JSON.stringify(data[0], null, 2).substring(0, 300)}...`;
+        return res.json({ preview, type: "text" });
+      } else if (isWord) {
+        const mammoth = await import('mammoth');
+        const extractRawText = mammoth.default?.extractRawText || mammoth.extractRawText;
+        const textResult = await extractRawText({ buffer: req.file.buffer });
+        const text = textResult.value || "";
+        
+        if (!text.trim()) {
+          return res.json({ preview: "Word документ пуст", type: "text" });
+        }
+        
+        const preview = `Word документ\nРазмер: ${(req.file.size / 1024).toFixed(2)} КБ\n\nСодержание (первые 500 символов):\n${text.substring(0, 500)}...`;
+        return res.json({ preview, type: "text" });
+      } else if (isPDF) {
+        const pdfParse = await import('pdf-parse');
+        const pdf = pdfParse.default;
+        const pdfData = await pdf(req.file.buffer);
+        const text = pdfData.text || "";
+        
+        if (!text.trim()) {
+          return res.json({ preview: "PDF документ пуст или защищён", type: "text" });
+        }
+        
+        const preview = `PDF документ\nСтраниц: ${pdfData.numpages}\nРазмер: ${(req.file.size / 1024).toFixed(2)} КБ\n\nСодержание (первые 500 символов):\n${text.substring(0, 500)}...`;
+        return res.json({ preview, type: "text" });
+      } else {
+        return res.status(400).json({ error: "Unsupported file type" });
+      }
+    } catch (error: any) {
+      console.error("Error previewing document:", error);
+      res.status(500).json({ error: error.message || "Failed to preview document" });
+    }
+  });
 
   // Google OAuth - Start authorization flow
   app.get("/api/google-sheets/auth", async (req, res) => {

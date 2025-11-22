@@ -123,38 +123,28 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
         setPreviewType("image");
       };
       reader.readAsDataURL(selectedFile);
-    } else if (selectedFile.type.includes("spreadsheet") || selectedFile.type.includes("excel")) {
-      // Excel preview
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = new Uint8Array(e.target?.result as ArrayBuffer);
-          const workbook = XLSX.read(data, { type: "array" });
-          const firstSheet = workbook.SheetNames[0];
-          if (firstSheet) {
-            const sheet = workbook.Sheets[firstSheet];
-            const range = XLSX.utils.decode_range(sheet["!ref"] || "A1");
-            const preview = `Таблица: ${firstSheet}\nСтрок: ${range.e.r + 1}, Колонок: ${range.e.c + 1}`;
-            setPreview(preview);
-            setPreviewType("text");
-          }
-        } catch (error) {
-          setPreview("Не удалось прочитать Excel файл");
-          setPreviewType("text");
-        }
-      };
-      reader.readAsArrayBuffer(selectedFile);
-    } else if (selectedFile.type === "application/pdf") {
-      // PDF preview - show file info
-      setPreview(`PDF документ\nРазмер: ${(selectedFile.size / 1024).toFixed(2)} КБ\n\nСодержание будет извлечено при обработке`);
-      setPreviewType("text");
-    } else if (selectedFile.type.includes("word") || selectedFile.type.includes("document")) {
-      // Word preview
-      setPreview(`Word документ\nРазмер: ${(selectedFile.size / 1024).toFixed(2)} КБ\n\nСодержание будет извлечено при обработке`);
-      setPreviewType("text");
     } else {
-      setPreview(null);
-      setPreviewType(null);
+      // For document files, upload to get preview from server
+      setPreview("Загрузка превью...");
+      setPreviewType("text");
+      
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      
+      fetch("/api/preview-document", {
+        method: "POST",
+        body: formData,
+      })
+        .then(res => res.json())
+        .then((data: any) => {
+          setPreview(data.preview || "Не удалось загрузить превью");
+          setPreviewType("text");
+        })
+        .catch((error) => {
+          console.error("Preview error:", error);
+          setPreview("Ошибка загрузки превью");
+          setPreviewType("text");
+        });
     }
   }, [toast]);
 
