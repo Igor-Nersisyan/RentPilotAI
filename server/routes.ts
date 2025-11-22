@@ -1826,15 +1826,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } else if (isPDF) {
         try {
-          // Import pdfjs and canvas
-          const pdfjs = await import('pdfjs-dist').then((m: any) => m.default || m);
+          // Import legacy pdfjs for Node.js and canvas
+          const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.mjs');
+          const pdfjs = pdfjsModule.default || pdfjsModule;
           const canvasModule = await import('canvas');
           const { createCanvas } = canvasModule as any;
           
           // Load PDF from buffer
           const data = new Uint8Array(req.file.buffer);
-          const loadingTask = pdfjs.getDocument({ data });
-          const pdfDocument = await loadingTask.promise;
+          const pdfDocument = await pdfjs.getDocument({ data }).promise;
           
           // Get first page
           const page = await pdfDocument.getPage(1);
