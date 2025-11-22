@@ -15,19 +15,6 @@ interface GeocodedProperty extends Property {
   geocode_error?: string;
 }
 
-// Status colors
-const STATUS_COLORS = {
-  paid: { hex: "#22c55e", rgb: "34, 197, 46", label: "Оплачено" },
-  pending: { hex: "#eab308", rgb: "234, 179, 8", label: "Ожидает оплаты" },
-  overdue: { hex: "#ef4444", rgb: "239, 68, 68", label: "Просрочка" }
-};
-
-const getStatusColor = (status?: string) => {
-  if (status === "paid") return STATUS_COLORS.paid;
-  if (status === "overdue") return STATUS_COLORS.overdue;
-  return STATUS_COLORS.pending;
-};
-
 export default function MapPage() {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
@@ -188,53 +175,43 @@ export default function MapPage() {
       maxZoom: 19,
     }).addTo(map);
 
-    // Create custom icons for each status
-    const createStatusIcon = (status?: string) => {
-      const color = getStatusColor(status);
-      return L.icon({
-        iconUrl: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 41'%3E%3Cpath fill='${encodeURIComponent(color.hex)}' d='M12.5 0C5.6 0 0 5.6 0 12.5c0 8.8 12.5 28.1 12.5 28.1S25 21.3 25 12.5C25 5.6 19.4 0 12.5 0z'/%3E%3Ccircle cx='12.5' cy='12.5' r='4' fill='white'/%3E%3C/svg%3E`,
-        iconRetinaUrl: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 41'%3E%3Cpath fill='${encodeURIComponent(color.hex)}' d='M12.5 0C5.6 0 0 5.6 0 12.5c0 8.8 12.5 28.1 12.5 28.1S25 21.3 25 12.5C25 5.6 19.4 0 12.5 0z'/%3E%3Ccircle cx='12.5' cy='12.5' r='4' fill='white'/%3E%3C/svg%3E`,
-        iconSize: [25, 41],
-        iconAnchor: [12, 41],
-        popupAnchor: [1, -34],
-        shadowSize: [41, 41]
-      });
-    };
-
-    // Create marker cluster group with status-based coloring
+    // Create marker cluster group
     const markerClusterGroup = L.markerClusterGroup({
       maxClusterRadius: 80,
       disableClusteringAtZoom: 16,
       iconCreateFunction: function(cluster: any) {
         const count = cluster.getChildCount();
-        const childMarkers = cluster.getAllChildMarkers();
-        
-        // Calculate dominant status in cluster
-        let overdue = 0, pending = 0, paid = 0;
-        childMarkers.forEach((marker: any) => {
-          const prop = marker.property;
-          if (prop?.paymentStatus === "overdue") overdue++;
-          else if (prop?.paymentStatus === "paid") paid++;
-          else pending++;
-        });
-        
-        // Determine cluster color based on majority status
-        let clusterColor = STATUS_COLORS.pending.hex;
-        if (overdue > 0) clusterColor = STATUS_COLORS.overdue.hex;
-        else if (paid > pending) clusterColor = STATUS_COLORS.paid.hex;
-        
+        let size, color;
+        if (count < 5) {
+          size = 'small';
+          color = '#3b82f6';
+        } else if (count < 15) {
+          size = 'medium';
+          color = '#0ea5e9';
+        } else {
+          size = 'large';
+          color = '#0284c7';
+        }
         return new (L as any).DivIcon({
-          html: `<div style="background-color: ${clusterColor}; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); border: 2px solid white;">${count}</div>`,
+          html: `<div style="background-color: ${color}; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">${count}</div>`,
           className: 'marker-cluster',
           iconSize: [40, 40]
         });
       }
     });
 
+    const defaultIcon = L.icon({
+      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+      iconSize: [25, 41],
+      iconAnchor: [12, 41],
+      popupAnchor: [1, -34],
+      shadowSize: [41, 41]
+    });
+
     validProperties.forEach((property) => {
-      const statusIcon = createStatusIcon(property.paymentStatus);
-      const marker = L.marker([property.lat!, property.lon!], { icon: statusIcon });
-      (marker as any).property = property;
+      const marker = L.marker([property.lat!, property.lon!], { icon: defaultIcon });
       
       const paymentStatusText = 
         property.paymentStatus === "paid" ? "Оплачено" :
@@ -301,36 +278,6 @@ export default function MapPage() {
     });
 
     map.addLayer(markerClusterGroup);
-
-    // Add legend
-    const legend = L.control({ position: "bottomright" });
-    legend.onAdd = function() {
-      const div = L.DomUtil.create("div", "map-legend");
-      div.style.backgroundColor = "white";
-      div.style.padding = "12px 16px";
-      div.style.borderRadius = "6px";
-      div.style.boxShadow = "0 2px 8px rgba(0,0,0,0.2)";
-      div.style.fontSize = "12px";
-      div.style.lineHeight = "1.6";
-      
-      div.innerHTML = `
-        <div style="font-weight: bold; margin-bottom: 8px; font-size: 13px;">Легенда</div>
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-          <div style="width: 20px; height: 20px; background-color: ${STATUS_COLORS.paid.hex}; border-radius: 50%; border: 1px solid #ccc;"></div>
-          <span>${STATUS_COLORS.paid.label}</span>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-          <div style="width: 20px; height: 20px; background-color: ${STATUS_COLORS.pending.hex}; border-radius: 50%; border: 1px solid #ccc;"></div>
-          <span>${STATUS_COLORS.pending.label}</span>
-        </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <div style="width: 20px; height: 20px; background-color: ${STATUS_COLORS.overdue.hex}; border-radius: 50%; border: 1px solid #ccc;"></div>
-          <span>${STATUS_COLORS.overdue.label}</span>
-        </div>
-      `;
-      return div;
-    };
-    legend.addTo(map);
 
     return () => {
       if (mapInstanceRef.current) {
