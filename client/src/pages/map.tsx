@@ -1,10 +1,12 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { MapPin, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { MapPin, AlertCircle, X } from "lucide-react";
 import type { Property } from "@shared/schema";
 
 interface GeocodedProperty extends Property {
@@ -18,10 +20,41 @@ export default function MapPage() {
   const mapInstanceRef = useRef<any>(null);
   const [isMapReady, setIsMapReady] = useState(false);
   const [geocodedProperties, setGeocodedProperties] = useState<GeocodedProperty[]>([]);
+  const [searchText, setSearchText] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "pending" | "overdue">("all");
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
   });
+
+  // Filter and search properties
+  const filteredProperties = useMemo(() => {
+    if (!geocodedProperties) return [];
+    
+    return geocodedProperties.filter((property) => {
+      const matchesSearch = searchText === "" || 
+        property.address.toLowerCase().includes(searchText.toLowerCase()) ||
+        property.tenant.toLowerCase().includes(searchText.toLowerCase());
+      
+      const matchesStatus = statusFilter === "all" || property.paymentStatus === statusFilter;
+      
+      return matchesSearch && matchesStatus;
+    });
+  }, [geocodedProperties, searchText, statusFilter]);
+
+  // Get marker color based on payment status
+  const getMarkerColor = (status: string): string => {
+    switch (status) {
+      case "paid":
+        return "#22c55e"; // green
+      case "overdue":
+        return "#ef4444"; // red
+      case "pending":
+        return "#eab308"; // yellow
+      default:
+        return "#3b82f6"; // blue
+    }
+  };
 
   useEffect(() => {
     const loadLeaflet = async () => {
@@ -135,7 +168,7 @@ export default function MapPage() {
 
   useEffect(() => {
     if (!isMapReady || !mapRef.current) return;
-    if (geocodedProperties.length === 0) return;
+    if (filteredProperties.length === 0) return;
 
     const L = (window as any).L;
     if (!L) return;
@@ -146,7 +179,7 @@ export default function MapPage() {
       mapInstanceRef.current = null;
     }
 
-    const validProperties = geocodedProperties.filter(p => p.lat && p.lon);
+    const validProperties = filteredProperties.filter(p => p.lat && p.lon);
     if (validProperties.length === 0) return;
 
     const centerLat = validProperties.reduce((sum, p) => sum + (p.lat || 0), 0) / validProperties.length;
@@ -187,18 +220,34 @@ export default function MapPage() {
       }
     });
 
-    const defaultIcon = L.icon({
-      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-      iconSize: [25, 41],
-      iconAnchor: [12, 41],
-      popupAnchor: [1, -34],
-      shadowSize: [41, 41]
-    });
+    const createColoredMarkerIcon = (color: string) => {
+      return L.divIcon({
+        html: `<div style="
+          background-color: ${color};
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          border: 3px solid white;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        ">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="2">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11z"/>
+          </svg>
+        </div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+        popupAnchor: [0, -16],
+        className: 'colored-marker'
+      });
+    };
 
-    validProperties.forEach((property) => {
-      const marker = L.marker([property.lat!, property.lon!], { icon: defaultIcon });
+    filteredProperties.forEach((property) => {
+      const color = getMarkerColor(property.paymentStatus);
+      const icon = createColoredMarkerIcon(color);
+      const marker = L.marker([property.lat!, property.lon!], { icon });
       
       const paymentStatusText = 
         property.paymentStatus === "paid" ? "Оплачено" :
@@ -272,7 +321,7 @@ export default function MapPage() {
         mapInstanceRef.current = null;
       }
     };
-  }, [isMapReady, geocodedProperties]);
+  }, [isMapReady, filteredProperties]);
 
   // Show loading while properties are being fetched or geocoded
   const isLoadingData = isLoading || (properties && properties.length > 0 && geocodedProperties.length === 0);
@@ -338,11 +387,102 @@ export default function MapPage() {
         </h1>
         <p className="text-muted-foreground">
           {properties && properties.length > 0
-            ? `Отображено ${validCount} из ${properties.length} объектов`
+            ? `Отображено ${filteredProperties.filter(p => p.lat && p.lon).length} из ${properties.length} объектов`
             : "Нет объектов для отображения"}
           {failedCount > 0 && ` (${failedCount} не удалось определить)`}
         </p>
       </div>
+
+      {/* Filter and Search Controls */}
+      {properties && properties.length > 0 && (
+        <Card>
+          <CardContent className="pt-6">
+            <div className="space-y-4">
+              {/* Search Input */}
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Поиск по адресу или арендатору..."
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  className="flex-1"
+                  data-testid="input-map-search"
+                />
+                {searchText && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setSearchText("")}
+                    data-testid="button-clear-search"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+
+              {/* Status Filter Buttons */}
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  variant={statusFilter === "all" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setStatusFilter("all")}
+                  data-testid="button-filter-all"
+                >
+                  Все
+                </Button>
+                <Button
+                  variant={statusFilter === "paid" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setStatusFilter("paid")}
+                  className={statusFilter === "paid" ? "bg-green-600 hover:bg-green-700" : ""}
+                  data-testid="button-filter-paid"
+                >
+                  <span className="h-2 w-2 rounded-full bg-green-600 mr-2" />
+                  Оплачено
+                </Button>
+                <Button
+                  variant={statusFilter === "pending" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setStatusFilter("pending")}
+                  className={statusFilter === "pending" ? "bg-yellow-500 hover:bg-yellow-600" : ""}
+                  data-testid="button-filter-pending"
+                >
+                  <span className="h-2 w-2 rounded-full bg-yellow-500 mr-2" />
+                  Ожидает
+                </Button>
+                <Button
+                  variant={statusFilter === "overdue" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setStatusFilter("overdue")}
+                  className={statusFilter === "overdue" ? "bg-red-600 hover:bg-red-700" : ""}
+                  data-testid="button-filter-overdue"
+                >
+                  <span className="h-2 w-2 rounded-full bg-red-600 mr-2" />
+                  Просрочка
+                </Button>
+              </div>
+
+              {/* Legend */}
+              <div className="border-t pt-4">
+                <p className="text-sm font-semibold mb-2">Легенда маркеров:</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className="h-4 w-4 rounded-full bg-green-600" />
+                    <span>Оплачено</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className="h-4 w-4 rounded-full bg-red-600" />
+                    <span>Просрочка</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <div className="h-4 w-4 rounded-full bg-yellow-500" />
+                    <span>Ожидает оплаты</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {!properties || properties.length === 0 ? (
         <Card>
