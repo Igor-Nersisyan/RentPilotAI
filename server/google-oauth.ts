@@ -773,6 +773,34 @@ export async function deleteColumnFromSheet(
   console.log(`[Column] Deleted column "${columnName}" at index ${columnIndex}`);
 }
 
+/**
+ * Extract custom fields from Google Sheet headers
+ * Custom fields are columns that don't match the standard field mapping
+ */
+export async function getCustomFieldsFromSheet(
+  accessToken: string,
+  spreadsheetId: string,
+  fieldMapping: Record<string, string>
+): Promise<Array<{ name: string; type: string }>> {
+  // Get all headers from the sheet
+  const headers = await getSheetHeaders(accessToken, spreadsheetId);
+  
+  // Standard field names that are not custom
+  const standardFields = Object.keys(fieldMapping).map(k => k.toLowerCase());
+  
+  // Find headers that are not in the field mapping (these are custom fields)
+  const customFields = headers.filter(
+    header => !standardFields.includes(header.toLowerCase())
+  );
+  
+  // Return custom fields with default type "text"
+  // In real implementation, you could store type info in a special way
+  return customFields.map(name => ({
+    name,
+    type: "text"
+  }));
+}
+
 export async function createTemplateSpreadsheet(accessToken: string): Promise<{ id: string; name: string; url: string }> {
   const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials({ access_token: accessToken });

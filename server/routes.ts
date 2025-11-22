@@ -2018,41 +2018,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Sync browser ID with server - allows recovery of sessions after browser close
-  app.post("/api/sync-browser-id", async (req, res) => {
-    try {
-      const { browserId } = req.body;
-      
-      if (!browserId || typeof browserId !== "string") {
-        return res.status(400).json({ error: "Invalid browserId" });
-      }
-
-      const expectedUserId = `user_${browserId}`;
-      
-      // If the current session userId doesn't match the expected one, update it
-      if (req.session.userId !== expectedUserId) {
-        console.log(`[BrowserID] Recovering session for browserId: ${browserId} (old: ${req.session.userId}, new: ${expectedUserId})`);
-        req.session.userId = expectedUserId;
-        req.session.browserId = browserId;
-        
-        req.session.save((err) => {
-          if (err) {
-            console.error("[BrowserID] Error saving session:", err);
-            return res.status(500).json({ error: "Failed to sync session" });
-          }
-          
-          // Return success with userId so client knows it's synced
-          res.json({ success: true, userId: expectedUserId, message: "Browser ID synced" });
-        });
-      } else {
-        // Already synced
-        res.json({ success: true, userId: expectedUserId, message: "Already synced" });
-      }
-    } catch (error: any) {
-      console.error("[BrowserID] Error syncing browser ID:", error);
-      res.status(500).json({ error: error.message || "Failed to sync browser ID" });
-    }
-  });
 
   // User Settings API endpoints
 
@@ -2079,6 +2044,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const clearedSettings = await storage.getUserSettings(userId);
           res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
           return res.json(clearedSettings);
+        }
+      }
+      
+      // If we have spreadsheetId and fieldMapping, fetch custom fields from Google Sheet
+      if (settings.spreadsheetId && settings.fieldMapping && settings.oauthTokens?.access_token) {
+        try {
+          const { getCustomFieldsFromSheet } = await import("./google-oauth");
+          const customFields = await getCustomFieldsFromSheet(
+            settings.oauthTokens.access_token,
+            settings.spreadsheetId,
+            settings.fieldMapping
+          );
+          // Return settings with custom fields from Google Sheet
+          res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+          return res.json({ ...settings, customFields });
+        } catch (error: any) {
+          console.warn("[UserSettings] Error fetching custom fields from sheet:", error.message);
+          // Fall back to returning settings without custom fields
         }
       }
       
@@ -2452,7 +2435,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
-      await storage.updateCustomFields(userId, customFields); // Use `storage` alias
+      // NOTE: Don't store customFields in DB anymore - they are now fetched from Google Sheet
+      // await storage.updateCustomFields(userId, customFields); // REMOVED
 
       res.json({ success: true, customFields });
     } catch (error: any) {

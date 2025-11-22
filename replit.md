@@ -15,28 +15,48 @@ The AI-powered Property Rental Management system is a comprehensive solution for
 
 ## Recent Changes
 
-### November 22, 2025 - Session Recovery Fix - Custom Columns Persist After Logout
+### November 22, 2025 - CRITICAL FIX: Custom Columns Now Table-Specific, Not Browser-Specific
 
-**FIXED: Custom columns now persist after logout/login**
+**FIXED: Complete architectural redesign - custom columns now pulled directly from Google Sheets**
 
-- ✅ **IMPLEMENTED**: Persistent browser ID system stored in localStorage
-- ✅ **IMPLEMENTED**: Browser ID syncing endpoint (`/api/sync-browser-id`)
-- ✅ **IMPLEMENTED**: Session recovery on app load
-- ✅ **ADDED**: Browser ID utility with automatic sync on mount
+- ✅ **REMOVED**: Browser ID persistence system (localStorage, sync endpoint, all related code)
+- ✅ **CHANGED**: Custom columns now fetched from Google Sheet headers instead of database
+- ✅ **CHANGED**: Custom columns are table-specific, not user/browser-specific
+- ✅ **IMPLEMENTED**: `getCustomFieldsFromSheet()` function extracts custom fields from Google Sheet structure
+- ✅ **IMPLEMENTED**: `/api/user-settings` now returns custom fields from Google Sheet
+- ✅ **REMOVED**: Database storage of custom field definitions
 
-**How It Works Now:**
-1. App generates a unique browser ID on first load
-2. Browser ID is stored in localStorage (persists across browser restarts)
-3. When user comes back after closing browser, the same browser ID is recovered
-4. Server uses browser ID to restore the same userId
-5. Custom columns are now accessible because they're linked to the persistent userId
-6. No more loss of custom columns after logout/login
+**Architecture Before (BROKEN):**
+- Custom fields stored in DB with userId binding
+- Each browser got unique userId → custom fields disappeared after logout
+- Browser-specific, not table-specific
+- User couldn't work with multiple Google accounts
+
+**Architecture Now (WORKING):**
+1. When user connects Google Sheet, system reads all column headers
+2. Standard fields: address, tenant, contract_date, rent_amount, payment_due_date, payment_status, last_payment, notes
+3. Everything else → custom fields (pulled directly from Sheet)
+4. Custom fields live in Google Sheet, not database
+5. User can work with ANY Google account - custom columns follow the table, not the browser
+6. Add custom column → adds to Google Sheet automatically
+7. Switch to different Google account → sees that account's table structure
+
+**Key Benefits:**
+- ✅ Custom columns persist across all sessions and browsers
+- ✅ Works with multiple Google accounts seamlessly
+- ✅ Table-specific, not user/browser-specific
+- ✅ Single source of truth: Google Sheet structure
+- ✅ No session/cookie dependencies
 
 **What Changed:**
-- New file: `client/src/lib/browser-id.ts` - Manages browser ID lifecycle
-- Updated: `server/index.ts` - Added browser ID to session data
-- Updated: `server/routes.ts` - Added `/api/sync-browser-id` endpoint
-- Updated: `client/src/App.tsx` - Call sync on app load before clearing cache
+- REMOVED: `client/src/lib/browser-id.ts` (entire file deleted)
+- REMOVED: `/api/sync-browser-id` endpoint
+- REMOVED: Browser ID localStorage logic
+- REMOVED: Browser ID session management from `server/index.ts`
+- ADDED: `getCustomFieldsFromSheet()` in `server/google-oauth.ts`
+- UPDATED: `/api/user-settings` - now fetches custom fields from Google Sheet
+- UPDATED: `/api/custom-fields` - no longer saves to database
+- UPDATED: Session generation - simple, no browser ID tracking
 
 ### November 21, 2025 - PRODUCTION READY - OAuth Fixed via Replit Connectors
 

@@ -13,7 +13,6 @@ import AnalyticsPage from "@/pages/analytics";
 import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 import { useEffect } from "react";
-import { syncBrowserIdWithServer } from "@/lib/browser-id";
 
 function Router() {
   return (
@@ -29,13 +28,10 @@ function Router() {
 }
 
 function AppContent() {
-  // Sync browser ID with server on mount to recover sessions, then clear cache to force refetch
+  // Custom fields are now fetched from Google Sheet
   useEffect(() => {
-    (async () => {
-      await syncBrowserIdWithServer();
-      // Clear cache AFTER sync completes so queries use the correct userId
-      queryClient.clear();
-    })();
+    // Clear query cache on app load to ensure fresh data
+    queryClient.clear();
   }, []);
 
   const style = {
