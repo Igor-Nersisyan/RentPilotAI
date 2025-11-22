@@ -144,7 +144,9 @@ export function getAuthUrl(userId: string): string {
     access_type: "offline",
     scope: SCOPES,
     state: userId,
-    prompt: "consent",
+    // CRITICAL: Force Google to show account selector AND consent screen every time
+    // This prevents auto-authorization with cached previous account
+    prompt: "select_account consent",
   });
 }
 
