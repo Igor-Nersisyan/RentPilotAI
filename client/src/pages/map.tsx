@@ -15,12 +15,27 @@ interface GeocodedProperty extends Property {
   geocode_error?: string;
 }
 
+const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
+  paid: { bg: "#10b981", text: "#ffffff", border: "#059669" },
+  pending: { bg: "#f59e0b", text: "#ffffff", border: "#d97706" },
+  overdue: { bg: "#ef4444", text: "#ffffff", border: "#dc2626" },
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  paid: "Оплачено",
+  pending: "Ожидает оплаты",
+  overdue: "Просрочка",
+};
+
 export default function MapPage() {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const [isMapReady, setIsMapReady] = useState(false);
   const [geocodedProperties, setGeocodedProperties] = useState<GeocodedProperty[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedStatuses, setSelectedStatuses] = useState<Set<string>>(
+    new Set(["paid", "pending", "overdue"])
+  );
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
@@ -149,18 +164,22 @@ export default function MapPage() {
       mapInstanceRef.current = null;
     }
 
-    // Filter properties based on search term
+    // Filter properties based on search term and selected statuses
     let filteredProperties = geocodedProperties;
     if (searchTerm.trim()) {
       const lowerSearchTerm = searchTerm.toLowerCase();
-      filteredProperties = geocodedProperties.filter(p =>
+      filteredProperties = filteredProperties.filter(p =>
         p.address.toLowerCase().includes(lowerSearchTerm) ||
         p.tenant.toLowerCase().includes(lowerSearchTerm)
       );
     }
+    
+    filteredProperties = filteredProperties.filter(p => 
+      selectedStatuses.has(p.paymentStatus || "pending")
+    );
 
     const validProperties = filteredProperties.filter(p => p.lat && p.lon);
-    if (validProperties.length === 0) return;
+    if (validProperties.length === 0 && filteredProperties.length === 0) return;
 
     const centerLat = validProperties.reduce((sum, p) => sum + (p.lat || 0), 0) / validProperties.length;
     const centerLon = validProperties.reduce((sum, p) => sum + (p.lon || 0), 0) / validProperties.length;
@@ -175,23 +194,30 @@ export default function MapPage() {
       maxZoom: 19,
     }).addTo(map);
 
-    // Create marker cluster group
+    // Create marker cluster group with status-based colors
     const markerClusterGroup = L.markerClusterGroup({
       maxClusterRadius: 80,
       disableClusteringAtZoom: 16,
       iconCreateFunction: function(cluster: any) {
-        const count = cluster.getChildCount();
-        let size, color;
-        if (count < 5) {
-          size = 'small';
-          color = '#3b82f6';
-        } else if (count < 15) {
-          size = 'medium';
-          color = '#0ea5e9';
-        } else {
-          size = 'large';
-          color = '#0284c7';
+        const children = cluster.getAllChildMarkers();
+        const statusCount = { paid: 0, pending: 0, overdue: 0 };
+        
+        children.forEach((marker: any) => {
+          const status = marker.options.status || "pending";
+          statusCount[status as keyof typeof statusCount]++;
+        });
+
+        // Determine cluster color based on dominant status
+        let dominantStatus = "pending";
+        if (statusCount.paid > statusCount.pending && statusCount.paid > statusCount.overdue) {
+          dominantStatus = "paid";
+        } else if (statusCount.overdue > statusCount.pending && statusCount.overdue > statusCount.paid) {
+          dominantStatus = "overdue";
         }
+
+        const color = STATUS_COLORS[dominantStatus].bg;
+        const count = cluster.getChildCount();
+        
         return new (L as any).DivIcon({
           html: `<div style="background-color: ${color}; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">${count}</div>`,
           className: 'marker-cluster',
@@ -200,18 +226,38 @@ export default function MapPage() {
       }
     });
 
-    const defaultIcon = L.icon({
-      iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-      iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-      shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
-      iconSize: [25, 41],
-      iconAnchor: [12, 41],
-      popupAnchor: [1, -34],
-      shadowSize: [41, 41]
-    });
+    // Helper function to create colored marker icons
+    const createMarkerIcon = (status: string) => {
+      const colors = STATUS_COLORS[status] || STATUS_COLORS.pending;
+      return new (L as any).DivIcon({
+        html: `
+          <div style="
+            background-color: ${colors.bg};
+            border: 3px solid ${colors.border};
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+          ">
+            <div style="width: 18px; height: 18px; background-color: ${colors.bg}; border-radius: 50%;"></div>
+          </div>
+        `,
+        className: 'marker-status',
+        iconSize: [36, 36],
+        iconAnchor: [18, 36],
+        popupAnchor: [0, -36]
+      });
+    };
 
     validProperties.forEach((property) => {
-      const marker = L.marker([property.lat!, property.lon!], { icon: defaultIcon });
+      const status = property.paymentStatus || "pending";
+      const marker = L.marker([property.lat!, property.lon!], {
+        icon: createMarkerIcon(status),
+        status: status
+      });
       
       const paymentStatusText = 
         property.paymentStatus === "paid" ? "Оплачено" :
@@ -279,13 +325,43 @@ export default function MapPage() {
 
     map.addLayer(markerClusterGroup);
 
+    // Add legend to map
+    const legend = new (L as any).Control({ position: "bottomright" });
+    legend.onAdd = function(map: any) {
+      const div = L.DomUtil.create("div", "leaflet-control-layers leaflet-control");
+      div.style.backgroundColor = "white";
+      div.style.padding = "10px";
+      div.style.borderRadius = "5px";
+      div.style.boxShadow = "0 2px 4px rgba(0,0,0,0.1)";
+      
+      div.innerHTML = `
+        <div style="font-weight: bold; margin-bottom: 8px; font-size: 13px;">Статусы оплаты</div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="width: 16px; height: 16px; background-color: ${STATUS_COLORS.paid.bg}; border-radius: 50%;"></div>
+            <span>${STATUS_LABELS.paid}</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="width: 16px; height: 16px; background-color: ${STATUS_COLORS.pending.bg}; border-radius: 50%;"></div>
+            <span>${STATUS_LABELS.pending}</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="width: 16px; height: 16px; background-color: ${STATUS_COLORS.overdue.bg}; border-radius: 50%;"></div>
+            <span>${STATUS_LABELS.overdue}</span>
+          </div>
+        </div>
+      `;
+      return div;
+    };
+    legend.addTo(map);
+
     return () => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
       }
     };
-  }, [isMapReady, geocodedProperties, searchTerm]);
+  }, [isMapReady, geocodedProperties, searchTerm, selectedStatuses]);
 
   // Show loading while properties are being fetched or geocoded
   const isLoadingData = isLoading || (properties && properties.length > 0 && geocodedProperties.length === 0);
@@ -342,29 +418,86 @@ export default function MapPage() {
   const validCount = geocodedProperties.filter(p => p.lat && p.lon).length;
   const failedCount = geocodedProperties.filter(p => p.geocode_error).length;
 
+  // Calculate status statistics
+  const statusStats = {
+    paid: geocodedProperties.filter(p => p.paymentStatus === "paid" && p.lat && p.lon).length,
+    pending: geocodedProperties.filter(p => p.paymentStatus === "pending" && p.lat && p.lon).length,
+    overdue: geocodedProperties.filter(p => p.paymentStatus === "overdue" && p.lat && p.lon).length,
+  };
+
   // Filter count for display
   const filteredCount = searchTerm.trim() 
     ? geocodedProperties.filter(p => 
-        p.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.tenant.toLowerCase().includes(searchTerm.toLowerCase())
+        (p.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.tenant.toLowerCase().includes(searchTerm.toLowerCase())) &&
+        selectedStatuses.has(p.paymentStatus || "pending")
       ).filter(p => p.lat && p.lon).length
-    : validCount;
+    : Array.from(selectedStatuses).reduce((sum, status) => sum + statusStats[status as keyof typeof statusStats], 0);
 
   return (
     <div className="container mx-auto p-6 space-y-6" data-testid="map-page">
       <div>
-        <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
+        <h1 className="text-3xl font-bold mb-4 flex items-center gap-2">
           <MapPin className="h-8 w-8" />
           Карта объектов
         </h1>
-        <p className="text-muted-foreground">
-          {properties && properties.length > 0
-            ? searchTerm.trim()
-              ? `Найдено ${filteredCount} из ${validCount} объектов`
-              : `Отображено ${validCount} из ${properties.length} объектов`
-            : "Нет объектов для отображения"}
-          {failedCount > 0 && ` (${failedCount} не удалось определить)`}
-        </p>
+        
+        {/* Statistics Cards */}
+        <div className="grid grid-cols-4 gap-3 mb-6">
+          <Card className="p-4">
+            <div className="text-sm text-muted-foreground mb-1">Всего объектов</div>
+            <div className="text-2xl font-bold">{validCount}</div>
+          </Card>
+          <Card className="p-4 border-l-4" style={{ borderLeftColor: STATUS_COLORS.paid.bg }}>
+            <div className="text-sm text-muted-foreground mb-1 flex items-center gap-2">
+              <div style={{ width: 8, height: 8, backgroundColor: STATUS_COLORS.paid.bg, borderRadius: "50%" }}></div>
+              {STATUS_LABELS.paid}
+            </div>
+            <div className="text-2xl font-bold">{statusStats.paid}</div>
+          </Card>
+          <Card className="p-4 border-l-4" style={{ borderLeftColor: STATUS_COLORS.pending.bg }}>
+            <div className="text-sm text-muted-foreground mb-1 flex items-center gap-2">
+              <div style={{ width: 8, height: 8, backgroundColor: STATUS_COLORS.pending.bg, borderRadius: "50%" }}></div>
+              {STATUS_LABELS.pending}
+            </div>
+            <div className="text-2xl font-bold">{statusStats.pending}</div>
+          </Card>
+          <Card className="p-4 border-l-4" style={{ borderLeftColor: STATUS_COLORS.overdue.bg }}>
+            <div className="text-sm text-muted-foreground mb-1 flex items-center gap-2">
+              <div style={{ width: 8, height: 8, backgroundColor: STATUS_COLORS.overdue.bg, borderRadius: "50%" }}></div>
+              {STATUS_LABELS.overdue}
+            </div>
+            <div className="text-2xl font-bold">{statusStats.overdue}</div>
+          </Card>
+        </div>
+
+        {/* Filter Buttons */}
+        <div className="flex items-center gap-3 mb-4">
+          <span className="text-sm font-medium text-muted-foreground">Фильтр по статусу:</span>
+          {(Object.entries(STATUS_LABELS) as Array<[string, string]>).map(([status, label]) => (
+            <Button
+              key={status}
+              variant={selectedStatuses.has(status) ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                const newStatuses = new Set(selectedStatuses);
+                if (newStatuses.has(status)) {
+                  newStatuses.delete(status);
+                } else {
+                  newStatuses.add(status);
+                }
+                setSelectedStatuses(newStatuses);
+              }}
+              style={selectedStatuses.has(status) ? {
+                backgroundColor: STATUS_COLORS[status].bg,
+                borderColor: STATUS_COLORS[status].border,
+              } : {}}
+              data-testid={`button-filter-${status}`}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       <div className="relative">
