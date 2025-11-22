@@ -777,6 +777,7 @@ export async function deleteColumnFromSheet(
  * Extract custom fields from Google Sheet headers
  * Custom fields are columns that don't match the standard field mapping
  * Custom fields are identified by the canonical name prefix "custom_" in the fieldMapping values
+ * Returns friendly names (without the "custom_" prefix) and excludes "custom_ID"
  */
 export async function getCustomFieldsFromSheet(
   accessToken: string,
@@ -787,15 +788,16 @@ export async function getCustomFieldsFromSheet(
   const canonicalNames = Object.values(fieldMapping);
   
   // Custom fields are those that start with "custom_" in the canonical field name
+  // Exclude "custom_ID" as it's the internal ID field
   const customFields = canonicalNames
-    .filter(canonical => canonical.startsWith("custom_"))
+    .filter(canonical => canonical.startsWith("custom_") && canonical !== "custom_ID")
     .filter((name, index, self) => self.indexOf(name) === index); // Remove duplicates
   
   console.log(`[Custom Fields] Found ${customFields.length} custom fields: ${customFields.join(", ")}`);
   
-  // Return custom fields with default type "text"
-  return customFields.map(name => ({
-    name,
+  // Return custom fields with friendly names (strip "custom_" prefix) and default type "text"
+  return customFields.map(canonical => ({
+    name: canonical.replace(/^custom_/, ""), // Remove "custom_" prefix for display
     type: "text"
   }));
 }
