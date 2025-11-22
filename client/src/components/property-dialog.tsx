@@ -188,7 +188,7 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto z-[1000]" data-testid="dialog-property">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-property">
         <DialogHeader>
           <DialogTitle data-testid="dialog-title">
             {isEditing ? "Редактировать объект" : "Добавить объект"}
