@@ -893,7 +893,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (!customFields.some(f => f.name === action.data.columnName)) {
             customFields.push({
               name: action.data.columnName,
-              type: fieldType as "text" | "number" | "date",
+              type: fieldType as "text" | "number" | "date" | "money",
             });
 
             await storage.updateUserSettings(userId, { // Use `storage` alias
@@ -2364,7 +2364,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!field.name || typeof field.name !== "string") {
           return res.status(400).json({ error: "Каждое поле должно иметь название" });
         }
-        if (!field.type || !["text", "number", "date"].includes(field.type)) {
+        if (!field.type || !["text", "number", "date", "money"].includes(field.type)) {
           return res.status(400).json({ error: "Недопустимый тип поля" });
         }
       }
