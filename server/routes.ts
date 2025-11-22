@@ -1826,9 +1826,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } else if (isPDF) {
         try {
-          // Use require for pdfjs to ensure we get the right module
-          const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
-          const { createCanvas } = require('canvas');
+          // Import pdfjs and canvas
+          const pdfjs = await import('pdfjs-dist/legacy/build/pdf.js').then((m: any) => m.default || m);
+          const canvasModule = await import('canvas');
+          const { createCanvas } = canvasModule as any;
           
           // Load PDF from buffer
           const data = new Uint8Array(req.file.buffer);
