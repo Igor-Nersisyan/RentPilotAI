@@ -89,25 +89,31 @@ export function GoogleSheetsConnect() {
         
         // Handle postMessage from OAuth callback
         messageHandler = (event: MessageEvent) => {
+          console.log('[OAuth] Message received from:', event.origin, 'Expected:', window.location.origin, 'Type:', event.data?.type);
+          
           // Verify origin for security
           if (event.origin !== window.location.origin) {
+            console.warn('[OAuth] Ignoring message from wrong origin');
             return;
           }
           
           if (event.data?.type !== 'oauth-callback') {
+            console.log('[OAuth] Ignoring non-oauth message');
             return;
           }
           
           const { data } = event.data;
+          console.log('[OAuth] OAuth callback received with data:', data);
           
           if (data?.error) {
+            console.error('[OAuth] Authorization error:', data.error);
             cleanup();
             reject(new Error(data.error));
             return;
           }
           
           if (data?.code) {
-            console.log('[OAuth] Received callback from popup, checking server for tokens...');
+            console.log('[OAuth] ✅ Received authorization code, verifying with server...');
             // Popup confirmed, now verify tokens were saved
             verifyTokensSaved();
           }
