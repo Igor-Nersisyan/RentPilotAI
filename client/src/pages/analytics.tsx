@@ -91,8 +91,8 @@ export default function AnalyticsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Аналитика</h1>
           <p className="text-muted-foreground">Статистика и графики по объектам</p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          {[...Array(6)].map((_, i) => (
             <Skeleton key={i} className="h-32" data-testid={`skeleton-stat-${i}`} />
           ))}
         </div>
@@ -112,7 +112,7 @@ export default function AnalyticsPage() {
         <p className="text-muted-foreground">Статистика и графики по объектам недвижимости</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Card data-testid="card-total-revenue" className="hover-elevate transition-all-smooth">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Общий доход</CardTitle>
@@ -177,6 +177,42 @@ export default function AnalyticsPage() {
             </div>
             <p className="text-xs text-muted-foreground">
               Платежей просрочено
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-overdue-percent" className="hover-elevate transition-all-smooth">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Процент просрочек</CardTitle>
+            <div className="bg-orange-100 dark:bg-orange-950 p-2 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-overdue-percent">
+              {stats?.totalProperties ? ((stats.overdueCount || 0) / stats.totalProperties * 100).toFixed(1) : 0}%
+            </div>
+            <p className="text-xs text-muted-foreground">
+              От всех объектов
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-avg-overdue-days" className="hover-elevate transition-all-smooth">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Средний срок просрочки</CardTitle>
+            <div className="bg-red-100 dark:bg-red-950 p-2 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-avg-overdue-days">
+              {properties && properties.filter(p => p.paymentStatus === "overdue").length > 0 
+                ? (properties.filter(p => p.paymentStatus === "overdue").reduce((sum, p) => sum + (p.daysOverdue || 0), 0) / properties.filter(p => p.paymentStatus === "overdue").length).toFixed(0)
+                : 0} дн.
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Для просроченных платежей
             </p>
           </CardContent>
         </Card>
