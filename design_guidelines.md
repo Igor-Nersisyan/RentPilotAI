@@ -2,55 +2,20 @@
 
 ## Design Approach
 
-**Selected Approach:** Minimalist Black/White with Orange Accents
-**Justification:** Clean, professional interface prioritizing clarity and data legibility. Minimal color palette reduces cognitive load, while vibrant orange accents draw attention to actionable elements and important interactions.
+**Selected Approach:** Design System - Material Design 3 / Modern SaaS Dashboard
+**Justification:** This is a data-dense productivity application where efficiency, clarity, and information hierarchy are paramount. Drawing inspiration from Linear, Notion, and modern property management tools like Buildium for clean, professional interfaces optimized for daily business use.
 
 **Core Principles:**
-- Minimalist aesthetics: pure white backgrounds, pure black text
-- High contrast for accessibility and clarity
-- Orange (#FF9500 / 25° 95% 53%) for all interactive elements and calls-to-action
-- Consistent hover/active states using elevation system (no color changes)
+- Information clarity over decoration
+- Scannable data hierarchies
+- Efficient workflows with minimal clicks
 - Professional business aesthetic
-
----
-
-## Color Palette
-
-### Light Mode
-- **Background:** Pure White (0° 0% 100%)
-- **Foreground/Text:** Pure Black (0° 0% 0%)
-- **Cards:** Off-white (0° 0% 98%) with subtle borders (0° 0% 88%)
-- **Primary/Accent:** Orange (25° 95% 53%) - used for buttons, active states, important elements
-- **Secondary:** Dark Gray (0° 0% 20%) - for alternative buttons
-- **Muted:** Light Gray (0° 0% 85%) for muted text, 0° 0% 40% for muted foreground
-- **Borders:** Light Gray (0° 0% 90%)
-- **Input Fields:** Light Gray (0° 0% 80%)
-- **Destructive:** Red (0° 84% 60%)
-
-### Dark Mode
-- **Background:** Pure Black (0° 0% 0%)
-- **Foreground/Text:** Pure White (0° 0% 100%)
-- **Cards:** Very Dark Gray (0° 0% 6%) with borders (0° 0% 12%)
-- **Sidebar:** Very Dark Gray (0° 0% 6%)
-- **Primary/Accent:** Orange (25° 95% 53%) - same vibrant orange
-- **Secondary:** Light Gray (0° 0% 80%)
-- **Muted:** Dark Gray (0° 0% 15%) for backgrounds, 0° 0% 60% for text
-- **Borders:** Dark Gray (0° 0% 15%)
-- **Input Fields:** Dark Gray (0° 0% 20%)
-- **Destructive:** Red (0° 84% 60%)
-
-### Contrast Requirements
-- **Text on Background:** 100% contrast (black on white / white on black)
-- **Buttons:** Orange text on white (light mode) or orange on dark gray (dark mode)
-- **Hover States:** Uses elevation system - DO NOT change colors on hover
-- **Borders:** Always visible with minimum 10% contrast from their background
-- **Disabled States:** Use muted colors (40% contrast)
 
 ---
 
 ## Typography
 
-**Font Stack:** Inter (Google Fonts) - exceptional legibility
+**Font Stack:** Inter (Google Fonts) - exceptional legibility for data-heavy interfaces
 
 **Hierarchy:**
 - Dashboard Title: 28px, font-weight 700, tracking tight
@@ -79,112 +44,111 @@
 
 ---
 
-## Interactive Elements
-
-### Buttons
-**Primary (Orange):** 
-- Background: Orange (25° 95% 53%)
-- Text: White (light mode) / Black (dark mode)
-- Hover: Uses elevation system - NO color change
-
-**Secondary (Black/Gray):**
-- Background: Dark Gray (light) / Light Gray (dark)
-- Text: White (light mode) / Black (dark mode)
-- Hover: Uses elevation system
-
-**Outline (Bordered):**
-- Border: Orange or Gray
-- Background: Transparent
-- Text: Black (light) / White (dark)
-- Hover: Uses elevation system
-
-### States
-- **Default:** No elevation
-- **Hover:** Subtle elevation (hover-elevate class)
-- **Active/Pressed:** Stronger elevation (active-elevate-2 class)
-- **Disabled:** Muted colors (40% opacity)
-- **Focus:** Orange ring
-
-### Links
-- Default: Orange text
-- Hover: Elevated appearance (not color change)
-- Active/Current page: Orange with underline
-
----
-
 ## Component Library
 
 ### Navigation
 **Sidebar (Desktop):**
-- Fixed left sidebar, light background
-- Dark text
-- Orange highlight for active items
-- Subtle borders
-- Clean spacing
+- Fixed left sidebar, 240px wide
+- Logo/branding at top (h-16)
+- Navigation links with icons (Heroicons outline)
+- Link styling: rounded-lg, px-4, py-2 with hover states
 
 **Mobile:**
-- Hamburger menu (orange icon)
+- Hamburger menu button (top-left)
 - Slide-out drawer navigation
 
-### Cards
+### Dashboard Cards
 **Statistics Cards:**
-- White/Off-white background
-- Thin border (1px light gray)
+- Rounded corners: rounded-xl
+- Shadow: shadow-sm with hover:shadow-md transition
 - Padding: p-6
-- Structure: Label (gray text) → Large number (black) → Optional trend
-- Hover: Subtle shadow elevation
-- Orange accent on important metrics
+- Structure: Label (top, small caps) → Large number → Optional trend indicator
+- Grid layout for 3-4 metric cards
 
-**Content Cards:**
-- Clean white/dark gray backgrounds
-- Subtle border
-- Orange action buttons
-- No shadows unless elevated on hover
+**Upcoming Events Card:**
+- List items with left border accent (border-l-4)
+- Each event: Date badge + Property address + Event type
+- Spacing: space-y-4 between events
+- Compact timestamp formatting
 
-### Tables/Lists
-- Clean borders
-- White/off-white rows
-- Orange hover highlighting (via elevation)
-- No unnecessary visual weight
-- Clear contrast for data
+**Debtors Alert Card:**
+- Visual priority: Subtle warning aesthetic (no color specified per guidelines)
+- Table or list format
+- Columns: Tenant name, Property, Amount owed, Days overdue
+- Sorted by urgency (days overdue)
 
 ### Input Controls
-**Text Inputs:**
-- Light gray border
-- White/dark gray background
-- Black text
-- Orange focus ring
-- Placeholder: muted gray
+**Action Button Group (Prominent):**
+- Three primary buttons horizontally aligned: [Upload File] [Voice] [Text Input]
+- Buttons: Rounded-lg, px-6, py-3, font-weight 600
+- Icons from Heroicons (document-arrow-up, microphone, chat-bubble)
+- Positioned below dashboard cards, mb-8
 
-**Dropdowns/Selects:**
-- Orange primary accent
-- Clean borders
-- Elevation on open
+**File Upload:**
+- Drag-and-drop zone: Border-2, border-dashed, rounded-xl, p-8
+- Center-aligned upload icon and text
+- Click to browse fallback
 
-**Checkboxes/Radio:**
-- Orange when checked
-- Gray border when unchecked
+**Text Input Field:**
+- Expandable textarea on click
+- Placeholder: "Describe property update, ask a question..."
+- Rounded-lg, border, p-4
+- Send button positioned bottom-right of textarea
+
+### Data Display
+**Property Table/List:**
+- Responsive table on desktop, stacked cards on mobile
+- Columns: Address, Tenant, Contract Date, Payment Due, Status badge
+- Row hover states for interactivity
+- Status badges: Small pills (rounded-full, px-3, py-1, text-xs)
+
+### Modal/Overlay
+**Document Preview:**
+- Full-screen overlay with semi-transparent backdrop
+- Centered preview panel: max-w-4xl
+- Close button (top-right corner)
+- Document image + Extracted data summary side-by-side
 
 ---
 
-## Elevation System
+## Page Structure
 
-The application uses a consistent elevation system for hover and active states:
+### Dashboard Layout
+```
++------------------------------------------+
+| [Sidebar]  | Main Content Area          |
+|            | [Page Header]              |
+|            | [Stats Cards Grid]         |
+|            | [Upcoming Events]          |
+|            | [Debtors Alert]            |
+|            | [Action Buttons]           |
+|            | [Recent Activity Feed]     |
++------------------------------------------+
+```
 
-- **hover-elevate**: Subtle elevation on hover (used for interactive elements)
-- **active-elevate-2**: Stronger elevation on press/active (used for feedback)
-- **toggle-elevate**: For toggle buttons that need elevated state
+**Header Section:**
+- Page title: "Property Management Dashboard"
+- Breadcrumb navigation
+- User profile dropdown (top-right)
 
-⚠️ **Important:** Never add additional hover colors like `hover:bg-*`. The elevation system provides contrast automatically.
+**Content Sections:**
+- Statistics overview (3-card grid)
+- Upcoming events timeline (left column)
+- Debtors list (right column, 2-column layout on desktop)
+- Action buttons centered
+- Recent activity feed (full width)
 
 ---
 
-## Status Colors
+## Images
 
-- **Paid/Success:** Green (used in charts, badges)
-- **Pending/Warning:** Orange (25° 95% 53%) - primary accent
-- **Overdue/Error:** Red (0° 84% 60%)
-- **Default/Info:** Gray (0° 0% 50%)
+**Icon Set:** Heroicons (outline style for sidebar/navigation, solid for buttons)
+
+**Profile Avatars:** Circular placeholders (32px diameter) for tenant listings
+
+**Document Previews:** Display uploaded screenshots/contracts as thumbnails (aspect-ratio-auto, max-h-48) with click-to-expand
+
+**No hero image required** - this is a functional dashboard, not a marketing page
 
 ---
 
@@ -194,14 +158,15 @@ The application uses a consistent elevation system for hover and active states:
 - Hide sidebar, show hamburger menu
 - Stack all cards vertically
 - Full-width action buttons
-- Touch-friendly button sizes
+- Simplify tables to card-based lists
 
 **Tablet (768px - 1024px):**
-- Show sidebar (collapsible)
-- 2-column grid for stats
-- Comfortable padding
+- Show sidebar
+- 2-column grid for stats cards
+- Stacked event/debtor sections
 
 **Desktop (> 1024px):**
 - Full sidebar visible
 - 3-column stats grid
-- Spacious padding
+- Side-by-side event/debtor sections
+- Spacious padding and comfortable data density
