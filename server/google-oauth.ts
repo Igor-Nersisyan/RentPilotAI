@@ -144,9 +144,10 @@ export function getAuthUrl(userId: string, forceReauth: boolean = false): string
     access_type: "offline",
     scope: SCOPES,
     state: userId,
-    // Use 'login' prompt when switching accounts to force account selection
-    // Use 'consent' for initial authorization to show permissions dialog
-    prompt: forceReauth ? "login" : "consent",
+    // Use 'select_account' when switching to force actual account selection
+    // This ensures Google returns token for the SELECTED account, not cached one
+    // Use 'consent' for initial authorization
+    prompt: forceReauth ? "select_account" : "consent",
   });
 }
 
