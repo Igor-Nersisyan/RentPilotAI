@@ -21,7 +21,7 @@ interface FileUploadDialogProps {
 export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [previewType, setPreviewType] = useState<"image" | "text" | "table" | null>(null);
+  const [previewType, setPreviewType] = useState<"image" | "text" | "html" | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -234,6 +234,11 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
                     src={preview}
                     alt="Предпросмотр"
                     className="w-full h-auto max-h-[400px] object-contain"
+                  />
+                ) : preview && previewType === "html" ? (
+                  <div 
+                    className="w-full max-h-[400px] overflow-auto bg-white dark:bg-slate-950"
+                    dangerouslySetInnerHTML={{ __html: preview }}
                   />
                 ) : preview && previewType === "text" ? (
                   <div className="flex flex-col items-center justify-center min-h-48 bg-muted p-4">
