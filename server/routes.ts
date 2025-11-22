@@ -1775,7 +1775,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { getAuthUrl } = await import("./google-oauth");
       const userId = req.session.userId || "demo-user";
-      const authUrl = getAuthUrl(userId);
+      
+      // Update the redirect_uri to point to our OAuth callback HTML page
+      // The callback HTML will extract the code and send it back via postMessage
+      const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+        ? `https://${process.env.REPLIT_DEV_DOMAIN}`
+        : `https://${req.get("host")}`;
+      
+      const redirectUri = `${baseUrl}/oauth-callback.html`;
+      
+      // Get auth URL with custom redirect_uri
+      let authUrl = getAuthUrl(userId);
+      authUrl = authUrl.replace(
+        /redirect_uri=[^&]*/,
+        `redirect_uri=${encodeURIComponent(redirectUri)}`
+      );
+      
+      console.log(`[OAuth] Auth URL redirect_uri: ${redirectUri}`);
       res.redirect(authUrl);
     } catch (error: any) {
       console.error(`[OAuth] Auth error:`, error.message);
@@ -1783,25 +1799,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Google OAuth - Callback handler
-  app.get("/api/google-sheets/callback", async (req, res) => {
+  // Backend endpoint to exchange auth code for tokens
+  app.post("/api/google-sheets/auth-callback", async (req, res) => {
     try {
-      const { code, error, state } = req.query;
+      const { code, state } = req.body;
       
-      console.log(`[OAuth] Callback received - code: ${!!code}, error: ${error}, state: ${state}`);
+      if (!code) {
+        return res.status(400).json({ error: "Missing authorization code" });
+      }
       
-      if (error) {
-        return res.send(`<h1>Authorization Failed</h1><p>${error}</p><script>if(window.opener) window.opener.postMessage({type:'oauth-error',error:'${error}'},'*'); setTimeout(()=>window.close(),2000);</script>`);
-      }
-
-      if (!code || typeof code !== "string") {
-        return res.status(400).send("Missing authorization code");
-      }
-
-      // Extract userId from state parameter (passed during auth flow)
-      const userId = (typeof state === 'string' && state.startsWith('user_')) ? state : (req.session.userId || "demo-user");
-      console.log(`[OAuth] Using userId: ${userId}`);
-
+      const userId = req.session.userId || "demo-user";
+      console.log(`[OAuth] Backend callback for user: ${userId}, code: ${code.substring(0, 10)}...`);
+      
       const { getTokensFromCode } = await import("./google-oauth");
       const tokens = await getTokensFromCode(code);
       
@@ -1810,15 +1819,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         refresh_token: tokens.refresh_token,
         expiry_date: tokens.expiry_date,
       });
-
+      
       console.log(`[OAuth] ✅ Tokens saved for user ${userId}`);
-
-      res.send(
-        `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>if(window.opener) window.opener.postMessage({type:'oauth-success'},'*'); setTimeout(()=>window.close(),1000);</script>`
-      );
+      res.json({ success: true, message: "Tokens saved successfully" });
     } catch (error: any) {
-      console.error(`[OAuth] Callback error:`, error.message);
-      res.status(500).send(`<h1>Error</h1><p>${error.message}</p><script>if(window.opener) window.opener.postMessage({type:'oauth-error',error:'${error.message}'},'*'); setTimeout(()=>window.close(),2000);</script>`);
+      console.error(`[OAuth] Auth callback error:`, error.message);
+      res.status(500).json({ error: error.message });
     }
   });
 

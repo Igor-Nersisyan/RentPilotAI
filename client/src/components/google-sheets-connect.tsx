@@ -84,65 +84,90 @@ export function GoogleSheetsConnect() {
       
       return new Promise<any>((resolve, reject) => {
         let timeoutId: ReturnType<typeof setTimeout>;
-        let checkAuthInterval: ReturnType<typeof setInterval>;
         let messageHandler: (event: MessageEvent) => void;
+        let oauthComplete = false;
         
-        // Handle postMessage from OAuth callback
+        // Handle postMessage from OAuth callback popup
         messageHandler = (event: MessageEvent) => {
-          if (event.data?.type === 'oauth-success') {
-            cleanup();
-            resolve({ connected: true });
-          } else if (event.data?.type === 'oauth-error') {
-            cleanup();
-            reject(new Error(event.data.error || 'OAuth error'));
+          // CRITICAL: Verify message origin for security
+          if (event.origin !== window.location.origin) {
+            console.warn('[OAuth] Message from untrusted origin:', event.origin);
+            return;
           }
+          
+          // Only process OAuth callback messages
+          if (event.data?.type !== 'oauth-callback') {
+            return;
+          }
+          
+          const { data } = event.data;
+          
+          if (!data) {
+            console.error('[OAuth] No data in callback message');
+            return;
+          }
+          
+          if (data.error) {
+            console.error('[OAuth] Error from Google:', data.error, data.error_description);
+            cleanup();
+            reject(new Error(data.error_description || data.error || 'OAuth authorization failed'));
+            return;
+          }
+          
+          if (!data.code) {
+            console.error('[OAuth] No code in callback');
+            cleanup();
+            reject(new Error('No authorization code received'));
+            return;
+          }
+          
+          console.log('[OAuth] Received code from popup, exchanging with backend...');
+          oauthComplete = true;
+          
+          // Exchange code with backend for tokens
+          fetch('/api/google-sheets/auth-callback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: data.code, state: data.state })
+          })
+          .then(res => res.json())
+          .then(result => {
+            cleanup();
+            if (result.success) {
+              console.log('[OAuth] ✅ Tokens exchanged successfully');
+              resolve({ connected: true });
+            } else {
+              reject(new Error(result.error || 'Failed to exchange tokens'));
+            }
+          })
+          .catch(err => {
+            cleanup();
+            reject(err);
+          });
         };
         
+        // Listen for messages from OAuth popup
         window.addEventListener('message', messageHandler);
         
-        // Fallback: Check via polling
-        let attempts = 0;
-        const maxAttempts = 90; // 3 minutes
-        
-        checkAuthInterval = setInterval(async () => {
-          attempts++;
-          
-          try {
-            const response = await fetch(`/api/google-sheets/verify`, { method: 'POST' });
-            if (response.ok) {
-              const data = await response.json();
-              if (data.connected) {
-                cleanup();
-                resolve(data);
-                return;
-              }
-            }
-          } catch (e) {
-            // Continue checking
-          }
-          
-          if (attempts >= maxAttempts) {
-            cleanup();
-            reject(new Error('Authorization timeout'));
-          }
-        }, 1000); // Check every 1 second
-        
         const cleanup = () => {
-          clearInterval(checkAuthInterval);
           clearTimeout(timeoutId);
           window.removeEventListener('message', messageHandler);
           try {
-            authWindow?.close();
+            if (authWindow && !authWindow.closed) {
+              authWindow.close();
+            }
           } catch (e) {
-            // Window already closed
+            // Window already closed or inaccessible
           }
         };
         
-        // Overall timeout
+        // Timeout after 5 minutes if no response
         timeoutId = setTimeout(() => {
-          cleanup();
-          reject(new Error('Authorization timeout'));
-        }, 180000); // 3 minute overall timeout
+          if (!oauthComplete) {
+            cleanup();
+            reject(new Error('Authorization timeout - please try again'));
+          }
+        }, 300000); // 5 minutes
       });
     },
     onSuccess: () => {

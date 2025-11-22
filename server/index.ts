@@ -57,8 +57,11 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: false }));
 
-// Note: No longer using popup OAuth, using Replit Connectors instead
-// COOP headers no longer needed
+// Add COOP headers to allow popup-parent window communication for OAuth
+app.use((req, res, next) => {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
 
 // Log all Google Sheets OAuth requests
 app.use((req, res, next) => {
