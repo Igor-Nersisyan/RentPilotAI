@@ -1774,7 +1774,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google-sheets/auth", async (req, res) => {
     try {
       const { getAuthUrl } = await import("./google-oauth");
-      const userId = req.session.userId || "demo-user";
+      // Get userId from query parameter (passed from frontend)
+      const userId = (req.query.uid as string) || req.session.userId || "demo-user";
+      console.log(`[OAuth] Auth starting for userId: ${userId}`);
       const authUrl = getAuthUrl(userId);
       res.redirect(authUrl);
     } catch (error: any) {
@@ -1791,7 +1793,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[OAuth] Callback received - code: ${!!code}, error: ${error}, state: ${state}`);
       
       if (error) {
-        return res.send(`<h1>Authorization Failed</h1><p>${error}</p><script>if(window.opener) window.opener.postMessage({type:'oauth-callback',data:{error:'${error}'}},'${req.get("origin")||"*"}'); setTimeout(()=>window.close(),2000);</script>`);
+        return res.send(`<h1>Authorization Failed</h1><p>${error}</p>`);
       }
 
       if (!code || typeof code !== "string") {
@@ -1799,8 +1801,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Extract userId from state parameter (passed during auth flow)
-      const userId = (typeof state === 'string' && state.startsWith('user_')) ? state : (req.session.userId || "demo-user");
-      console.log(`[OAuth] Using userId: ${userId}`);
+      // State contains the userId that was passed to getAuthUrl()
+      const userId = (typeof state === 'string' && state.startsWith('user_')) ? state : "demo-user";
+      console.log(`[OAuth] Callback - Using userId from state: ${userId}`);
 
       const { getTokensFromCode } = await import("./google-oauth");
       const tokens = await getTokensFromCode(code);
