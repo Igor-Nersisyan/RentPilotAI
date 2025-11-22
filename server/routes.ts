@@ -1825,38 +1825,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalLines: text.split('\n').length
         });
       } else if (isPDF) {
-        try {
-          const pdfParse = await import('pdf-parse');
-          const pdf = pdfParse.default;
-          const pdfData = await pdf(req.file.buffer);
-          const text = pdfData.text || "";
-          
-          if (!text.trim()) {
-            return res.json({
-              type: "pdf",
-              fileSize: (req.file.size / 1024).toFixed(2),
-              content: "PDF документ пуст или защищён",
-              numPages: pdfData.numpages || "?"
-            });
-          }
-          
-          const lines = text.split('\n').filter(l => l.trim()).slice(0, 20);
-          return res.json({
-            type: "pdf",
-            fileSize: (req.file.size / 1024).toFixed(2),
-            content: lines.join('\n'),
-            totalLines: text.split('\n').filter(l => l.trim()).length,
-            numPages: pdfData.numpages || "?"
-          });
-        } catch (pdfError: any) {
-          console.error("PDF parse error:", pdfError.message);
-          return res.json({
-            type: "pdf",
-            fileSize: (req.file.size / 1024).toFixed(2),
-            content: "Не удалось извлечь текст из PDF",
-            numPages: "?"
-          });
-        }
+        // For PDF, return basic info - text extraction will happen during processing
+        return res.json({
+          type: "pdf",
+          fileSize: (req.file.size / 1024).toFixed(2),
+          content: "PDF документ загружен. Текст будет извлечён при обработке."
+        });
       } else {
         return res.status(400).json({ error: "Unsupported file type" });
       }
