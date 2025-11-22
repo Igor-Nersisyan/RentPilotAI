@@ -9,9 +9,120 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, Loader2, FileText, X, FileSpreadsheet, File } from "lucide-react";
+import { Upload, Loader2, FileText, X, FileSpreadsheet, File, Loader } from "lucide-react";
 import type { DocumentProcessingResult } from "@shared/schema";
 import * as XLSX from "xlsx";
+
+interface PreviewData {
+  loading?: boolean;
+  error?: string;
+  type?: "excel" | "word" | "pdf";
+  sheetName?: string;
+  rowCount?: number;
+  colCount?: number;
+  headers?: string[];
+  rows?: any[];
+  fileSize?: string;
+  content?: string;
+  totalLines?: number;
+}
+
+function PreviewRenderer({ preview }: { preview: string }) {
+  try {
+    const data: PreviewData = JSON.parse(preview);
+    
+    if (data.loading) {
+      return (
+        <div className="flex flex-col items-center justify-center h-48 gap-3">
+          <Loader className="h-8 w-8 animate-spin text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">Загрузка превью...</p>
+        </div>
+      );
+    }
+    
+    if (data.error) {
+      return (
+        <div className="flex items-center justify-center h-48 text-red-500 text-sm">
+          {data.error}
+        </div>
+      );
+    }
+    
+    if (data.type === "excel" && data.headers) {
+      return (
+        <div className="p-4 overflow-auto max-h-[400px]">
+          <div className="mb-2 text-xs font-semibold text-muted-foreground">
+            {data.sheetName} • {data.rowCount} строк • {data.colCount} колонок
+          </div>
+          <div className="overflow-x-auto">
+            <table className="text-xs border-collapse w-full">
+              <thead>
+                <tr className="bg-muted">
+                  {data.headers.map((h) => (
+                    <th key={h} className="border border-border px-2 py-1 text-left font-semibold">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows?.map((row, i) => (
+                  <tr key={i} className="hover:bg-muted/50">
+                    {data.headers!.map((h) => (
+                      <td key={`${i}-${h}`} className="border border-border px-2 py-1 truncate max-w-[100px]">
+                        {String(row[h] || "")}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {(data.rowCount || 0) > 5 && (
+            <div className="mt-2 text-xs text-muted-foreground">
+              ... ещё {(data.rowCount || 0) - 5} строк
+            </div>
+          )}
+        </div>
+      );
+    }
+    
+    if (data.type === "word") {
+      return (
+        <div className="p-4 max-h-[400px] overflow-auto">
+          <div className="mb-2 text-xs font-semibold text-muted-foreground">
+            Word • {data.fileSize} КБ
+          </div>
+          <div className="text-sm leading-relaxed font-serif text-foreground/90 whitespace-pre-wrap break-words">
+            {data.content}
+          </div>
+          {(data.totalLines || 0) > 20 && (
+            <div className="mt-2 text-xs text-muted-foreground">
+              ... и ещё {(data.totalLines || 0) - 20} строк
+            </div>
+          )}
+        </div>
+      );
+    }
+    
+    if (data.type === "pdf") {
+      return (
+        <div className="flex flex-col items-center justify-center h-48 gap-3">
+          <FileText className="h-12 w-12 text-red-500" />
+          <div className="text-center">
+            <div className="font-semibold text-sm">PDF документ</div>
+            <div className="text-xs text-muted-foreground mt-1">{data.fileSize} КБ</div>
+            <div className="text-xs text-muted-foreground mt-2">Содержание будет извлечено при обработке</div>
+          </div>
+        </div>
+      );
+    }
+    
+    return null;
+  } catch (e) {
+    return <div className="p-4 text-sm text-red-500">Ошибка загрузки превью</div>;
+  }
+}
 
 interface FileUploadDialogProps {
   open: boolean;
@@ -125,8 +236,8 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
       reader.readAsDataURL(selectedFile);
     } else {
       // For document files, upload to get preview from server
-      setPreview("Загрузка превью...");
-      setPreviewType("text");
+      setPreview(JSON.stringify({ loading: true }));
+      setPreviewType("html");
       
       const formData = new FormData();
       formData.append("file", selectedFile);
@@ -137,13 +248,13 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
       })
         .then(res => res.json())
         .then((data: any) => {
-          setPreview(data.preview || "Не удалось загрузить превью");
-          setPreviewType("text");
+          setPreview(JSON.stringify(data));
+          setPreviewType("html");
         })
         .catch((error) => {
           console.error("Preview error:", error);
-          setPreview("Ошибка загрузки превью");
-          setPreviewType("text");
+          setPreview(JSON.stringify({ error: "Ошибка загрузки превью" }));
+          setPreviewType("html");
         });
     }
   }, [toast]);
@@ -236,10 +347,7 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
                     className="w-full h-auto max-h-[400px] object-contain"
                   />
                 ) : preview && previewType === "html" ? (
-                  <div 
-                    className="w-full max-h-[400px] overflow-auto bg-white dark:bg-slate-950"
-                    dangerouslySetInnerHTML={{ __html: preview }}
-                  />
+                  <PreviewRenderer preview={preview} />
                 ) : preview && previewType === "text" ? (
                   <div className="flex flex-col items-center justify-center min-h-48 bg-muted p-4">
                     {file?.type.includes("spreadsheet") || file?.type.includes("excel") ? (

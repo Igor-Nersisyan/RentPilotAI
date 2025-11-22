@@ -1787,35 +1787,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const worksheet = workbook.Sheets[firstSheet];
         const data = XLSX.utils.sheet_to_json(worksheet);
         
-        // Build nice HTML table preview
         if (data.length === 0) {
           return res.json({ 
-            preview: `<div style="padding: 16px; color: #666;">Таблица пуста</div>`,
-            type: "html" 
+            type: "excel",
+            sheetName: firstSheet,
+            rowCount: 0,
+            colCount: 0,
+            rows: [],
+            headers: []
           });
         }
         
         const headers = Object.keys(data[0] || {});
-        let html = `<div style="padding: 12px; font-size: 12px; overflow-x: auto;">
-          <div style="font-weight: bold; margin-bottom: 8px; color: #888;">Таблица: ${firstSheet} • Строк: ${data.length} • Колонок: ${headers.length}</div>
-          <table style="border-collapse: collapse; width: 100%; font-family: monospace;">
-            <thead>
-              <tr style="background: #f0f0f0; border-bottom: 1px solid #ddd;">
-                ${headers.map(h => `<th style="padding: 6px; text-align: left; border-right: 1px solid #ddd;">${h}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${data.slice(0, 5).map(row => `
-                <tr style="border-bottom: 1px solid #eee;">
-                  ${headers.map(h => `<td style="padding: 6px; border-right: 1px solid #eee;">${String(row[h] || '')}</td>`).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-          ${data.length > 5 ? `<div style="margin-top: 8px; color: #888;">... ещё ${data.length - 5} строк</div>` : ''}
-        </div>`;
-        
-        return res.json({ preview: html, type: "html" });
+        return res.json({
+          type: "excel",
+          sheetName: firstSheet,
+          rowCount: data.length,
+          colCount: headers.length,
+          headers: headers,
+          rows: data.slice(0, 5)
+        });
       } else if (isWord) {
         const mammoth = await import('mammoth');
         const extractRawText = mammoth.default?.extractRawText || mammoth.extractRawText;
@@ -1823,34 +1814,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const text = textResult.value || "";
         
         if (!text.trim()) {
-          return res.json({ preview: "Word документ пуст", type: "text" });
+          return res.json({ type: "word", fileSize: (req.file.size / 1024).toFixed(2), content: "Документ пуст" });
         }
         
-        // Format as readable text with line breaks
         const lines = text.split('\n').slice(0, 20);
-        const html = `<div style="padding: 12px; font-size: 13px; line-height: 1.5; max-height: 300px; overflow-y: auto;">
-          <div style="font-weight: bold; margin-bottom: 12px; color: #888;">Word документ • Размер: ${(req.file.size / 1024).toFixed(2)} КБ</div>
-          <div style="white-space: pre-wrap; font-family: Georgia, serif; color: #333;">
-            ${lines.map((line, i) => line.trim() ? `<div>${line}</div>` : '<br/>').join('')}
-          </div>
-          ${text.split('\n').length > 20 ? `<div style="margin-top: 12px; color: #999; font-size: 12px;">... и ещё ${text.split('\n').length - 20} строк</div>` : ''}
-        </div>`;
-        
-        return res.json({ preview: html, type: "html" });
+        return res.json({
+          type: "word",
+          fileSize: (req.file.size / 1024).toFixed(2),
+          content: lines.join('\n'),
+          totalLines: text.split('\n').length
+        });
       } else if (isPDF) {
-        // For PDF, use simpler approach - just show file info, actual text extraction is complex
-        const html = `<div style="padding: 16px; text-align: center; color: #666;">
-          <div style="font-size: 32px; margin-bottom: 8px;">📄</div>
-          <div style="font-weight: bold;">PDF документ</div>
-          <div style="font-size: 13px; margin-top: 8px; color: #999;">
-            Размер: ${(req.file.size / 1024).toFixed(2)} КБ
-          </div>
-          <div style="font-size: 12px; margin-top: 12px; color: #aaa;">
-            Содержание PDF будет извлечено при обработке
-          </div>
-        </div>`;
-        
-        return res.json({ preview: html, type: "html" });
+        return res.json({
+          type: "pdf",
+          fileSize: (req.file.size / 1024).toFixed(2)
+        });
       } else {
         return res.status(400).json({ error: "Unsupported file type" });
       }
