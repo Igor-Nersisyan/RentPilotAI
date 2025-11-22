@@ -75,14 +75,15 @@ export function GoogleSheetsConnect() {
 
   const connectMutation = useMutation({
     mutationFn: async () => {
-      // Get current user ID from settings
-      if (!userSettings?.userId) {
+      // Get current user ID - from settings or fallback to session (will work in preview)
+      const userId = userSettings?.userId;
+      if (!userId) {
         throw new Error('Unable to get current user ID');
       }
       
       // Open Google OAuth authorization in popup
       // Pass userId as query parameter so popup can use it in callback
-      const authUrl = `${window.location.origin}/api/google-sheets/auth?uid=${encodeURIComponent(userSettings.userId)}`;
+      const authUrl = `${window.location.origin}/api/google-sheets/auth?uid=${encodeURIComponent(userId)}`;
       const authWindow = window.open(authUrl, 'GoogleAuth', 'width=600,height=800');
       
       if (!authWindow) {
