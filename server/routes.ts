@@ -1825,11 +1825,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalLines: text.split('\n').length
         });
       } else if (isPDF) {
-        // PDF preview - show document info
+        try {
+          const { pdfToPng } = await import('pdf-to-png-converter');
+          
+          // Convert first page of PDF to PNG
+          const pages = await pdfToPng(req.file.buffer, {
+            viewportScale: 1.5,
+            pagesToProcess: [1]
+          });
+          
+          if (pages && pages.length > 0) {
+            const pageBuffer = pages[0].content;
+            const base64 = pageBuffer.toString('base64');
+            
+            return res.json({
+              type: "pdf-image",
+              fileSize: (req.file.size / 1024).toFixed(2),
+              image: `data:image/png;base64,${base64}`
+            });
+          }
+        } catch (e: any) {
+          console.error("PDF conversion error:", e.message);
+        }
+        
+        // Fallback if conversion fails
         return res.json({
           type: "pdf",
           fileSize: (req.file.size / 1024).toFixed(2),
-          content: "PDF документ загружен и готов к обработке"
+          content: "PDF документ загружен"
         });
       } else {
         return res.status(400).json({ error: "Unsupported file type" });
