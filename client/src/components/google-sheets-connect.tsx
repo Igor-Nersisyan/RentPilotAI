@@ -548,11 +548,18 @@ export function GoogleSheetsConnect() {
           <AlertDialogCancel>Отмена</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              const mainWindowUserId = userSettings?.userId || "demo-user";
-              window.location.href = `/api/google-sheets/auth?mainUserId=${encodeURIComponent(mainWindowUserId)}`;
+              setIsReconnectDialogOpen(false);
+              // First disconnect from current account
+              disconnectMutation.mutate(undefined, {
+                onSuccess: () => {
+                  // Then open popup for new account authorization
+                  connectMutation.mutate();
+                }
+              });
             }}
+            disabled={disconnectMutation.isPending}
           >
-            Продолжить
+            {disconnectMutation.isPending ? "Отключение..." : "Продолжить"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
