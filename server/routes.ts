@@ -1825,7 +1825,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalLines: text.split('\n').length
         });
       } else if (isPDF) {
-        // For PDF, return basic info - text extraction will happen during processing
+        try {
+          const pdf2pic = await import('pdf2pic');
+          const convert = pdf2pic.default || pdf2pic.fromBuffer;
+          
+          if (typeof convert === 'function') {
+            const result = await convert({
+              density: 100,
+              format: "png",
+              width: 600,
+              height: 800,
+              page: 1
+            })(req.file.buffer);
+            
+            if (result) {
+              const base64 = Buffer.from(result).toString('base64');
+              return res.json({
+                type: "pdf-image",
+                fileSize: (req.file.size / 1024).toFixed(2),
+                image: `data:image/png;base64,${base64}`
+              });
+            }
+          }
+        } catch (e) {
+          console.error("PDF conversion error:", e);
+        }
+        
+        // Fallback response if conversion fails
         return res.json({
           type: "pdf",
           fileSize: (req.file.size / 1024).toFixed(2),

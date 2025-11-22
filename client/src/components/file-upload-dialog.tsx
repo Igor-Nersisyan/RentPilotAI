@@ -16,7 +16,7 @@ import * as XLSX from "xlsx";
 interface PreviewData {
   loading?: boolean;
   error?: string;
-  type?: "excel" | "word" | "pdf";
+  type?: "excel" | "word" | "pdf" | "pdf-image";
   sheetName?: string;
   rowCount?: number;
   colCount?: number;
@@ -26,6 +26,7 @@ interface PreviewData {
   content?: string;
   totalLines?: number;
   numPages?: string;
+  image?: string;
 }
 
 function PreviewRenderer({ preview }: { preview: string }) {
@@ -118,26 +119,30 @@ function PreviewRenderer({ preview }: { preview: string }) {
       );
     }
     
+    if (data.type === "pdf-image" && data.image) {
+      return (
+        <div className="p-2 max-h-[400px] overflow-auto flex flex-col items-center">
+          <div className="mb-2 text-xs font-semibold text-muted-foreground">
+            PDF • {data.fileSize} КБ
+          </div>
+          <img 
+            src={data.image} 
+            alt="PDF превью" 
+            className="max-w-full h-auto max-h-[350px] object-contain border border-border rounded"
+          />
+        </div>
+      );
+    }
+    
     if (data.type === "pdf") {
       return (
         <div className="p-4 max-h-[400px] overflow-auto">
           <div className="mb-2 text-xs font-semibold text-muted-foreground">
-            PDF • {data.numPages} стр. • {data.fileSize} КБ
+            PDF • {data.fileSize} КБ
           </div>
-          {data.content && data.content !== "PDF документ пуст или защищён" && data.content !== "Не удалось извлечь текст из PDF" ? (
-            <div className="text-sm leading-relaxed font-serif text-foreground/90 whitespace-pre-wrap break-words">
-              {data.content}
-            </div>
-          ) : (
-            <div className="text-xs text-muted-foreground italic">
-              {data.content}
-            </div>
-          )}
-          {(data.totalLines || 0) > 20 && (
-            <div className="mt-2 text-xs text-muted-foreground">
-              ... и ещё {(data.totalLines || 0) - 20} строк
-            </div>
-          )}
+          <div className="text-xs text-muted-foreground italic">
+            {data.content}
+          </div>
         </div>
       );
     }
