@@ -28,21 +28,21 @@ export function UpcomingEvents({ events, isLoading }: UpcomingEventsProps) {
     switch (type) {
       case "payment_due":
         return {
-          border: "border-l-primary",
-          bg: "bg-primary/10",
-          icon: "bg-primary/15 text-primary"
+          border: "border-l-green-500",
+          bg: "bg-green-50 dark:bg-green-950/30",
+          icon: "bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-400"
         };
       case "contract_renewal":
         return {
-          border: "border-l-yellow-500",
-          bg: "bg-yellow-50 dark:bg-yellow-950/30",
-          icon: "bg-yellow-100 dark:bg-yellow-900 text-yellow-600 dark:text-yellow-400"
+          border: "border-l-amber-500",
+          bg: "bg-amber-50 dark:bg-amber-950/30",
+          icon: "bg-amber-100 dark:bg-amber-900 text-amber-600 dark:text-amber-400"
         };
       case "inspection":
         return {
-          border: "border-l-blue-500",
-          bg: "bg-blue-50 dark:bg-blue-950/30",
-          icon: "bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400"
+          border: "border-l-emerald-500",
+          bg: "bg-emerald-50 dark:bg-emerald-950/30",
+          icon: "bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-400"
         };
       default:
         return {
