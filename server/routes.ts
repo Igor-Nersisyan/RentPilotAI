@@ -1776,10 +1776,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { getAuthUrl } = await import("./google-oauth");
       // Get userId from query parameter (passed from frontend)
       const userId = (req.query.uid as string) || req.session.userId || "demo-user";
-      // Get forceReauth flag - true when user is switching accounts
-      const forceReauth = req.query.forceReauth === "true";
-      console.log(`[OAuth] Auth starting for userId: ${userId}, forceReauth: ${forceReauth}`);
-      const authUrl = getAuthUrl(userId, forceReauth);
+      console.log(`[OAuth] Auth starting for userId: ${userId}`);
+      const authUrl = getAuthUrl(userId);
       res.redirect(authUrl);
     } catch (error: any) {
       console.error(`[OAuth] Auth error:`, error.message);

@@ -137,17 +137,14 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
   return new google.auth.OAuth2(clientId, clientSecret, callbackUri);
 }
 
-export function getAuthUrl(userId: string, forceReauth: boolean = false): string {
+export function getAuthUrl(userId: string): string {
   const oauth2Client = getOAuth2Client();
 
   return oauth2Client.generateAuthUrl({
     access_type: "offline",
     scope: SCOPES,
     state: userId,
-    // Use 'select_account' when switching to force actual account selection
-    // This ensures Google returns token for the SELECTED account, not cached one
-    // Use 'consent' for initial authorization
-    prompt: forceReauth ? "select_account" : "consent",
+    prompt: "consent",
   });
 }
 
