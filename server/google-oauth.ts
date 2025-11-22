@@ -137,14 +137,16 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
   return new google.auth.OAuth2(clientId, clientSecret, callbackUri);
 }
 
-export function getAuthUrl(userId: string): string {
+export function getAuthUrl(userId: string, forceReauth: boolean = false): string {
   const oauth2Client = getOAuth2Client();
 
   return oauth2Client.generateAuthUrl({
     access_type: "offline",
     scope: SCOPES,
     state: userId,
-    prompt: "consent",
+    // Use 'login' prompt when switching accounts to force account selection
+    // Use 'consent' for initial authorization to show permissions dialog
+    prompt: forceReauth ? "login" : "consent",
   });
 }
 

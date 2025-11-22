@@ -78,7 +78,7 @@ export function GoogleSheetsConnect() {
   });
 
   const connectMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (forceReauth: boolean = false) => {
       // Get current user ID - from settings or fallback to session (will work in preview)
       const userId = userSettings?.userId;
       if (!userId) {
@@ -87,7 +87,8 @@ export function GoogleSheetsConnect() {
       
       // Open Google OAuth authorization in popup
       // Pass userId as query parameter so popup can use it in callback
-      const authUrl = `${window.location.origin}/api/google-sheets/auth?uid=${encodeURIComponent(userId)}`;
+      // Pass forceReauth=true when switching accounts to force account selection
+      const authUrl = `${window.location.origin}/api/google-sheets/auth?uid=${encodeURIComponent(userId)}&forceReauth=${forceReauth}`;
       const authWindow = window.open(authUrl, 'GoogleAuth', 'width=600,height=800');
       
       if (!authWindow) {
@@ -551,8 +552,9 @@ export function GoogleSheetsConnect() {
               // First disconnect from current account
               disconnectMutation.mutate(undefined, {
                 onSuccess: () => {
-                  // Then open popup for new account authorization
-                  connectMutation.mutate();
+                  // Then open popup for new account authorization with forceReauth=true
+                  // This forces Google to show account selection/login screen
+                  connectMutation.mutate(true);
                 }
               });
             }}
