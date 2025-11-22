@@ -1786,21 +1786,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Google OAuth - Callback handler
   app.get("/api/google-sheets/callback", async (req, res) => {
     try {
-      const { code, error } = req.query;
+      const { code, error, state } = req.query;
       
-      console.log(`[OAuth] Callback received - code: ${!!code}, error: ${error}`);
+      console.log(`[OAuth] Callback received - code: ${!!code}, error: ${error}, state: ${state}`);
       
       if (error) {
-        return res.send(`<h1>Authorization Failed</h1><p>${error}</p>`);
+        return res.send(`<h1>Authorization Failed</h1><p>${error}</p><script>if(window.opener) window.opener.postMessage({type:'oauth-error',error:'${error}'},'*'); setTimeout(()=>window.close(),2000);</script>`);
       }
 
       if (!code || typeof code !== "string") {
         return res.status(400).send("Missing authorization code");
       }
 
+      // Extract userId from state parameter (passed during auth flow)
+      const userId = (typeof state === 'string' && state.startsWith('user_')) ? state : (req.session.userId || "demo-user");
+      console.log(`[OAuth] Using userId: ${userId}`);
+
       const { getTokensFromCode } = await import("./google-oauth");
       const tokens = await getTokensFromCode(code);
-      const userId = req.session.userId || "demo-user";
       
       await storage.updateOAuthTokens(userId, {
         access_token: tokens.access_token || "",
@@ -1808,12 +1811,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiry_date: tokens.expiry_date,
       });
 
+      console.log(`[OAuth] ✅ Tokens saved for user ${userId}`);
+
       res.send(
-        `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),2000);</script>`
+        `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>if(window.opener) window.opener.postMessage({type:'oauth-success'},'*'); setTimeout(()=>window.close(),1000);</script>`
       );
     } catch (error: any) {
       console.error(`[OAuth] Callback error:`, error.message);
-      res.status(500).send(`<h1>Error</h1><p>${error.message}</p>`);
+      res.status(500).send(`<h1>Error</h1><p>${error.message}</p><script>if(window.opener) window.opener.postMessage({type:'oauth-error',error:'${error.message}'},'*'); setTimeout(()=>window.close(),2000);</script>`);
     }
   });
 

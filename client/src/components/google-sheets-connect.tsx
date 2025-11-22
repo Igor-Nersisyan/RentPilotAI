@@ -83,54 +83,66 @@ export function GoogleSheetsConnect() {
       }
       
       return new Promise<any>((resolve, reject) => {
-        let attempts = 0;
-        const maxAttempts = 180; // 9 minutes - longer timeout for user to complete auth
+        let timeoutId: NodeJS.Timeout;
+        let checkAuthInterval: NodeJS.Timeout;
+        let messageHandler: (event: MessageEvent) => void;
         
-        const checkAuth = setInterval(async () => {
+        // Handle postMessage from OAuth callback
+        messageHandler = (event: MessageEvent) => {
+          if (event.data?.type === 'oauth-success') {
+            cleanup();
+            resolve({ connected: true });
+          } else if (event.data?.type === 'oauth-error') {
+            cleanup();
+            reject(new Error(event.data.error || 'OAuth error'));
+          }
+        };
+        
+        window.addEventListener('message', messageHandler);
+        
+        // Fallback: Check via polling
+        let attempts = 0;
+        const maxAttempts = 90; // 3 minutes
+        
+        checkAuthInterval = setInterval(async () => {
           attempts++;
           
           try {
             const response = await fetch(`/api/google-sheets/verify`, { method: 'POST' });
-            const data = await response.json();
-            
-            if (data.connected) {
-              clearInterval(checkAuth);
-              try {
-                authWindow.close();
-              } catch (e) {
-                // Window already closed
+            if (response.ok) {
+              const data = await response.json();
+              if (data.connected) {
+                cleanup();
+                resolve(data);
+                return;
               }
-              resolve(data);
-              return;
             }
           } catch (e) {
             // Continue checking
           }
           
-          // Check if window was closed by user
-          try {
-            if (authWindow.closed) {
-              clearInterval(checkAuth);
-              // Wait a bit longer to see if auth completed
-              if (attempts > 2) {
-                reject(new Error('Authorization cancelled'));
-              }
-              return;
-            }
-          } catch (e) {
-            // Can't access window
-          }
-          
           if (attempts >= maxAttempts) {
-            clearInterval(checkAuth);
-            try {
-              authWindow.close();
-            } catch (e) {
-              // Window already closed
-            }
+            cleanup();
             reject(new Error('Authorization timeout'));
           }
-        }, 2000); // Check every 2 seconds instead of 3
+        }, 1000); // Check every 1 second
+        
+        const cleanup = () => {
+          clearInterval(checkAuthInterval);
+          clearTimeout(timeoutId);
+          window.removeEventListener('message', messageHandler);
+          try {
+            authWindow?.close();
+          } catch (e) {
+            // Window already closed
+          }
+        };
+        
+        // Overall timeout
+        timeoutId = setTimeout(() => {
+          cleanup();
+          reject(new Error('Authorization timeout'));
+        }, 180000); // 3 minute overall timeout
       });
     },
     onSuccess: () => {
