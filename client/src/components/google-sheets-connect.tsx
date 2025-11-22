@@ -50,7 +50,9 @@ export function GoogleSheetsConnect() {
   const { data: userSettings, isLoading: isLoadingSettings, refetch: refetchUserSettings } = useQuery<UserSettingsDB>({
     queryKey: ["/api/user-settings"],
     queryFn: async () => {
-      const response = await fetch(`/api/user-settings`);
+      const response = await fetch(`/api/user-settings`, {
+        credentials: 'include'  // CRITICAL: Send cookies to maintain session across popup
+      });
       if (!response.ok) throw new Error("Failed to load settings");
       return response.json();
     },
@@ -60,7 +62,9 @@ export function GoogleSheetsConnect() {
   const { data: spreadsheets, isLoading: isLoadingSpreadsheets, error: spreadsheetsError } = useQuery<SpreadsheetInfo[]>({
     queryKey: ["/api/google-sheets/list"],
     queryFn: async () => {
-      const response = await fetch(`/api/google-sheets/list`);
+      const response = await fetch(`/api/google-sheets/list`, {
+        credentials: 'include'  // CRITICAL: Send cookies to maintain session
+      });
       if (!response.ok) {
         if (response.status === 401) return [];
         const errorData = await response.json().catch(() => ({ error: "Failed to load spreadsheets" }));
@@ -122,7 +126,10 @@ export function GoogleSheetsConnect() {
             }
             
             try {
-              const response = await fetch(`/api/google-sheets/verify`, { method: 'POST' });
+              const response = await fetch(`/api/google-sheets/verify`, { 
+                method: 'POST',
+                credentials: 'include'  // CRITICAL: Send cookies to maintain session
+              });
               if (response.ok) {
                 const data = await response.json();
                 if (data.connected) {
