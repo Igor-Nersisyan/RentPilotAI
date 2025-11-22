@@ -1826,29 +1826,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } else if (isPDF) {
         try {
-          const { fromBuffer } = await import('pdf2pic');
+          // Use pdfjs to extract first page as image
+          const pdfjs = await import('pdfjs-dist/legacy/build/pdf.js');
+          const pdf = pdfjs.getDocument(new Uint8Array(req.file.buffer));
+          const doc = await pdf.promise;
           
-          // Convert PDF buffer to image
-          const options = {
-            density: 100,
-            format: "png",
-            width: 600,
-            height: 800,
-          };
-          
-          const pageNumber = 1;
-          const converter = fromBuffer(req.file.buffer, options);
-          const result = await converter(pageNumber);
-          
-          if (result && Buffer.isBuffer(result)) {
-            const base64 = result.toString('base64');
-            return res.json({
-              type: "pdf-image",
-              fileSize: (req.file.size / 1024).toFixed(2),
-              image: `data:image/png;base64,${base64}`
-            });
-          } else if (result && result.toString) {
-            const base64 = Buffer.from(result.toString()).toString('base64');
+          if (doc.numPages > 0) {
+            const page = await doc.getPage(1);
+            const scale = 1.5;
+            const viewport = page.getViewport({ scale });
+            
+            // Use canvas for rendering
+            const canvas = await import('canvas');
+            const c = canvas.createCanvas(viewport.width, viewport.height);
+            const context = c.getContext('2d');
+            
+            const renderContext = {
+              canvasContext: context,
+              viewport: viewport
+            };
+            
+            await page.render(renderContext).promise;
+            const imageBuffer = c.toBuffer('image/png');
+            const base64 = imageBuffer.toString('base64');
+            
             return res.json({
               type: "pdf-image",
               fileSize: (req.file.size / 1024).toFixed(2),
@@ -1856,10 +1857,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
           }
         } catch (e: any) {
-          console.error("PDF conversion error:", e.message);
+          console.error("PDF rendering error:", e.message);
         }
         
-        // Fallback response if conversion fails
+        // Fallback response if rendering fails
         return res.json({
           type: "pdf",
           fileSize: (req.file.size / 1024).toFixed(2),
