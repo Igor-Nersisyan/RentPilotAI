@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { MapPin, AlertCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { MapPin, AlertCircle, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { Property } from "@shared/schema";
 
 interface GeocodedProperty extends Property {
@@ -18,6 +20,7 @@ export default function MapPage() {
   const mapInstanceRef = useRef<any>(null);
   const [isMapReady, setIsMapReady] = useState(false);
   const [geocodedProperties, setGeocodedProperties] = useState<GeocodedProperty[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
@@ -146,7 +149,17 @@ export default function MapPage() {
       mapInstanceRef.current = null;
     }
 
-    const validProperties = geocodedProperties.filter(p => p.lat && p.lon);
+    // Filter properties based on search term
+    let filteredProperties = geocodedProperties;
+    if (searchTerm.trim()) {
+      const lowerSearchTerm = searchTerm.toLowerCase();
+      filteredProperties = geocodedProperties.filter(p =>
+        p.address.toLowerCase().includes(lowerSearchTerm) ||
+        p.tenant.toLowerCase().includes(lowerSearchTerm)
+      );
+    }
+
+    const validProperties = filteredProperties.filter(p => p.lat && p.lon);
     if (validProperties.length === 0) return;
 
     const centerLat = validProperties.reduce((sum, p) => sum + (p.lat || 0), 0) / validProperties.length;
@@ -272,7 +285,7 @@ export default function MapPage() {
         mapInstanceRef.current = null;
       }
     };
-  }, [isMapReady, geocodedProperties]);
+  }, [isMapReady, geocodedProperties, searchTerm]);
 
   // Show loading while properties are being fetched or geocoded
   const isLoadingData = isLoading || (properties && properties.length > 0 && geocodedProperties.length === 0);
@@ -329,6 +342,14 @@ export default function MapPage() {
   const validCount = geocodedProperties.filter(p => p.lat && p.lon).length;
   const failedCount = geocodedProperties.filter(p => p.geocode_error).length;
 
+  // Filter count for display
+  const filteredCount = searchTerm.trim() 
+    ? geocodedProperties.filter(p => 
+        p.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.tenant.toLowerCase().includes(searchTerm.toLowerCase())
+      ).filter(p => p.lat && p.lon).length
+    : validCount;
+
   return (
     <div className="container mx-auto p-6 space-y-6" data-testid="map-page">
       <div>
@@ -338,10 +359,34 @@ export default function MapPage() {
         </h1>
         <p className="text-muted-foreground">
           {properties && properties.length > 0
-            ? `Отображено ${validCount} из ${properties.length} объектов`
+            ? searchTerm.trim()
+              ? `Найдено ${filteredCount} из ${validCount} объектов`
+              : `Отображено ${validCount} из ${properties.length} объектов`
             : "Нет объектов для отображения"}
           {failedCount > 0 && ` (${failedCount} не удалось определить)`}
         </p>
+      </div>
+
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+        <Input
+          placeholder="Поиск по адресу или арендатору..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="pl-10 pr-10"
+          data-testid="input-map-search"
+        />
+        {searchTerm && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8"
+            onClick={() => setSearchTerm("")}
+            data-testid="button-clear-map-search"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
       </div>
 
       {!properties || properties.length === 0 ? (
