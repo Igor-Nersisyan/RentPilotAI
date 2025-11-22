@@ -7,6 +7,10 @@ import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
 
+// CRITICAL: Trust reverse proxy (Replit production runs behind a proxy)
+// This allows express-session to properly set cookies and read X-Forwarded headers
+app.set('trust proxy', 1);
+
 declare module 'express-session' {
   interface SessionData {
     userId: string;
@@ -33,7 +37,9 @@ app.use(session({
   cookie: {
     secure: process.env.NODE_ENV === "production",
     httpOnly: true,
-    sameSite: "lax",  // Changed from "strict" to allow OAuth redirect flow with session cookies
+    // CRITICAL for production: sameSite: 'none' allows popup windows to receive cookies
+    // In preview (single domain): lax is fine. In production: none required for popup access
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
   },
 }));
