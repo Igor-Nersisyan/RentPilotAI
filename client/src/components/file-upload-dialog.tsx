@@ -25,6 +25,7 @@ interface PreviewData {
   fileSize?: string;
   content?: string;
   totalLines?: number;
+  numPages?: string;
 }
 
 function PreviewRenderer({ preview }: { preview: string }) {
@@ -49,30 +50,42 @@ function PreviewRenderer({ preview }: { preview: string }) {
     }
     
     if (data.type === "excel" && data.headers) {
+      // Show first N columns only to avoid horizontal scroll
+      const visibleCols = data.headers.slice(0, 4);
+      const hiddenCols = (data.colCount || 0) - visibleCols.length;
+      
       return (
-        <div className="p-4 overflow-auto max-h-[400px]">
+        <div className="p-3 overflow-auto max-h-[400px]">
           <div className="mb-2 text-xs font-semibold text-muted-foreground">
             {data.sheetName} • {data.rowCount} строк • {data.colCount} колонок
           </div>
-          <div className="overflow-x-auto">
-            <table className="text-xs border-collapse w-full">
+          <div className="overflow-x-auto border rounded">
+            <table className="text-[11px] border-collapse w-full">
               <thead>
                 <tr className="bg-muted">
-                  {data.headers.map((h) => (
-                    <th key={h} className="border border-border px-2 py-1 text-left font-semibold">
+                  {visibleCols.map((h) => (
+                    <th key={h} className="border-b border-r border-border px-1.5 py-1 text-left font-semibold whitespace-nowrap">
                       {h}
                     </th>
                   ))}
+                  {hiddenCols > 0 && (
+                    <th className="border-b border-border px-1.5 py-1 text-muted-foreground italic">
+                      +{hiddenCols} ещё
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {data.rows?.map((row, i) => (
                   <tr key={i} className="hover:bg-muted/50">
-                    {data.headers!.map((h) => (
-                      <td key={`${i}-${h}`} className="border border-border px-2 py-1 truncate max-w-[100px]">
+                    {visibleCols.map((h) => (
+                      <td key={`${i}-${h}`} className="border-b border-r border-border px-1.5 py-0.5 truncate max-w-[120px]">
                         {String(row[h] || "")}
                       </td>
                     ))}
+                    {hiddenCols > 0 && (
+                      <td className="border-b border-border px-1.5 py-0.5 text-muted-foreground text-center">···</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -107,13 +120,24 @@ function PreviewRenderer({ preview }: { preview: string }) {
     
     if (data.type === "pdf") {
       return (
-        <div className="flex flex-col items-center justify-center h-48 gap-3">
-          <FileText className="h-12 w-12 text-red-500" />
-          <div className="text-center">
-            <div className="font-semibold text-sm">PDF документ</div>
-            <div className="text-xs text-muted-foreground mt-1">{data.fileSize} КБ</div>
-            <div className="text-xs text-muted-foreground mt-2">Содержание будет извлечено при обработке</div>
+        <div className="p-4 max-h-[400px] overflow-auto">
+          <div className="mb-2 text-xs font-semibold text-muted-foreground">
+            PDF • {data.numPages} стр. • {data.fileSize} КБ
           </div>
+          {data.content && data.content !== "PDF документ пуст или защищён" && data.content !== "Не удалось извлечь текст из PDF" ? (
+            <div className="text-sm leading-relaxed font-serif text-foreground/90 whitespace-pre-wrap break-words">
+              {data.content}
+            </div>
+          ) : (
+            <div className="text-xs text-muted-foreground italic">
+              {data.content}
+            </div>
+          )}
+          {(data.totalLines || 0) > 20 && (
+            <div className="mt-2 text-xs text-muted-foreground">
+              ... и ещё {(data.totalLines || 0) - 20} строк
+            </div>
+          )}
         </div>
       );
     }

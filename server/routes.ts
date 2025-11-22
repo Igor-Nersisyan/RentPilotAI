@@ -1825,10 +1825,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalLines: text.split('\n').length
         });
       } else if (isPDF) {
-        return res.json({
-          type: "pdf",
-          fileSize: (req.file.size / 1024).toFixed(2)
-        });
+        try {
+          const pdfParse = await import('pdf-parse');
+          const pdf = pdfParse.default || pdfParse;
+          const pdfData = await pdf(req.file.buffer);
+          const text = pdfData.text || "";
+          
+          if (!text.trim()) {
+            return res.json({
+              type: "pdf",
+              fileSize: (req.file.size / 1024).toFixed(2),
+              content: "PDF документ пуст или защищён"
+            });
+          }
+          
+          const lines = text.split('\n').slice(0, 20);
+          return res.json({
+            type: "pdf",
+            fileSize: (req.file.size / 1024).toFixed(2),
+            content: lines.join('\n'),
+            totalLines: text.split('\n').length,
+            numPages: pdfData.numpages || "?"
+          });
+        } catch (pdfError: any) {
+          console.error("PDF parse error:", pdfError);
+          return res.json({
+            type: "pdf",
+            fileSize: (req.file.size / 1024).toFixed(2),
+            content: "Не удалось извлечь текст из PDF"
+          });
+        }
       } else {
         return res.status(400).json({ error: "Unsupported file type" });
       }
