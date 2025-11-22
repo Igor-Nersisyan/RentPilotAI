@@ -969,7 +969,19 @@ export default function PropertiesPage() {
                       {customFields.map((field: CustomField) => {
                         const value = property.customFields?.[field.name];
                         const isMoneyField = field.type === "money";
-                        const displayValue = isMoneyField && value ? formatCurrency(parseFloat(value)) : value || "—";
+                        const isDateField = field.type === "date";
+                        let displayValue = "—";
+                        
+                        if (value) {
+                          if (isMoneyField) {
+                            displayValue = formatCurrency(parseFloat(value));
+                          } else if (isDateField) {
+                            displayValue = formatDate(value);
+                          } else {
+                            displayValue = value;
+                          }
+                        }
+                        
                         return (
                           <TableCell key={field.name} data-testid={`cell-custom-${field.name}-${property.id}`} className={isMoneyField ? "text-right" : ""}>
                             {displayValue}
