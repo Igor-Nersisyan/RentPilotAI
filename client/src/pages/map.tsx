@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MapPin, AlertCircle, X } from "lucide-react";
 import type { Property } from "@shared/schema";
+import { PropertyDialog } from "@/components/property-dialog";
 
 interface GeocodedProperty extends Property {
   lat?: number;
@@ -335,9 +336,27 @@ export default function MapPage() {
         popupContent += `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd;"><strong>Примечания:</strong> ${property.notes}</div>`;
       }
 
-      popupContent += `</div>`;
+      popupContent += `
+        <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #ddd; display: flex; gap: 8px;">
+          <button id="edit-property-${property.id}" style="flex: 1; padding: 6px 12px; background-color: #1a7f1f; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500;">
+            Редактировать
+          </button>
+        </div>
+      </div>`;
       
       marker.bindPopup(popupContent);
+      
+      // Add edit button click handler
+      marker.on('popupopen', () => {
+        const editBtn = document.getElementById(`edit-property-${property.id}`);
+        if (editBtn) {
+          editBtn.addEventListener('click', () => {
+            setEditingProperty(property);
+            setShowEditDialog(true);
+          });
+        }
+      });
+      
       markerClusterGroup.addLayer(marker);
     });
 
@@ -588,6 +607,14 @@ export default function MapPage() {
             </ul>
           </AlertDescription>
         </Alert>
+      )}
+
+      {editingProperty && (
+        <PropertyDialog
+          open={showEditDialog}
+          onOpenChange={setShowEditDialog}
+          property={editingProperty}
+        />
       )}
     </div>
   );
