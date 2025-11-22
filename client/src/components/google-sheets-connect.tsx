@@ -38,7 +38,6 @@ export function GoogleSheetsConnect() {
   const [selectedSpreadsheetId, setSelectedSpreadsheetId] = useState<string>("");
   const [isMappingDialogOpen, setIsMappingDialogOpen] = useState(false);
   const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
-  const [isReconnectDialogOpen, setIsReconnectDialogOpen] = useState(false);
   const [isUserDisconnected, setIsUserDisconnected] = useState(false);
 
   // Check localStorage on mount to see if user manually disconnected
@@ -475,28 +474,16 @@ export function GoogleSheetsConnect() {
                 </Button>
               </div>
 
-              <div className="space-y-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => setIsDisconnectDialogOpen(true)}
-                  disabled={disconnectMutation.isPending}
-                  data-testid="button-disconnect-oauth"
-                >
-                  Отключиться
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full text-muted-foreground"
-                  onClick={() => setIsReconnectDialogOpen(true)}
-                  data-testid="button-reconnect-oauth"
-                >
-                  Войти с другим аккаунтом
-                </Button>
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => setIsDisconnectDialogOpen(true)}
+                disabled={disconnectMutation.isPending}
+                data-testid="button-disconnect-oauth"
+              >
+                Отключиться
+              </Button>
             </div>
           </div>
         )}
@@ -535,27 +522,6 @@ export function GoogleSheetsConnect() {
       </AlertDialogContent>
     </AlertDialog>
 
-    <AlertDialog open={isReconnectDialogOpen} onOpenChange={setIsReconnectDialogOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Войти с другим аккаунтом?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Текущее подключение будет отменено и потребуется авторизация с другим Google аккаунтом.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Отмена</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              const mainWindowUserId = userSettings?.userId || "demo-user";
-              window.location.href = `/api/google-sheets/auth?mainUserId=${encodeURIComponent(mainWindowUserId)}`;
-            }}
-          >
-            Продолжить
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   </>
   );
 }
