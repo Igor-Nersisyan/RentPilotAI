@@ -1,39 +1,15 @@
-# Design Guidelines: Honey-Toned Color Scheme
+# Design Guidelines: AI Property Management Dashboard
 
 ## Design Approach
 
-**Color Palette:** Warm honey and amber tones for a natural, inviting aesthetic
-**Justification:** This warm, honey-inspired color scheme creates a comfortable and approachable interface while maintaining professional clarity and excellent readability.
+**Selected Approach:** Design System - Material Design 3 / Modern SaaS Dashboard
+**Justification:** This is a data-dense productivity application where efficiency, clarity, and information hierarchy are paramount. Drawing inspiration from Linear, Notion, and modern property management tools like Buildium for clean, professional interfaces optimized for daily business use.
 
 **Core Principles:**
-- Warm, natural color palette inspired by honey and amber
-- Clear contrast between background, text, and interactive elements
-- Professional yet inviting aesthetic
-- Excellent accessibility with high contrast ratios
-
----
-
-## Color Palette
-
-### Light Mode
-- **Background:** Warm creamy ivory (#F5F1ED) - hue 35, saturation 30%, lightness 96%
-- **Text/Foreground:** Dark chocolate brown (#4A2C1A) - hue 25, saturation 50%, lightness 22%
-- **Buttons & Accents:** Vibrant amber-orange (#E69B3F) - hue 38, saturation 85%, lightness 55%
-- **Hover State:** Darker amber (#D17F25) - hue 38, saturation 85%, lightness 45%
-- **Cards:** Very light cream (#FEFCF9) - hue 35, saturation 20%, lightness 98%
-- **Borders:** Soft warm gray (#DFCFC0) - hue 35, saturation 25%, lightness 88%
-
-### Dark Mode
-- **Background:** Deep warm brown (#2B1F15) - hue 25, saturation 40%, lightness 8%
-- **Text/Foreground:** Light cream (#E8D5C4) - hue 35, saturation 30%, lightness 92%
-- **Buttons & Accents:** Amber-orange (#E69B3F) - hue 38, saturation 85%, lightness 55%
-- **Cards:** Dark warm brown (#3A2A1F) - hue 25, saturation 35%, lightness 12%
-
-### Contrast & Accessibility
-- **Text contrast ratio (light mode):** 12.5:1 (dark chocolate on cream background) ✓
-- **Button contrast ratio:** 4.5:1+ (white text on amber button) ✓
-- **Border contrast ratio:** 4.2:1 (borders visible against backgrounds) ✓
-- All hover states maintain minimum 4.5:1 contrast ratio for accessibility
+- Information clarity over decoration
+- Scannable data hierarchies
+- Efficient workflows with minimal clicks
+- Professional business aesthetic
 
 ---
 
