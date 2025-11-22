@@ -1827,7 +1827,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else if (isPDF) {
         try {
           const pdfParse = await import('pdf-parse');
-          const pdf = pdfParse.default || pdfParse;
+          const pdf = pdfParse.default;
           const pdfData = await pdf(req.file.buffer);
           const text = pdfData.text || "";
           
@@ -1835,24 +1835,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return res.json({
               type: "pdf",
               fileSize: (req.file.size / 1024).toFixed(2),
-              content: "PDF документ пуст или защищён"
+              content: "PDF документ пуст или защищён",
+              numPages: pdfData.numpages || "?"
             });
           }
           
-          const lines = text.split('\n').slice(0, 20);
+          const lines = text.split('\n').filter(l => l.trim()).slice(0, 20);
           return res.json({
             type: "pdf",
             fileSize: (req.file.size / 1024).toFixed(2),
             content: lines.join('\n'),
-            totalLines: text.split('\n').length,
+            totalLines: text.split('\n').filter(l => l.trim()).length,
             numPages: pdfData.numpages || "?"
           });
         } catch (pdfError: any) {
-          console.error("PDF parse error:", pdfError);
+          console.error("PDF parse error:", pdfError.message);
           return res.json({
             type: "pdf",
             fileSize: (req.file.size / 1024).toFixed(2),
-            content: "Не удалось извлечь текст из PDF"
+            content: "Не удалось извлечь текст из PDF",
+            numPages: "?"
           });
         }
       } else {
