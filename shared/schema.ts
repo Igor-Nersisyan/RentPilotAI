@@ -4,7 +4,7 @@ import { pgTable, text, jsonb, timestamp } from "drizzle-orm/pg-core";
 // Custom field definition
 export const customFieldSchema = z.object({
   name: z.string(), // e.g., "Количество жильцов"
-  type: z.enum(["text", "number", "date"]),
+  type: z.enum(["text", "number", "date", "money"]),
 });
 
 export type CustomField = z.infer<typeof customFieldSchema>;

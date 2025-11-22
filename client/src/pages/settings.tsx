@@ -500,9 +500,22 @@ export default function Settings() {
                       setColumnVisibility(newVisible);
                       setEditDialogOpen(false);
                       
+                      // Show appropriate message based on what changed
+                      const nameChanged = editingColumnName !== columnEditName;
+                      const typeChanged = customFields.find((f: any) => f.name === editingColumnName)?.type !== columnEditFormat;
+                      
+                      let message = "Колонка обновлена";
+                      if (nameChanged && typeChanged) {
+                        message = `Колонка переименована на "${columnEditName}" и изменен формат`;
+                      } else if (nameChanged) {
+                        message = `Колонка переименована на "${columnEditName}"`;
+                      } else if (typeChanged) {
+                        message = "Формат колонки обновлен";
+                      }
+                      
                       toast({
                         title: "Колонка обновлена",
-                        description: `Колонка переименована на "${columnEditName}"`,
+                        description: message,
                       });
                       
                       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });

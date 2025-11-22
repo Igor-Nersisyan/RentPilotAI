@@ -2056,9 +2056,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             settings.spreadsheetId,
             settings.fieldMapping
           );
+          
+          // Merge with stored field types mapping
+          const fieldTypesMapping = settings.fieldTypesMapping || {};
+          const customFieldsWithTypes = customFields.map(field => ({
+            ...field,
+            type: fieldTypesMapping[field.name] || field.type, // Use stored type or default
+          }));
+          
           // Return settings with custom fields from Google Sheet
           res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-          return res.json({ ...settings, customFields });
+          return res.json({ ...settings, customFields: customFieldsWithTypes });
         } catch (error: any) {
           console.warn("[UserSettings] Error fetching custom fields from sheet:", error.message);
           // Fall back to returning settings without custom fields
@@ -2388,6 +2396,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const removedFields = currentCustomFields.filter(
         field => !customFields.some(cf => cf.name === field.name)
       );
+      
+      // Store field types mapping in settings for later retrieval
+      const fieldTypesMapping: Record<string, string> = {};
+      for (const field of customFields) {
+        fieldTypesMapping[field.name] = field.type;
+      }
 
       // Add new columns to Google Sheets
       const { addColumnToSheet, deleteColumnFromSheet } = await import("./google-oauth");
@@ -2436,7 +2450,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
       // NOTE: Don't store customFields in DB anymore - they are now fetched from Google Sheet
-      // await storage.updateCustomFields(userId, customFields); // REMOVED
+      // But store field types mapping for display purposes
+      if (Object.keys(fieldTypesMapping).length > 0) {
+        await storage.updateUserSettings(userId, { // Use `storage` alias
+          fieldTypesMapping: fieldTypesMapping,
+        });
+      }
 
       res.json({ success: true, customFields });
     } catch (error: any) {
