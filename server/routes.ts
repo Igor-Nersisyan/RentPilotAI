@@ -1826,29 +1826,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } else if (isPDF) {
         try {
-          const pdf2pic = await import('pdf2pic');
-          const convert = pdf2pic.default || pdf2pic.fromBuffer;
+          const { fromBuffer } = await import('pdf2pic');
           
-          if (typeof convert === 'function') {
-            const result = await convert({
-              density: 100,
-              format: "png",
-              width: 600,
-              height: 800,
-              page: 1
-            })(req.file.buffer);
-            
-            if (result) {
-              const base64 = Buffer.from(result).toString('base64');
-              return res.json({
-                type: "pdf-image",
-                fileSize: (req.file.size / 1024).toFixed(2),
-                image: `data:image/png;base64,${base64}`
-              });
-            }
+          // Convert PDF buffer to image
+          const options = {
+            density: 100,
+            format: "png",
+            width: 600,
+            height: 800,
+          };
+          
+          const pageNumber = 1;
+          const converter = fromBuffer(req.file.buffer, options);
+          const result = await converter(pageNumber);
+          
+          if (result && Buffer.isBuffer(result)) {
+            const base64 = result.toString('base64');
+            return res.json({
+              type: "pdf-image",
+              fileSize: (req.file.size / 1024).toFixed(2),
+              image: `data:image/png;base64,${base64}`
+            });
+          } else if (result && result.toString) {
+            const base64 = Buffer.from(result.toString()).toString('base64');
+            return res.json({
+              type: "pdf-image",
+              fileSize: (req.file.size / 1024).toFixed(2),
+              image: `data:image/png;base64,${base64}`
+            });
           }
-        } catch (e) {
-          console.error("PDF conversion error:", e);
+        } catch (e: any) {
+          console.error("PDF conversion error:", e.message);
         }
         
         // Fallback response if conversion fails
