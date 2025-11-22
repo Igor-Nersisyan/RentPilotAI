@@ -178,20 +178,19 @@ export function GoogleSheetsConnect() {
       localStorage.removeItem("gs_user_disconnected");
       setIsUserDisconnected(false);
       
-      toast({
-        title: "Google Sheets подключен",
-        description: "Загрузка данных...",
-      });
-      
       // Refetch user settings and spreadsheets
       queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
       
-      // Reload page after 1 second to ensure all data is fresh
-      // This is necessary when switching between different Google accounts
       setTimeout(() => {
-        window.location.reload();
-      }, 1000);
+        refetchUserSettings();
+        queryClient.refetchQueries({ queryKey: ["/api/google-sheets/list"] });
+      }, 200);
+      
+      toast({
+        title: "Google Sheets подключен",
+        description: "Теперь выберите таблицу для работы",
+      });
     },
     onError: (error: any) => {
       toast({
