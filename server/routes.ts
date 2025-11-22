@@ -1789,21 +1789,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google-sheets/callback", async (req, res) => {
     try {
       const { code, error, state } = req.query;
+      const callbackTime = new Date().toISOString();
       
-      console.log(`[OAuth] Callback received - code: ${!!code}, error: ${error}, state: ${state}`);
+      console.log(`[OAuth] CALLBACK: Received at ${callbackTime}`);
+      console.log(`[OAuth] CALLBACK: code=${!!code}, error=${error}, state=${state}`);
       
       if (error) {
+        console.log(`[OAuth] CALLBACK: Error returned by Google: ${error}`);
         return res.send(`<h1>Authorization Failed</h1><p>${error}</p>`);
       }
 
       if (!code || typeof code !== "string") {
+        console.log(`[OAuth] CALLBACK: Missing or invalid code`);
         return res.status(400).send("Missing authorization code");
       }
 
       // Extract userId from state parameter (passed during auth flow)
       // State contains the userId that was passed to getAuthUrl()
       const userId = (typeof state === 'string' && state.startsWith('user_')) ? state : "demo-user";
-      console.log(`[OAuth] Callback - Using userId from state: ${userId}`);
+      console.log(`[OAuth] CALLBACK: Using userId from state: ${userId}`);
+
+      // Check if tokens exist before updating
+      const settingsBefore = await storage.getUserSettings(userId);
+      console.log(`[OAuth] CALLBACK: Tokens BEFORE update:`, settingsBefore?.oauthTokens ? "EXISTS" : "NONE");
 
       const { getTokensFromCode } = await import("./google-oauth");
       const tokens = await getTokensFromCode(code);
@@ -1814,13 +1822,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiry_date: tokens.expiry_date,
       });
 
-      console.log(`[OAuth] ✅ Tokens saved for user ${userId}`);
+      const settingsAfter = await storage.getUserSettings(userId);
+      console.log(`[OAuth] CALLBACK: Tokens AFTER update:`, settingsAfter?.oauthTokens ? "EXISTS" : "NONE");
+      console.log(`[OAuth] ✅ CALLBACK: Tokens saved for user ${userId} at ${callbackTime}`);
 
       res.send(
         `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),800);</script>`
       );
     } catch (error: any) {
-      console.error(`[OAuth] Callback error:`, error.message);
+      console.error(`[OAuth] CALLBACK ERROR:`, error.message);
       res.status(500).send(`<h1>Error</h1><p>${error.message}</p><script>setTimeout(()=>window.close(),2000);</script>`);
     }
   });
@@ -1832,6 +1842,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userSettings = await storage.getOrCreateUserSettings(userId);
 
       const isConnected = !!userSettings.oauthTokens?.access_token;
+      console.log(`[OAuth] VERIFY: userId=${userId}, hasTokens=${isConnected}, tokenObj=${userSettings.oauthTokens ? "EXISTS" : "NULL"}`);
 
       if (isConnected) {
         res.json({ connected: true, message: "Successfully authorized" });
@@ -2196,18 +2207,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/google-sheets/disconnect", async (req, res) => {
     try {
       const userId = req.session.userId || "demo-user";
+      console.log(`[OAuth] DISCONNECT: Starting for user ${userId}`);
       
-      // Clear OAuth tokens AND spreadsheet data completely
+      // Clear OAuth tokens AND spreadsheet data completely using NULL (not undefined)
       const settings = await storage.updateUserSettings(userId, {
-        oauthTokens: undefined,
-        spreadsheetId: undefined,
-        spreadsheetName: undefined,
-        fieldMapping: undefined,
+        oauthTokens: null,
+        spreadsheetId: null,
+        spreadsheetName: null,
+        fieldMapping: null,
       });
 
+      console.log(`[OAuth] DISCONNECT: Tokens cleared to null for user ${userId}`);
+      console.log(`[OAuth] DISCONNECT: Tokens after update:`, settings.oauthTokens);
+      
       res.json({ success: true, message: "Отключено от Google Sheets" });
     } catch (error: any) {
-      console.error("Error disconnecting from Google Sheets:", error);
+      console.error("[OAuth] DISCONNECT ERROR:", error);
       res.status(500).json({ error: error.message || "Failed to disconnect" });
     }
   });
