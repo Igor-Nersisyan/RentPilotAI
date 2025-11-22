@@ -153,8 +153,8 @@ export default function Settings() {
       <Card className="hover-elevate transition-all-smooth">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100 dark:bg-green-950">
-              <DollarSign className="h-5 w-5 text-green-600 dark:text-green-400" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15">
+              <DollarSign className="h-5 w-5 text-primary" />
             </div>
             <div>
               <CardTitle>Отображение</CardTitle>
@@ -558,7 +558,7 @@ export default function Settings() {
       <div className="flex justify-end">
         <Button
           size="lg"
-          className="gap-2 bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-700 text-white"
+          className="gap-2 bg-primary hover:bg-primary/90 dark:bg-green-600 dark:hover:bg-green-700 text-white"
           onClick={() => saveSettingsMutation.mutate()}
           disabled={saveSettingsMutation.isPending}
           data-testid="button-save-settings"

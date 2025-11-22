@@ -45,14 +45,14 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="border-b border-sidebar-border bg-green-50 dark:bg-green-950/20 p-6">
+      <SidebarHeader className="border-b border-sidebar-border bg-sidebar p-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-600 shadow-md hover-elevate transition-all-smooth">
-            <Building2 className="h-6 w-6 text-white" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary shadow-md hover-elevate transition-all-smooth">
+            <Building2 className="h-6 w-6 text-primary-foreground" />
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-sm font-bold text-sidebar-foreground tracking-tight">Управление<br/>недвижимостью</h2>
-            <p className="text-xs text-green-600 dark:text-green-400 font-medium mt-0.5">Умный помощник</p>
+            <p className="text-xs text-primary font-medium mt-0.5">Умный помощник</p>
           </div>
         </div>
       </SidebarHeader>

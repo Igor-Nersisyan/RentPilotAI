@@ -556,7 +556,7 @@ export default function PropertiesPage() {
             </p>
             {properties && (
               <div className="flex gap-4 mt-2 text-sm">
-                <span className="text-green-600 dark:text-green-400">✓ Оплачено: {properties.filter(p => p.paymentStatus === "paid").length}</span>
+                <span className="text-primary">✓ Оплачено: {properties.filter(p => p.paymentStatus === "paid").length}</span>
                 <span className="text-amber-600 dark:text-amber-400">⏱ Ожидание: {properties.filter(p => p.paymentStatus === "pending").length}</span>
                 <span className="text-red-600 dark:text-red-400">⚠ Просрочено: {properties.filter(p => p.paymentStatus === "overdue").length}</span>
               </div>
@@ -668,7 +668,7 @@ export default function PropertiesPage() {
               size="sm"
               onClick={() => setStatusFilter("paid")}
               data-testid="button-filter-paid"
-              className={statusFilter === "paid" ? "bg-green-600 hover:bg-green-700" : ""}
+              className={statusFilter === "paid" ? "bg-primary hover:bg-primary/90" : ""}
             >
               Оплачено ({properties?.filter(p => p.paymentStatus === "paid").length ?? 0})
             </Button>
@@ -724,7 +724,7 @@ export default function PropertiesPage() {
                 }
               }}
               size="sm"
-              className="bg-green-600 hover:bg-green-700 whitespace-nowrap"
+              className="bg-primary hover:bg-primary/90 whitespace-nowrap"
               data-testid="button-mark-all-paid"
               title="Ctrl+M"
             >
@@ -884,7 +884,7 @@ export default function PropertiesPage() {
                       data-testid={`row-property-${property.id}`}
                       className={`hover-elevate ${
                         selectedIds.has(property.id) 
-                          ? "bg-green-100 dark:bg-green-950"
+                          ? "bg-primary/15"
                           : actualStatus === "overdue" 
                           ? "bg-red-50 dark:bg-red-950" 
                           : actualStatus === "pending" && getDaysUntilDue(property.paymentDueDate) <= 7 && getDaysUntilDue(property.paymentDueDate) > 0
@@ -913,7 +913,7 @@ export default function PropertiesPage() {
                       </TableCell>
                       {columnVisibility.address && (
                         <TableCell 
-                          className="font-medium cursor-pointer hover:text-green-600 dark:hover:text-green-400 hover:underline" 
+                          className="font-medium cursor-pointer hover:text-primary hover:underline" 
                           data-testid={`cell-address-${property.id}`}
                           onClick={() => {
                             setDetailedProperty(property);
@@ -1020,7 +1020,7 @@ export default function PropertiesPage() {
                                 });
                               }
                             }}
-                            className="text-green-600 hover:text-green-700 hover:bg-green-100 dark:hover:bg-green-950"
+                            className="text-primary hover:text-primary hover:bg-primary/10"
                             data-testid={`button-mark-paid-${property.id}`}
                             title="Последний платёж - сегодня, дата платежа - через месяц"
                           >

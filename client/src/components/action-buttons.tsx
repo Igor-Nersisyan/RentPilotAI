@@ -15,7 +15,7 @@ export function ActionButtons() {
       <div className="flex flex-wrap items-center justify-center gap-4">
         <Button
           size="lg"
-          className="gap-2 bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-700 text-white shadow-lg transition-all-smooth hover:shadow-xl hover-elevate"
+          className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg transition-all-smooth hover:shadow-xl hover-elevate"
           onClick={() => setUploadDialogOpen(true)}
           data-testid="button-upload-file"
         >

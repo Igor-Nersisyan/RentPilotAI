@@ -203,8 +203,8 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             {/* Основная информация */}
-            <div className="space-y-4 p-4 bg-gradient-to-br from-green-50 to-transparent dark:from-green-950/20 rounded-lg border border-green-200 dark:border-green-800/30">
-              <h3 className="text-sm font-semibold text-green-700 dark:text-green-300 flex items-center gap-2">
+            <div className="space-y-4 p-4 bg-primary/10 rounded-lg border border-primary/20">
+              <h3 className="text-sm font-semibold text-primary flex items-center gap-2">
                 <MapPin className="w-4 h-4" /> Основная информация
               </h3>
               

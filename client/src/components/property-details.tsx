@@ -29,8 +29,8 @@ export function PropertyDetails({ property, open, onOpenChange, currency = "RUB"
   const rentConverted = convertCurrency(property.rentAmount, "RUB", currency);
 
   const statusConfig = {
-    paid: { label: "Оплачено", icon: Check, color: "bg-green-100 dark:bg-green-950" },
-    pending: { label: "Ожидание платежа", icon: Clock, color: "bg-amber-100 dark:bg-amber-950" },
+    paid: { label: "Оплачено", icon: Check, color: "bg-primary/15" },
+    pending: { label: "Ожидание платежа", icon: Clock, color: "bg-yellow-100 dark:bg-yellow-950" },
     overdue: { label: "Просрочено", icon: AlertCircle, color: "bg-red-100 dark:bg-red-950" },
   };
 

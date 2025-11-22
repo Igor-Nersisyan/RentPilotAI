@@ -349,7 +349,7 @@ export function GoogleSheetsConnect() {
             {hasSpreadsheet && (
               <div className="p-4 border rounded-md bg-muted/50">
                 <div className="flex items-start space-x-3">
-                  <CheckCircle2 className="w-5 h-5 text-green-600 mt-0.5" />
+                  <CheckCircle2 className="w-5 h-5 text-primary mt-0.5" />
                   <div className="text-sm">
                     <p className="font-medium">Текущая таблица</p>
                     <p className="text-muted-foreground mt-1">

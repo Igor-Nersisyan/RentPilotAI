@@ -133,8 +133,8 @@ export default function AnalyticsPage() {
         <Card data-testid="card-paid-count" className="hover-elevate transition-all-smooth">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Оплачено</CardTitle>
-            <div className="bg-green-100 dark:bg-green-950 p-2 rounded-lg">
-              <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
+            <div className="bg-primary/15 p-2 rounded-lg">
+              <CheckCircle className="h-5 w-5 text-primary" />
             </div>
           </CardHeader>
           <CardContent>
@@ -150,8 +150,8 @@ export default function AnalyticsPage() {
         <Card data-testid="card-pending-count" className="hover-elevate transition-all-smooth">
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Ожидается</CardTitle>
-            <div className="bg-green-100 dark:bg-green-950 p-2 rounded-lg">
-              <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400" />
+            <div className="bg-primary/15 p-2 rounded-lg">
+              <TrendingUp className="h-5 w-5 text-primary" />
             </div>
           </CardHeader>
           <CardContent>
