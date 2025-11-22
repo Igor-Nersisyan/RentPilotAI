@@ -22,6 +22,8 @@ export default function MapPage() {
   const [geocodedProperties, setGeocodedProperties] = useState<GeocodedProperty[]>([]);
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "pending" | "overdue">("all");
+  const [editingProperty, setEditingProperty] = useState<Property | null>(null);
+  const [showEditDialog, setShowEditDialog] = useState(false);
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
     queryKey: ["/api/properties"],
@@ -41,6 +43,16 @@ export default function MapPage() {
       return matchesSearch && matchesStatus;
     });
   }, [geocodedProperties, searchText, statusFilter]);
+
+  // Calculate statistics for filtered properties
+  const statistics = useMemo(() => {
+    return {
+      total: filteredProperties.length,
+      paid: filteredProperties.filter(p => p.paymentStatus === "paid").length,
+      pending: filteredProperties.filter(p => p.paymentStatus === "pending").length,
+      overdue: filteredProperties.filter(p => p.paymentStatus === "overdue").length,
+    };
+  }, [filteredProperties]);
 
   // Get marker color based on payment status
   const getMarkerColor = (status: string): string => {
@@ -195,27 +207,42 @@ export default function MapPage() {
       maxZoom: 19,
     }).addTo(map);
 
-    // Create marker cluster group
+    // Create marker cluster group with color coding by status
     const markerClusterGroup = L.markerClusterGroup({
       maxClusterRadius: 80,
       disableClusteringAtZoom: 16,
       iconCreateFunction: function(cluster: any) {
         const count = cluster.getChildCount();
-        let size, color;
-        if (count < 5) {
-          size = 'small';
-          color = '#3b82f6';
-        } else if (count < 15) {
-          size = 'medium';
-          color = '#0ea5e9';
-        } else {
-          size = 'large';
-          color = '#0284c7';
+        const childMarkers = cluster.getAllChildMarkers();
+        
+        // Count statuses in cluster
+        const statusCounts = {
+          paid: 0,
+          overdue: 0,
+          pending: 0,
+        };
+        
+        childMarkers.forEach((marker: any) => {
+          const props = (marker as any).properties;
+          if (props && props.paymentStatus) {
+            statusCounts[props.paymentStatus as keyof typeof statusCounts]++;
+          }
+        });
+        
+        // Determine cluster color based on dominant status
+        let color = '#3b82f6'; // default blue
+        if (statusCounts.overdue > statusCounts.paid && statusCounts.overdue > statusCounts.pending) {
+          color = '#ef4444'; // red for overdue
+        } else if (statusCounts.pending > statusCounts.paid) {
+          color = '#eab308'; // yellow for pending
+        } else if (statusCounts.paid > 0) {
+          color = '#22c55e'; // green for paid
         }
+        
         return new (L as any).DivIcon({
-          html: `<div style="background-color: ${color}; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">${count}</div>`,
+          html: `<div style="background-color: ${color}; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); border: 2px solid white;">${count}</div>`,
           className: 'marker-cluster',
-          iconSize: [40, 40]
+          iconSize: [44, 44]
         });
       }
     });
@@ -248,6 +275,7 @@ export default function MapPage() {
       const color = getMarkerColor(property.paymentStatus);
       const icon = createColoredMarkerIcon(color);
       const marker = L.marker([property.lat!, property.lon!], { icon });
+      (marker as any).properties = property;
       
       const paymentStatusText = 
         property.paymentStatus === "paid" ? "Оплачено" :
@@ -392,6 +420,44 @@ export default function MapPage() {
           {failedCount > 0 && ` (${failedCount} не удалось определить)`}
         </p>
       </div>
+
+      {/* Statistics Panel */}
+      {properties && properties.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center">
+                <p className="text-2xl font-bold text-primary">{statistics.total}</p>
+                <p className="text-sm text-muted-foreground mt-1">Всего объектов</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center">
+                <p className="text-2xl font-bold text-green-600">{statistics.paid}</p>
+                <p className="text-sm text-muted-foreground mt-1">Оплачено</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center">
+                <p className="text-2xl font-bold text-yellow-500">{statistics.pending}</p>
+                <p className="text-sm text-muted-foreground mt-1">Ожидает</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="pt-6">
+              <div className="text-center">
+                <p className="text-2xl font-bold text-red-600">{statistics.overdue}</p>
+                <p className="text-sm text-muted-foreground mt-1">Просрочка</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Filter and Search Controls */}
       {properties && properties.length > 0 && (
