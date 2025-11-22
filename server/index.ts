@@ -14,6 +14,7 @@ app.set('trust proxy', 1);
 declare module 'express-session' {
   interface SessionData {
     userId: string;
+    browserId?: string;
   }
 }
 
@@ -47,8 +48,18 @@ app.use(session({
 // Initialize userId for each new session
 app.use((req, res, next) => {
   if (!req.session.userId) {
-    req.session.userId = `user_${nanoid()}`;
-    console.log(`[Session] New session created: ${req.session.userId}`);
+    // Try to recover userId from query parameter (used by recovery links)
+    const browserId = req.query.bid as string;
+    if (browserId && typeof browserId === 'string') {
+      req.session.browserId = browserId;
+      req.session.userId = `user_${browserId}`;
+    } else {
+      // Generate new browser and user IDs
+      const newBrowserId = nanoid();
+      req.session.browserId = newBrowserId;
+      req.session.userId = `user_${newBrowserId}`;
+    }
+    console.log(`[Session] New session created: ${req.session.userId} (browserId: ${req.session.browserId})`);
     req.session.save((err) => {
       if (err) console.error("[Session] Error saving session:", err);
     });

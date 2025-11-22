@@ -13,6 +13,7 @@ import AnalyticsPage from "@/pages/analytics";
 import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 import { useEffect } from "react";
+import { syncBrowserIdWithServer } from "@/lib/browser-id";
 
 function Router() {
   return (
@@ -28,9 +29,13 @@ function Router() {
 }
 
 function AppContent() {
-  // Clear cache on mount to ensure fresh data for new sessions (e.g., incognito mode)
+  // Sync browser ID with server on mount to recover sessions, then clear cache to force refetch
   useEffect(() => {
-    queryClient.clear();
+    (async () => {
+      await syncBrowserIdWithServer();
+      // Clear cache AFTER sync completes so queries use the correct userId
+      queryClient.clear();
+    })();
   }, []);
 
   const style = {

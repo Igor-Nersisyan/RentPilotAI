@@ -2018,6 +2018,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Sync browser ID with server - allows recovery of sessions after browser close
+  app.post("/api/sync-browser-id", async (req, res) => {
+    try {
+      const { browserId } = req.body;
+      
+      if (!browserId || typeof browserId !== "string") {
+        return res.status(400).json({ error: "Invalid browserId" });
+      }
+
+      const expectedUserId = `user_${browserId}`;
+      
+      // If the current session userId doesn't match the expected one, update it
+      if (req.session.userId !== expectedUserId) {
+        console.log(`[BrowserID] Recovering session for browserId: ${browserId} (old: ${req.session.userId}, new: ${expectedUserId})`);
+        req.session.userId = expectedUserId;
+        req.session.browserId = browserId;
+        
+        req.session.save((err) => {
+          if (err) {
+            console.error("[BrowserID] Error saving session:", err);
+            return res.status(500).json({ error: "Failed to sync session" });
+          }
+          
+          // Return success with userId so client knows it's synced
+          res.json({ success: true, userId: expectedUserId, message: "Browser ID synced" });
+        });
+      } else {
+        // Already synced
+        res.json({ success: true, userId: expectedUserId, message: "Already synced" });
+      }
+    } catch (error: any) {
+      console.error("[BrowserID] Error syncing browser ID:", error);
+      res.status(500).json({ error: error.message || "Failed to sync browser ID" });
+    }
+  });
+
   // User Settings API endpoints
 
   // Get user settings

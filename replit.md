@@ -15,6 +15,29 @@ The AI-powered Property Rental Management system is a comprehensive solution for
 
 ## Recent Changes
 
+### November 22, 2025 - Session Recovery Fix - Custom Columns Persist After Logout
+
+**FIXED: Custom columns now persist after logout/login**
+
+- ✅ **IMPLEMENTED**: Persistent browser ID system stored in localStorage
+- ✅ **IMPLEMENTED**: Browser ID syncing endpoint (`/api/sync-browser-id`)
+- ✅ **IMPLEMENTED**: Session recovery on app load
+- ✅ **ADDED**: Browser ID utility with automatic sync on mount
+
+**How It Works Now:**
+1. App generates a unique browser ID on first load
+2. Browser ID is stored in localStorage (persists across browser restarts)
+3. When user comes back after closing browser, the same browser ID is recovered
+4. Server uses browser ID to restore the same userId
+5. Custom columns are now accessible because they're linked to the persistent userId
+6. No more loss of custom columns after logout/login
+
+**What Changed:**
+- New file: `client/src/lib/browser-id.ts` - Manages browser ID lifecycle
+- Updated: `server/index.ts` - Added browser ID to session data
+- Updated: `server/routes.ts` - Added `/api/sync-browser-id` endpoint
+- Updated: `client/src/App.tsx` - Call sync on app load before clearing cache
+
 ### November 21, 2025 - PRODUCTION READY - OAuth Fixed via Replit Connectors
 
 **CRITICAL FIX: Complete OAuth Architecture Redesign**
