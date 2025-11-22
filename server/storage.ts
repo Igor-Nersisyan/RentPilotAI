@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db } from "./db";
-import { userSettings, appSettings, type UserSettingsDB, type UserSettingsInsert, type AppSettingsDB, type AppSettingsInsert, type FieldMapping, type CustomField } from "@shared/schema";
+import { userSettings, appSettings, tags, propertyTags, type UserSettingsDB, type UserSettingsInsert, type AppSettingsDB, type AppSettingsInsert, type FieldMapping, type CustomField, type TagDB, type TagInsert, type PropertyTagInsert } from "@shared/schema";
 
 /**
  * Storage service for user settings using PostgreSQL via Drizzle ORM
@@ -203,5 +203,84 @@ class AppSettingsStorage {
   }
 }
 
+// Tag storage class
+class TagStorage {
+  async createTag(userId: string, name: string, color: string): Promise<TagDB> {
+    const id = Math.random().toString(36).substring(2, 11);
+    const result = await db
+      .insert(tags)
+      .values({ id, userId, name, color })
+      .returning();
+    return result[0];
+  }
+
+  async getUserTags(userId: string): Promise<TagDB[]> {
+    return db
+      .select()
+      .from(tags)
+      .where(eq(tags.userId, userId));
+  }
+
+  async getTag(tagId: string): Promise<TagDB | undefined> {
+    const result = await db
+      .select()
+      .from(tags)
+      .where(eq(tags.id, tagId))
+      .limit(1);
+    return result[0];
+  }
+
+  async updateTag(tagId: string, updates: Partial<Omit<TagInsert, "id" | "userId">>): Promise<TagDB | null> {
+    const result = await db
+      .update(tags)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(tags.id, tagId))
+      .returning();
+    return result[0] || null;
+  }
+
+  async deleteTag(tagId: string): Promise<boolean> {
+    await db.delete(propertyTags).where(eq(propertyTags.tagId, tagId));
+    const result = await db.delete(tags).where(eq(tags.id, tagId)).returning();
+    return result.length > 0;
+  }
+
+  async addTagToProperty(propertyId: string, tagId: string): Promise<void> {
+    await db
+      .insert(propertyTags)
+      .values({ propertyId, tagId })
+      .onConflictDoNothing();
+  }
+
+  async removeTagFromProperty(propertyId: string, tagId: string): Promise<void> {
+    await db
+      .delete(propertyTags)
+      .where(
+        and(
+          eq(propertyTags.propertyId, propertyId),
+          eq(propertyTags.tagId, tagId)
+        )
+      );
+  }
+
+  async getPropertyTags(propertyId: string): Promise<TagDB[]> {
+    const result = await db
+      .select({ tags: tags })
+      .from(propertyTags)
+      .innerJoin(tags, eq(propertyTags.tagId, tags.id))
+      .where(eq(propertyTags.propertyId, propertyId));
+    return result.map(r => r.tags);
+  }
+
+  async getPropertiesWithTag(tagId: string): Promise<string[]> {
+    const result = await db
+      .select({ propertyId: propertyTags.propertyId })
+      .from(propertyTags)
+      .where(eq(propertyTags.tagId, tagId));
+    return result.map(r => r.propertyId);
+  }
+}
+
 export const userSettingsStorage = new UserSettingsStorage();
 export const appSettingsStorage = new AppSettingsStorage();
+export const tagStorage = new TagStorage();

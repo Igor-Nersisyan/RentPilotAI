@@ -33,8 +33,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { MapPin, User, FileText, DollarSign, Calendar, StickyNote } from "lucide-react";
+import { MapPin, User, FileText, DollarSign, Calendar, StickyNote, Tag as TagIcon } from "lucide-react";
 import type { UserSettings } from "@shared/schema";
+import { Badge } from "@/components/ui/badge";
 
 const propertyFormSchema = z.object({
   address: z.string().min(1, "Адрес обязателен"),
@@ -69,6 +70,12 @@ interface PropertyDialogProps {
   property?: Property | null;
 }
 
+interface Tag {
+  id: string;
+  name: string;
+  color: string;
+}
+
 export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogProps) {
   const { toast } = useToast();
   const isEditing = !!property;
@@ -78,8 +85,44 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
     queryKey: ["/api/user-settings"],
   });
 
+  // Fetch tags
+  const { data: allTags = [] } = useQuery<Tag[]>({
+    queryKey: ["/api/tags"],
+  });
+
+  // Fetch property tags
+  const { data: propertyTags = [] } = useQuery<Tag[]>({
+    queryKey: ["/api/property-tags", property?.id],
+    enabled: !!property?.id,
+  });
+
   // Use real custom fields from settings (not system fields like ID)
   const customFields = userSettings?.customFields || [];
+
+  // Tag management
+  const addTagMutation = useMutation({
+    mutationFn: async (tagId: string) => {
+      return apiRequest("POST", "/api/property-tags", {
+        propertyId: property!.id,
+        tagId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/property-tags", property?.id] });
+    },
+  });
+
+  const removeTagMutation = useMutation({
+    mutationFn: async (tagId: string) => {
+      return apiRequest("DELETE", "/api/property-tags", {
+        propertyId: property!.id,
+        tagId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/property-tags", property?.id] });
+    },
+  });
 
   const form = useForm<PropertyFormValues>({
     resolver: zodResolver(propertyFormSchema),
@@ -367,6 +410,35 @@ export function PropertyDialog({ open, onOpenChange, property }: PropertyDialogP
                 )}
               />
             </div>
+
+            {/* Теги */}
+            {property && allTags.length > 0 && (
+              <div className="space-y-4 p-4 bg-gradient-to-br from-pink-50 to-transparent dark:from-pink-950/20 rounded-lg border border-pink-200 dark:border-pink-800/30">
+                <h3 className="text-sm font-semibold text-pink-700 dark:text-pink-300 flex items-center gap-2">
+                  <TagIcon className="w-4 h-4" /> Теги
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {allTags.map((tag) => (
+                    <Badge
+                      key={tag.id}
+                      style={{ backgroundColor: tag.color }}
+                      className="cursor-pointer text-white"
+                      onClick={() => {
+                        if (propertyTags.some(t => t.id === tag.id)) {
+                          removeTagMutation.mutate(tag.id);
+                        } else {
+                          addTagMutation.mutate(tag.id);
+                        }
+                      }}
+                      data-testid={`badge-tag-${tag.id}`}
+                    >
+                      {tag.name}
+                      {propertyTags.some(t => t.id === tag.id) && " ✓"}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Примечания */}
             <div className="space-y-4 p-4 bg-gradient-to-br from-amber-50 to-transparent dark:from-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800/30">

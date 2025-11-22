@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search, CheckCircle2 } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search, CheckCircle2, Tag as TagIcon } from "lucide-react";
 import { convertCurrency } from "@/lib/currency-converter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +44,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { queryClient } from "@/lib/queryClient";
 import { PropertyDialog } from "@/components/property-dialog";
 import { PropertyDetails } from "@/components/property-details";
+import { TagsManager } from "@/components/tags-manager";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -88,6 +89,7 @@ export default function PropertiesPage() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string | "all">("all");
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [detailedProperty, setDetailedProperty] = useState<Property | null>(null);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
@@ -130,6 +132,24 @@ export default function PropertiesPage() {
 
   const { data: appSettings } = useQuery({
     queryKey: ["/api/app-settings"],
+  });
+
+  const { data: allPropertyTags = {} } = useQuery({
+    queryKey: ["/api/property-tags"],
+    queryFn: async () => {
+      if (!properties) return {};
+      const tags: Record<string, any[]> = {};
+      for (const prop of properties) {
+        try {
+          const response = await fetch(`/api/property-tags/${prop.id}`);
+          tags[prop.id] = response.ok ? await response.json() : [];
+        } catch (e) {
+          tags[prop.id] = [];
+        }
+      }
+      return tags;
+    },
+    enabled: !!properties,
   });
 
   const customFields = (userSettings as any)?.customFields || [];
@@ -209,7 +229,8 @@ export default function PropertiesPage() {
         p.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.tenant.toLowerCase().includes(searchQuery.toLowerCase());
       const matchStatus = statusFilter === "all" || p.paymentStatus === statusFilter;
-      return matchSearch && matchStatus;
+      const matchTag = !selectedTagId || (allPropertyTags[p.id] || []).some((t: any) => t.id === selectedTagId);
+      return matchSearch && matchStatus && matchTag;
     })
     .sort((a, b) => {
       let aVal: any = a[sortBy as keyof Property] || "";
@@ -692,6 +713,9 @@ export default function PropertiesPage() {
             </Button>
           </div>
 
+          {/* Tags Filter */}
+          <TagsManager onTagSelect={setSelectedTagId} selectedTagId={selectedTagId} />
+
           {/* Mark All Pending as Paid */}
           {properties && properties.some(p => p.paymentStatus === "pending") && (
             <Button
@@ -856,6 +880,7 @@ export default function PropertiesPage() {
                     {columnVisibility.status && <TableHead>Статус</TableHead>}
                     <TableHead>Последний платеж</TableHead>
                     {columnVisibility.notes && <TableHead>Примечания</TableHead>}
+                    <TableHead>Теги</TableHead>
                     {customFields.map((field: CustomField) => (
                       <TableHead key={field.name}>
                         <div className="flex items-center gap-1">
@@ -966,6 +991,15 @@ export default function PropertiesPage() {
                           {property.notes || "—"}
                         </TableCell>
                       )}
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {(allPropertyTags[property.id] || []).map((tag: any) => (
+                            <Badge key={tag.id} style={{ backgroundColor: tag.color }} className="text-white text-xs" data-testid={`badge-tag-${tag.id}`}>
+                              {tag.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
                       {customFields.map((field: CustomField) => {
                         const value = property.customFields?.[field.name];
                         const isMoneyField = field.type === "money";
