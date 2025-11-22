@@ -47,7 +47,7 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border bg-sidebar p-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-orange-600 shadow-md hover-elevate transition-all-smooth">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br from-green-600 to-green-700 shadow-md hover-elevate transition-all-smooth">
             <Building2 className="h-6 w-6 text-white" />
           </div>
           <div className="flex-1 min-w-0">
