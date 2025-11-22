@@ -32,10 +32,7 @@ import {
   updateSpreadsheetRequestSchema,
   updateFieldMappingRequestSchema,
   updateOAuthTokensRequestSchema,
-  createTagSchema,
-  updateTagSchema,
 } from "@shared/schema";
-import { tagStorage } from "./storage";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -2557,90 +2554,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error updating custom fields:", error);
       res.status(500).json({ error: error.message || "Failed to update custom fields" });
-    }
-  });
-
-  // Tags API
-  app.post("/api/tags", async (req, res) => {
-    try {
-      const userId = req.session?.userId || "guest";
-      const parsed = createTagSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: parsed.error.errors[0].message });
-      }
-      const tag = await tagStorage.createTag(userId, parsed.data.name, parsed.data.color);
-      res.json(tag);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.get("/api/tags", async (req, res) => {
-    try {
-      const userId = req.session?.userId || "guest";
-      const tags = await tagStorage.getUserTags(userId);
-      res.json(tags);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.put("/api/tags/:id", async (req, res) => {
-    try {
-      const parsed = updateTagSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: parsed.error.errors[0].message });
-      }
-      const tag = await tagStorage.updateTag(req.params.id, parsed.data);
-      if (!tag) return res.status(404).json({ error: "Tag not found" });
-      res.json(tag);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.delete("/api/tags/:id", async (req, res) => {
-    try {
-      const success = await tagStorage.deleteTag(req.params.id);
-      if (!success) return res.status(404).json({ error: "Tag not found" });
-      res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.post("/api/property-tags", async (req, res) => {
-    try {
-      const { propertyId, tagId } = req.body;
-      if (!propertyId || !tagId) {
-        return res.status(400).json({ error: "propertyId и tagId обязательны" });
-      }
-      await tagStorage.addTagToProperty(propertyId, tagId);
-      res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.delete("/api/property-tags", async (req, res) => {
-    try {
-      const { propertyId, tagId } = req.body;
-      if (!propertyId || !tagId) {
-        return res.status(400).json({ error: "propertyId и tagId обязательны" });
-      }
-      await tagStorage.removeTagFromProperty(propertyId, tagId);
-      res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
-  });
-
-  app.get("/api/property-tags/:propertyId", async (req, res) => {
-    try {
-      const tags = await tagStorage.getPropertyTags(req.params.propertyId);
-      res.json(tags);
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
     }
   });
 

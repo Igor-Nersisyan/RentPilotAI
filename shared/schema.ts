@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pgTable, text, jsonb, timestamp, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, jsonb, timestamp } from "drizzle-orm/pg-core";
 
 // Custom field definition
 export const customFieldSchema = z.object({
@@ -57,37 +57,6 @@ export const debtorSchema = z.object({
 });
 
 export type Debtor = z.infer<typeof debtorSchema>;
-
-// Tags schema
-export const tagSchema = z.object({
-  id: z.string(),
-  userId: z.string(),
-  name: z.string().min(1, "Название тега обязательно"),
-  color: z.string().regex(/^#[0-9A-F]{6}$/i, "Цвет должен быть в формате #RRGGBB"),
-});
-
-export type Tag = z.infer<typeof tagSchema>;
-
-export const createTagSchema = z.object({
-  name: z.string().min(1, "Название тега обязательно"),
-  color: z.string().regex(/^#[0-9A-F]{6}$/i, "Цвет должен быть в формате #RRGGBB"),
-});
-
-export type CreateTagInput = z.infer<typeof createTagSchema>;
-
-export const updateTagSchema = z.object({
-  name: z.string().min(1, "Название тега обязательно").optional(),
-  color: z.string().regex(/^#[0-9A-F]{6}$/i, "Цвет должен быть в формате #RRGGBB").optional(),
-});
-
-export type UpdateTagInput = z.infer<typeof updateTagSchema>;
-
-export const propertyTagSchema = z.object({
-  propertyId: z.string(),
-  tagId: z.string(),
-});
-
-export type PropertyTag = z.infer<typeof propertyTagSchema>;
 
 export const textInputSchema = z.object({
   message: z.string().min(1, "Сообщение не может быть пустым"),
@@ -223,34 +192,3 @@ export const appSettings = pgTable("app_settings", {
 
 export type AppSettingsDB = typeof appSettings.$inferSelect;
 export type AppSettingsInsert = typeof appSettings.$inferInsert;
-
-// Tags table
-export const tags = pgTable("tags", {
-  id: text("id").primaryKey(),
-  userId: text("user_id").notNull(),
-  name: text("name").notNull(),
-  color: text("color").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-
-export type TagDB = typeof tags.$inferSelect;
-export type TagInsert = typeof tags.$inferInsert;
-
-// Property-Tag junction table
-export const propertyTags = pgTable(
-  "property_tags",
-  {
-    propertyId: text("property_id").notNull(),
-    tagId: text("tag_id").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-  },
-  (table) => ({
-    pk: primaryKey({
-      columns: [table.propertyId, table.tagId],
-    }),
-  })
-);
-
-export type PropertyTagDB = typeof propertyTags.$inferSelect;
-export type PropertyTagInsert = typeof propertyTags.$inferInsert;
