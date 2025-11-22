@@ -79,77 +79,69 @@ export function GoogleSheetsConnect() {
       const authWindow = window.open(`${window.location.origin}/api/google-sheets/auth`, 'GoogleAuth', 'width=600,height=800');
       
       if (!authWindow) {
-        throw new Error('Failed to open authorization window. Please check popup blocker settings.');
+        throw new Error('Ошибка открытия окна авторизации. Проверьте блокировку всплывающих окон.');
       }
       
       return new Promise<any>((resolve, reject) => {
         let timeoutId: ReturnType<typeof setTimeout>;
         let verifyInterval: ReturnType<typeof setInterval>;
-        let messageHandler: (event: MessageEvent) => void;
         
-        // Handle postMessage from OAuth callback
-        messageHandler = (event: MessageEvent) => {
-          console.log('[OAuth] Message received from:', event.origin, 'Expected:', window.location.origin, 'Type:', event.data?.type);
-          
-          // Verify origin for security
-          if (event.origin !== window.location.origin) {
-            console.warn('[OAuth] Ignoring message from wrong origin');
-            return;
-          }
-          
-          if (event.data?.type !== 'oauth-callback') {
-            console.log('[OAuth] Ignoring non-oauth message');
-            return;
-          }
-          
-          const { data } = event.data;
-          console.log('[OAuth] OAuth callback received with data:', data);
-          
-          if (data?.error) {
-            console.error('[OAuth] Authorization error:', data.error);
-            cleanup();
-            reject(new Error(data.error));
-            return;
-          }
-          
-          if (data?.code) {
-            console.log('[OAuth] ✅ Received authorization code, verifying with server...');
-            // Popup confirmed, now verify tokens were saved
-            verifyTokensSaved();
+        const checkPopupClosed = () => {
+          try {
+            return authWindow.closed;
+          } catch (e) {
+            return true;
           }
         };
         
         const verifyTokensSaved = () => {
-          let attempts = 0;
+          let popupCheckAttempts = 0;
+          let verifyAttempts = 0;
+          
           verifyInterval = setInterval(async () => {
-            attempts++;
+            popupCheckAttempts++;
+            verifyAttempts++;
+            
+            // Check if popup closed
+            if (checkPopupClosed()) {
+              console.log('[OAuth] Popup closed, waiting for tokens to sync...');
+              // Keep checking for a bit after popup closes
+              if (popupCheckAttempts > 5 && verifyAttempts > 15) {
+                cleanup();
+                reject(new Error('Окно авторизации закрыто, но токены не сохранены'));
+                return;
+              }
+            }
+            
             try {
               const response = await fetch(`/api/google-sheets/verify`, { method: 'POST' });
               if (response.ok) {
                 const data = await response.json();
                 if (data.connected) {
+                  console.log('[OAuth] ✅ Tokens verified successfully!');
                   cleanup();
                   resolve(data);
                   return;
                 }
               }
             } catch (e) {
-              // Continue checking
+              console.log('[OAuth] Verify check failed, retrying...');
             }
             
-            if (attempts >= 30) {
+            // Timeout after 30 seconds of checking
+            if (verifyAttempts >= 30) {
               cleanup();
-              reject(new Error('Tokens not saved - authorization failed'));
+              reject(new Error('Истекло время ожидания авторизации'));
             }
           }, 1000);
         };
         
-        window.addEventListener('message', messageHandler);
+        // Start verification immediately
+        verifyTokensSaved();
         
         const cleanup = () => {
           clearTimeout(timeoutId);
           clearInterval(verifyInterval);
-          window.removeEventListener('message', messageHandler);
           try {
             if (authWindow && !authWindow.closed) {
               authWindow.close();
@@ -159,11 +151,11 @@ export function GoogleSheetsConnect() {
           }
         };
         
-        // Timeout after 3 minutes
+        // Overall timeout after 2 minutes
         timeoutId = setTimeout(() => {
           cleanup();
-          reject(new Error('Authorization timeout'));
-        }, 180000);
+          reject(new Error('Истекло время ожидания авторизации (2 минуты)'));
+        }, 120000);
       });
     },
     onSuccess: () => {

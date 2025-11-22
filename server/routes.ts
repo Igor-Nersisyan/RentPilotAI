@@ -1814,11 +1814,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[OAuth] ✅ Tokens saved for user ${userId}`);
 
       res.send(
-        `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>console.log('[OAuth Popup] Sending postMessage to parent'); if(window.opener&&!window.opener.closed){window.opener.postMessage({type:'oauth-callback',data:{code:'${code}',state:'${state}'}},'*');console.log('[OAuth Popup] postMessage sent');}setTimeout(()=>window.close(),500);</script>`
+        `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),800);</script>`
       );
     } catch (error: any) {
       console.error(`[OAuth] Callback error:`, error.message);
-      res.status(500).send(`<h1>Error</h1><p>${error.message}</p><script>console.log('[OAuth Popup Error] Sending error postMessage'); if(window.opener&&!window.opener.closed){window.opener.postMessage({type:'oauth-callback',data:{error:'${error.message}'}},'*');console.log('[OAuth Popup Error] postMessage sent');}setTimeout(()=>window.close(),2000);</script>`);
+      res.status(500).send(`<h1>Error</h1><p>${error.message}</p><script>setTimeout(()=>window.close(),2000);</script>`);
     }
   });
 
