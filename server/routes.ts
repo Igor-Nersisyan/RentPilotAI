@@ -1825,55 +1825,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalLines: text.split('\n').length
         });
       } else if (isPDF) {
-        try {
-          // Import legacy pdfjs for Node.js and canvas
-          const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.mjs');
-          const pdfjs = pdfjsModule.default || pdfjsModule;
-          const canvasModule = await import('canvas');
-          const { createCanvas } = canvasModule as any;
-          
-          // Load PDF from buffer
-          const data = new Uint8Array(req.file.buffer);
-          const pdfDocument = await pdfjs.getDocument({ data }).promise;
-          
-          // Get first page
-          const page = await pdfDocument.getPage(1);
-          
-          // Set scale for preview
-          const scale = 1.5;
-          const viewport = page.getViewport({ scale });
-          
-          // Create canvas
-          const canvas = createCanvas(viewport.width, viewport.height);
-          const context = canvas.getContext('2d');
-          
-          // Render page to canvas
-          const renderContext = {
-            canvasContext: context,
-            viewport: viewport
-          };
-          
-          await page.render(renderContext).promise;
-          
-          // Get image buffer and convert to base64
-          const imageBuffer = canvas.toBuffer('image/png');
-          const base64 = imageBuffer.toString('base64');
-          
-          return res.json({
-            type: "pdf-image",
-            fileSize: (req.file.size / 1024).toFixed(2),
-            image: `data:image/png;base64,${base64}`
-          });
-        } catch (e: any) {
-          console.error("PDF rendering error:", e.message);
-          
-          // Fallback response if rendering fails
-          return res.json({
-            type: "pdf",
-            fileSize: (req.file.size / 1024).toFixed(2),
-            content: "PDF документ загружен. Текст будет извлечён при обработке."
-          });
-        }
+        // PDF preview - show document info
+        return res.json({
+          type: "pdf",
+          fileSize: (req.file.size / 1024).toFixed(2),
+          content: "PDF документ загружен и готов к обработке"
+        });
       } else {
         return res.status(400).json({ error: "Unsupported file type" });
       }
