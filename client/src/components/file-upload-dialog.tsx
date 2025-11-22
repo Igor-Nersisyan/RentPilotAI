@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, Loader2, FileText, X } from "lucide-react";
+import { Upload, Loader2, FileText, X, FileSpreadsheet, File } from "lucide-react";
 import type { DocumentProcessingResult } from "@shared/schema";
+import * as XLSX from "xlsx";
 
 interface FileUploadDialogProps {
   open: boolean;
@@ -20,6 +21,7 @@ interface FileUploadDialogProps {
 export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [previewType, setPreviewType] = useState<"image" | "text" | "table" | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -118,10 +120,41 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
       const reader = new FileReader();
       reader.onload = (e) => {
         setPreview(e.target?.result as string);
+        setPreviewType("image");
       };
       reader.readAsDataURL(selectedFile);
+    } else if (selectedFile.type.includes("spreadsheet") || selectedFile.type.includes("excel")) {
+      // Excel preview
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target?.result as ArrayBuffer);
+          const workbook = XLSX.read(data, { type: "array" });
+          const firstSheet = workbook.SheetNames[0];
+          if (firstSheet) {
+            const sheet = workbook.Sheets[firstSheet];
+            const range = XLSX.utils.decode_range(sheet["!ref"] || "A1");
+            const preview = `Таблица: ${firstSheet}\nСтрок: ${range.e.r + 1}, Колонок: ${range.e.c + 1}`;
+            setPreview(preview);
+            setPreviewType("text");
+          }
+        } catch (error) {
+          setPreview("Не удалось прочитать Excel файл");
+          setPreviewType("text");
+        }
+      };
+      reader.readAsArrayBuffer(selectedFile);
+    } else if (selectedFile.type === "application/pdf") {
+      // PDF preview - show file info
+      setPreview(`PDF документ\nРазмер: ${(selectedFile.size / 1024).toFixed(2)} КБ\n\nСодержание будет извлечено при обработке`);
+      setPreviewType("text");
+    } else if (selectedFile.type.includes("word") || selectedFile.type.includes("document")) {
+      // Word preview
+      setPreview(`Word документ\nРазмер: ${(selectedFile.size / 1024).toFixed(2)} КБ\n\nСодержание будет извлечено при обработке`);
+      setPreviewType("text");
     } else {
       setPreview(null);
+      setPreviewType(null);
     }
   }, [toast]);
 
@@ -206,12 +239,25 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
           ) : (
             <div className="space-y-4">
               <div className="relative rounded-md border border-card-border overflow-hidden">
-                {preview ? (
+                {preview && previewType === "image" ? (
                   <img
                     src={preview}
                     alt="Предпросмотр"
                     className="w-full h-auto max-h-[400px] object-contain"
                   />
+                ) : preview && previewType === "text" ? (
+                  <div className="flex flex-col items-center justify-center min-h-48 bg-muted p-4">
+                    {file?.type.includes("spreadsheet") || file?.type.includes("excel") ? (
+                      <FileSpreadsheet className="h-12 w-12 text-muted-foreground mb-2" />
+                    ) : file?.type === "application/pdf" ? (
+                      <FileText className="h-12 w-12 text-red-500 mb-2" />
+                    ) : (
+                      <File className="h-12 w-12 text-blue-500 mb-2" />
+                    )}
+                    <pre className="text-sm text-muted-foreground text-center whitespace-pre-wrap break-words font-mono">
+                      {preview}
+                    </pre>
+                  </div>
                 ) : (
                   <div className="flex items-center justify-center h-48 bg-muted">
                     <FileText className="h-16 w-16 text-muted-foreground" />
@@ -224,6 +270,7 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
                   onClick={() => {
                     setFile(null);
                     setPreview(null);
+                    setPreviewType(null);
                   }}
                   data-testid="button-remove-file"
                 >
