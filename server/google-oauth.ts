@@ -776,25 +776,24 @@ export async function deleteColumnFromSheet(
 /**
  * Extract custom fields from Google Sheet headers
  * Custom fields are columns that don't match the standard field mapping
+ * Custom fields are identified by the canonical name prefix "custom_" in the fieldMapping values
  */
 export async function getCustomFieldsFromSheet(
   accessToken: string,
   spreadsheetId: string,
   fieldMapping: Record<string, string>
 ): Promise<Array<{ name: string; type: string }>> {
-  // Get all headers from the sheet
-  const headers = await getSheetHeaders(accessToken, spreadsheetId);
+  // Get all canonical field names from the field mapping values
+  const canonicalNames = Object.values(fieldMapping);
   
-  // Standard field names that are not custom
-  const standardFields = Object.keys(fieldMapping).map(k => k.toLowerCase());
+  // Custom fields are those that start with "custom_" in the canonical field name
+  const customFields = canonicalNames
+    .filter(canonical => canonical.startsWith("custom_"))
+    .filter((name, index, self) => self.indexOf(name) === index); // Remove duplicates
   
-  // Find headers that are not in the field mapping (these are custom fields)
-  const customFields = headers.filter(
-    header => !standardFields.includes(header.toLowerCase())
-  );
+  console.log(`[Custom Fields] Found ${customFields.length} custom fields: ${customFields.join(", ")}`);
   
   // Return custom fields with default type "text"
-  // In real implementation, you could store type info in a special way
   return customFields.map(name => ({
     name,
     type: "text"
