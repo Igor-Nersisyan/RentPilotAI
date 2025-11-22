@@ -368,7 +368,7 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="relative rounded-md border border-card-border overflow-hidden">
+              <div className="rounded-md border border-card-border overflow-hidden">
                 {preview && previewType === "image" ? (
                   <img
                     src={preview}
@@ -395,19 +395,6 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
                     <FileText className="h-16 w-16 text-muted-foreground" />
                   </div>
                 )}
-                <Button
-                  variant="destructive"
-                  size="icon"
-                  className="absolute top-2 right-2"
-                  onClick={() => {
-                    setFile(null);
-                    setPreview(null);
-                    setPreviewType(null);
-                  }}
-                  data-testid="button-remove-file"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
               </div>
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="truncate text-muted-foreground">{file.name}</span>
@@ -415,33 +402,48 @@ export function FileUploadDialog({ open, onOpenChange }: FileUploadDialogProps) 
                   {(file.size / 1024).toFixed(2)} КБ
                 </span>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <Button
-                  variant="outline"
-                  onClick={() => onOpenChange(false)}
+                  variant="destructive"
+                  size="icon"
+                  onClick={() => {
+                    setFile(null);
+                    setPreview(null);
+                    setPreviewType(null);
+                  }}
+                  data-testid="button-remove-file"
                   disabled={mutation.isPending}
-                  data-testid="button-cancel-upload"
                 >
-                  Отмена
+                  <X className="h-4 w-4" />
                 </Button>
-                <Button
-                  onClick={handleSubmit}
-                  disabled={mutation.isPending}
-                  className="gap-2"
-                  data-testid="button-submit-upload"
-                >
-                  {mutation.isPending ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Обработка...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="h-4 w-4" />
-                      Обработать документ
-                    </>
-                  )}
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => onOpenChange(false)}
+                    disabled={mutation.isPending}
+                    data-testid="button-cancel-upload"
+                  >
+                    Отмена
+                  </Button>
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={mutation.isPending}
+                    className="gap-2"
+                    data-testid="button-submit-upload"
+                  >
+                    {mutation.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Обработка...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4" />
+                        Обработать документ
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
