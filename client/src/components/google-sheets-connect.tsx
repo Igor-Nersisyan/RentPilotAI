@@ -83,8 +83,8 @@ export function GoogleSheetsConnect() {
       }
       
       return new Promise<any>((resolve, reject) => {
-        let timeoutId: NodeJS.Timeout;
-        let checkAuthInterval: NodeJS.Timeout;
+        let timeoutId: ReturnType<typeof setTimeout>;
+        let checkAuthInterval: ReturnType<typeof setInterval>;
         let messageHandler: (event: MessageEvent) => void;
         
         // Handle postMessage from OAuth callback
