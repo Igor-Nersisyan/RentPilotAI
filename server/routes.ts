@@ -1826,46 +1826,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } else if (isPDF) {
         try {
-          // Use pdfjs to extract first page as image
+          // Import libraries
           const pdfjs = await import('pdfjs-dist/legacy/build/pdf.js');
-          const pdf = pdfjs.getDocument(new Uint8Array(req.file.buffer));
-          const doc = await pdf.promise;
+          const { createCanvas } = await import('canvas');
           
-          if (doc.numPages > 0) {
-            const page = await doc.getPage(1);
-            const scale = 1.5;
-            const viewport = page.getViewport({ scale });
-            
-            // Use canvas for rendering
-            const canvas = await import('canvas');
-            const c = canvas.createCanvas(viewport.width, viewport.height);
-            const context = c.getContext('2d');
-            
-            const renderContext = {
-              canvasContext: context,
-              viewport: viewport
-            };
-            
-            await page.render(renderContext).promise;
-            const imageBuffer = c.toBuffer('image/png');
-            const base64 = imageBuffer.toString('base64');
-            
-            return res.json({
-              type: "pdf-image",
-              fileSize: (req.file.size / 1024).toFixed(2),
-              image: `data:image/png;base64,${base64}`
-            });
-          }
+          // Load PDF from buffer
+          const data = new Uint8Array(req.file.buffer);
+          const loadingTask = pdfjs.getDocument({ data });
+          const pdfDocument = await loadingTask.promise;
+          
+          // Get first page
+          const page = await pdfDocument.getPage(1);
+          
+          // Set scale for preview
+          const scale = 1.5;
+          const viewport = page.getViewport({ scale });
+          
+          // Create canvas
+          const canvas = createCanvas(viewport.width, viewport.height);
+          const context = canvas.getContext('2d');
+          
+          // Render page to canvas
+          const renderContext = {
+            canvasContext: context,
+            viewport: viewport
+          };
+          
+          await page.render(renderContext).promise;
+          
+          // Get image buffer and convert to base64
+          const imageBuffer = canvas.toBuffer('image/png');
+          const base64 = imageBuffer.toString('base64');
+          
+          return res.json({
+            type: "pdf-image",
+            fileSize: (req.file.size / 1024).toFixed(2),
+            image: `data:image/png;base64,${base64}`
+          });
         } catch (e: any) {
           console.error("PDF rendering error:", e.message);
+          
+          // Fallback response if rendering fails
+          return res.json({
+            type: "pdf",
+            fileSize: (req.file.size / 1024).toFixed(2),
+            content: "PDF документ загружен. Текст будет извлечён при обработке."
+          });
         }
-        
-        // Fallback response if rendering fails
-        return res.json({
-          type: "pdf",
-          fileSize: (req.file.size / 1024).toFixed(2),
-          content: "PDF документ загружен. Текст будет извлечён при обработке."
-        });
       } else {
         return res.status(400).json({ error: "Unsupported file type" });
       }
