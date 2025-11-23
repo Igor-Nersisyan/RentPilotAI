@@ -2033,24 +2033,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Google OAuth - Start authorization flow
-  app.get("/api/google-sheets/auth", async (req, res) => {
+  // Google OAuth - Get authorization URL (returns as JSON so frontend can open directly)
+  app.get("/api/google-sheets/auth-url", async (req, res) => {
     try {
       const { getAuthUrl } = await import("./google-oauth");
       const userId = (req.query.uid as string) || req.session.userId || "demo-user";
-      console.log(`[OAuth] ========================================`);
-      console.log(`[OAuth] Auth endpoint CALLED for userId: ${userId}`);
-      console.log(`[OAuth] REPLIT_DOMAINS: ${process.env.REPLIT_DOMAINS}`);
-      console.log(`[OAuth] Host: ${req.hostname}`);
-      console.log(`[OAuth] Protocol: ${req.protocol}`);
-      console.log(`[OAuth] ========================================`);
+      console.log(`[OAuth] Auth URL endpoint called for userId: ${userId}`);
       const authUrl = getAuthUrl(userId);
-      console.log(`[OAuth] Generated authUrl:`, authUrl.substring(0, 100) + "...");
-      res.redirect(authUrl);
+      console.log(`[OAuth] Generated authUrl:`, authUrl.substring(0, 120) + "...");
+      res.json({ url: authUrl });
     } catch (error: any) {
-      console.error(`[OAuth] Auth error:`, error.message);
-      console.error(`[OAuth] Error stack:`, error.stack);
-      res.status(500).send(`Error: ${error.message}`);
+      console.error(`[OAuth] Auth URL error:`, error.message);
+      res.status(500).json({ error: error.message });
     }
   });
 

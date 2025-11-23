@@ -84,14 +84,27 @@ export function GoogleSheetsConnect() {
         throw new Error('Unable to get current user ID');
       }
       
-      // Open Google OAuth authorization in popup
-      // Pass userId as query parameter so popup can use it in callback
-      const authUrl = `${window.location.origin}/api/google-sheets/auth?uid=${encodeURIComponent(userId)}`;
+      // Get OAuth URL from backend
+      console.log(`[OAuth] Fetching auth URL for userId: ${userId}`);
+      const urlResponse = await fetch(`/api/google-sheets/auth-url?uid=${encodeURIComponent(userId)}`, {
+        credentials: 'include'
+      });
+      
+      if (!urlResponse.ok) {
+        throw new Error('Failed to get authorization URL');
+      }
+      
+      const { url: authUrl } = await urlResponse.json();
+      console.log(`[OAuth] Got auth URL, opening popup...`);
+      
+      // Open Google OAuth authorization directly in popup
       const authWindow = window.open(authUrl, 'GoogleAuth', 'width=600,height=800');
       
       if (!authWindow) {
         throw new Error('Ошибка открытия окна авторизации. Проверьте блокировку всплывающих окон.');
       }
+      
+      console.log(`[OAuth] Popup opened, waiting for callback...`);
       
       return new Promise<any>((resolve, reject) => {
         let timeoutId: ReturnType<typeof setTimeout>;
