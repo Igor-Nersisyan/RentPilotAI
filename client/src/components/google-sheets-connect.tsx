@@ -96,6 +96,7 @@ export function GoogleSheetsConnect() {
       return new Promise<any>((resolve, reject) => {
         let timeoutId: ReturnType<typeof setTimeout>;
         let verifyInterval: ReturnType<typeof setInterval>;
+        let messageHandlerActive = false;
         
         const checkPopupClosed = () => {
           try {
@@ -150,12 +151,43 @@ export function GoogleSheetsConnect() {
           }, 1000);
         };
         
+        // Listen for postMessage from popup (faster than polling)
+        const handleMessage = (event: MessageEvent) => {
+          if (event.data?.type === 'oauth_success') {
+            console.log('[OAuth] Received success message from popup');
+            // Check tokens immediately
+            fetch(`/api/google-sheets/verify`, { 
+              method: 'POST',
+              credentials: 'include'
+            })
+              .then(res => res.json())
+              .then(data => {
+                if (data.connected) {
+                  console.log('[OAuth] ✅ Tokens verified after postMessage!');
+                  cleanup();
+                  resolve(data);
+                }
+              })
+              .catch(e => console.log('[OAuth] Verify after postMessage failed:', e));
+          }
+        };
+        
+        if (!messageHandlerActive) {
+          window.addEventListener('message', handleMessage);
+          messageHandlerActive = true;
+          console.log('[OAuth] Message listener registered');
+        }
+        
         // Start verification immediately
         verifyTokensSaved();
         
         const cleanup = () => {
           clearTimeout(timeoutId);
           clearInterval(verifyInterval);
+          if (messageHandlerActive) {
+            window.removeEventListener('message', handleMessage);
+            messageHandlerActive = false;
+          }
           try {
             if (authWindow && !authWindow.closed) {
               authWindow.close();

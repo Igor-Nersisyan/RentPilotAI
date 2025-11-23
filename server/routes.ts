@@ -2087,11 +2087,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const settingsAfter = await storage.getUserSettings(userId);
       console.log(`[OAuth] CALLBACK: Tokens AFTER update:`, settingsAfter?.oauthTokens ? "EXISTS" : "NONE");
+      if (settingsAfter?.oauthTokens?.access_token) {
+        console.log(`[OAuth] ✅ CALLBACK: Access token found:`, settingsAfter.oauthTokens.access_token.slice(0, 20) + "...");
+      }
       console.log(`[OAuth] ✅ CALLBACK: Tokens saved for user ${userId} at ${callbackTime}`);
 
-      res.send(
-        `<h1>✓ Authorization Successful!</h1><p>Close this window.</p><script>setTimeout(()=>window.close(),800);</script>`
-      );
+      // Set the userId in the popup's session to match the tokens we just saved
+      req.session.userId = userId;
+      await new Promise((resolve) => req.session.save((err: any) => resolve(err)));
+      console.log(`[OAuth] CALLBACK: Set session userId to ${userId}`);
+      
+      // Wait a bit to ensure everything is committed before callback response
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      // Return HTML that sends message to parent window and closes popup
+      res.send(`
+        <html>
+          <head><title>Authorization Complete</title></head>
+          <body>
+            <h1>✓ Authorization Successful!</h1>
+            <p>Setting up connection...</p>
+            <script>
+              // Notify parent window that OAuth was successful
+              if (window.opener) {
+                window.opener.postMessage(
+                  { type: 'oauth_success', userId: '${userId}' },
+                  '*'
+                );
+                console.log('[OAuth Popup] Sent success message to parent, closing...');
+              }
+              // Close popup after a brief delay
+              setTimeout(() => window.close(), 500);
+            </script>
+          </body>
+        </html>
+      `);
     } catch (error: any) {
       console.error(`[OAuth] CALLBACK ERROR:`, error.message);
       res.status(500).send(`<h1>Error</h1><p>${error.message}</p><script>setTimeout(()=>window.close(),2000);</script>`);
