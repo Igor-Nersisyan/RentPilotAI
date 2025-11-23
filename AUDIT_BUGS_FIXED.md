@@ -307,3 +307,73 @@ return alreadyInCustomFields
 - ✅ Build: Clean
 - ✅ Workflow: Restarted и работает
 
+
+
+---
+
+## 🐛 БАГ #4: PERSISTENCE - Старые привязки оставались при переключении таблиц (23.11.2025)
+
+### Проблема
+Когда пользователь подключается к НОВОЙ таблице, остаются старые привязки полей (fieldMapping) и типы колонок (fieldTypesMapping) из предыдущей таблицы.
+
+**Пример:**
+```
+1. Работаете с таблицей A
+   - Создали привязку: address → "Адрес"
+   - Установили тип: address → text
+   - Сохранилось в БД ✅
+
+2. Подключаетесь к таблице B (совсем другие колонки)
+   - **БАГ:** Видите старую привязку из таблицы A ❌
+   - Видите старый тип из таблицы A ❌
+   - Нужно всё переопределять
+```
+
+### Корень проблемы
+**Файл:** server/routes.ts (line 2280-2306)
+
+Endpoint `POST /api/user-settings/spreadsheet` просто обновлял `spreadsheetId`, не трогая старые:
+- `fieldMapping` (привязка полей)
+- `customFields` (кастомные колонки)  
+- `fieldTypesMapping` (типы колонок)
+
+Все эти данные оставались в БД и загружались для новой таблицы!
+
+### Исправление
+**Файл:** server/routes.ts (line 2282-2330)
+
+Добавлена логика обнаружения переключения таблиц:
+
+```typescript
+if (isSwitchingSpreadsheet) {
+  // Переключаемся на другую таблицу
+  const settings = await storage.updateUserSettings(userId, {
+    spreadsheetId,
+    spreadsheetName,
+    fieldMapping: undefined,      // 🗑️ ОЧИЩАЕМ старые привязки
+    customFields: undefined,      // 🗑️ ОЧИЩАЕМ старые колонки
+    fieldTypesMapping: undefined, // 🗑️ ОЧИЩАЕМ старые типы
+  });
+} else {
+  // Первое подключение или обновление той же таблицы
+  // Всё как было
+}
+```
+
+### Результат
+- ✅ **При подключении к НОВОЙ таблице:** Все старые настройки ОЧИЩАЮТСЯ
+- ✅ **Свежий старт:** Таблица B начинается с чистого листа
+- ✅ **При работе с ОДНОЙ таблицей:** Типы и привязки восстанавливаются при refresh
+- ✅ **Logs:** `[Spreadsheet] CLEARING old fieldMapping, customFields, and fieldTypesMapping`
+
+### Долгосрочное решение
+Если в будущем понадобится быстрое переключение между таблицами с восстановлением старых настроек, можно добавить таблицу истории:
+- `spreadsheet_history { id, userId, spreadsheetId, spreadsheetName, fieldMapping, customFields, fieldTypesMapping }`
+- При переключении → проверяем историю
+- Если есть → восстанавливаем старые настройки
+- Если нет → свежий старт
+
+Но для MVP текущее решение оптимально - всё чисто и понятно.
+
+**Статус:** ✅ FIXED, Build clean, Workflow running
+

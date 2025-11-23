@@ -2291,14 +2291,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { spreadsheetId, spreadsheetName } = validation.data;
+      
+      // Check if we're switching to a different spreadsheet
+      const currentSettings = await storage.getUserSettings(userId);
+      const isSwitchingSpreadsheet = currentSettings?.spreadsheetId && currentSettings.spreadsheetId !== spreadsheetId;
 
-      const settings = await storage.updateSpreadsheet( // Use `storage` alias
-        userId,
-        spreadsheetId,
-        spreadsheetName
-      );
+      if (isSwitchingSpreadsheet) {
+        console.log(`[Spreadsheet] User ${userId} switching from ${currentSettings.spreadsheetId} to ${spreadsheetId}`);
+        console.log(`[Spreadsheet] CLEARING old fieldMapping, customFields, and fieldTypesMapping`);
+        
+        // When switching spreadsheets, update with cleared field mappings
+        const settings = await storage.updateUserSettings(userId, {
+          spreadsheetId,
+          spreadsheetName,
+          fieldMapping: undefined,  // Clear old field mapping
+          customFields: undefined,  // Clear old custom fields
+          fieldTypesMapping: undefined,  // Clear old type mappings
+        });
+        
+        res.json(settings);
+      } else {
+        // First time connecting or updating same spreadsheet
+        const settings = await storage.updateSpreadsheet(
+          userId,
+          spreadsheetId,
+          spreadsheetName
+        );
 
-      res.json(settings);
+        res.json(settings);
+      }
     } catch (error: any) {
       console.error("Error updating spreadsheet:", error);
       res.status(500).json({ error: error.message || "Failed to update spreadsheet" });

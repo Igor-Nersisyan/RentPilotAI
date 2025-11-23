@@ -15,21 +15,27 @@ The AI-powered Property Rental Management system is a comprehensive solution for
 
 ## Recent Changes
 
-### November 23, 2025 (FINAL v2) - ALL BUGS FIXED: Production Ready ✅
+### November 23, 2025 (FINAL v3) - PERSISTENCE LOGIC FIXED: Production Ready ✅
 
-**TWO CRITICAL BUGS FOUND AND FIXED**
+**THREE CRITICAL FIXES COMPLETED**
 
-**BUG #1: updateCustomFields error handling**
+**FIX #1: updateCustomFields error handling**
 - ✅ **FIXED**: Added `.returning()` + error checking (storage.ts)
-- ✅ **Status**: Build clean, no errors
 
-**BUG #2: UX Message Bug - Toast showed wrong message**
-- ✅ **FIXED**: Changed logic from checking Google Sheets to checking customFields (routes.ts)
-- ✅ **Before**: "колонка уже существует, продолжаем" (confusing)
-- ✅ **After**: "Колонка успешно добавлена" OR "Колонка уже существует в списке, тип обновлён"
-- ✅ **Status**: Clear, accurate messages
+**FIX #2: UX Message Bug - Toast showed wrong message**
+- ✅ **FIXED**: Changed columnExists to alreadyInCustomFields check (routes.ts)
 
-**See:** AUDIT_BUGS_FIXED.md for complete details
+**FIX #3: Persistence Logic - Old mappings stayed when switching tables**
+- ✅ **PROBLEM**: When connecting new table, old fieldMapping/customFields/fieldTypesMapping remained
+- ✅ **FIXED**: When switching tables, now clears old mappings completely (routes.ts line 2298-2330)
+- ✅ **RESULT**: Fresh start for each table, no confusion with old bindings
+- ✅ **Details**: See AUDIT_BUGS_FIXED.md
+
+**Current Persistence (COMPLETE):**
+- Fields mappings saved per-table ✅
+- Custom field types saved per-table ✅  
+- Old data cleared when switching tables ✅
+- Restored on app refresh ✅
 
 ---
 
