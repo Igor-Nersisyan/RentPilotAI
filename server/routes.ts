@@ -850,6 +850,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Helper: Build field types mapping for AI context (DRY principle)
+  const buildFieldTypesMapping = (currentSettings: any): Record<string, string> => {
+    const fieldTypesMapping = currentSettings.fieldTypesMapping || {};
+    const customFields = currentSettings.customFields || [];
+    const allFieldTypes: Record<string, string> = {};
+    
+    // Add custom field types
+    customFields.forEach((field: any) => {
+      allFieldTypes[field.name] = field.type;
+    });
+    
+    // Add types from fieldTypesMapping
+    Object.entries(fieldTypesMapping).forEach(([field, type]: [string, any]) => {
+      allFieldTypes[field] = type;
+    });
+    
+    // Standard fields that always exist
+    allFieldTypes['address'] = 'text';
+    allFieldTypes['tenant'] = 'text';
+    allFieldTypes['contractDate'] = 'date';
+    allFieldTypes['rentAmount'] = 'money';
+    allFieldTypes['paymentDueDate'] = 'date';
+    allFieldTypes['paymentStatus'] = 'text';
+    allFieldTypes['lastPaymentDate'] = 'date';
+    
+    return allFieldTypes;
+  };
+
   // Unified AI action processing function (used by both text and voice)
   const processAIActions = async (
     aiResult: any,
@@ -861,7 +889,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     message: string = ""
   ): Promise<{ success: boolean; message?: string; error?: string }> => {
     // Get settings once for all actions
-    const settings = await storage.getUserSettings(userId); // Use `storage` alias
+    let settings = await storage.getUserSettings(userId); // Use `storage` alias
     if (!settings) {
       return {
         success: false,
@@ -911,10 +939,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           updatedMapping[action.data.columnName] = `custom_${action.data.columnName}`;
           await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
 
-          // Re-fetch validatedMapping for subsequent actions
+          // Re-fetch settings for subsequent actions (CRITICAL for batch operations)
+          // This ensures next actions see the new column type
           const updatedSettings = await storage.getUserSettings(userId); // Use `storage` alias
-          if (updatedSettings?.fieldMapping) {
-            Object.assign(validatedMapping, updatedSettings.fieldMapping);
+          if (updatedSettings) {
+            // Update outer settings reference so next actions see new types
+            Object.assign(settings, updatedSettings);
+            // Also update validatedMapping
+            if (updatedSettings?.fieldMapping) {
+              Object.assign(validatedMapping, updatedSettings.fieldMapping);
+            }
           }
 
           return columnExists 
@@ -1348,32 +1382,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedMapping
       );
 
-      // Build enriched field mapping with type information for AI
-      const fieldTypesMapping = settings.fieldTypesMapping || {};
-      const enrichedMapping = { ...validatedMapping };
-      const customFields = settings.customFields || [];
-      
-      // Add type info for AI - collect all custom field types
-      const allFieldTypes: Record<string, string> = {};
-      
-      // Add custom field types
-      customFields.forEach(field => {
-        allFieldTypes[field.name] = field.type;
-      });
-      
-      // Add types from fieldTypesMapping
-      Object.entries(fieldTypesMapping).forEach(([field, type]) => {
-        allFieldTypes[field] = type;
-      });
-      
-      // Standard fields that always exist
-      allFieldTypes['address'] = 'text';
-      allFieldTypes['tenant'] = 'text';
-      allFieldTypes['contractDate'] = 'date';
-      allFieldTypes['rentAmount'] = 'money';
-      allFieldTypes['paymentDueDate'] = 'date';
-      allFieldTypes['paymentStatus'] = 'text';
-      allFieldTypes['lastPaymentDate'] = 'date';
+      // Build field types mapping for AI context using helper
+      const allFieldTypes = buildFieldTypesMapping(settings);
 
       // Process with AI (передаём всю таблицу, маппинг и информацию о типах полей)
       const aiResult = await processTextWithAI(message, validatedMapping, properties, allFieldTypes);
@@ -1475,23 +1485,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedMapping
       );
 
-      // Build field types mapping for AI context (same as text input)
-      const fieldTypesMapping = settings.fieldTypesMapping || {};
-      const customFields = settings.customFields || [];
-      const allFieldTypes: Record<string, string> = {};
-      customFields.forEach(field => {
-        allFieldTypes[field.name] = field.type;
-      });
-      Object.entries(fieldTypesMapping).forEach(([field, type]) => {
-        allFieldTypes[field] = type;
-      });
-      allFieldTypes['address'] = 'text';
-      allFieldTypes['tenant'] = 'text';
-      allFieldTypes['contractDate'] = 'date';
-      allFieldTypes['rentAmount'] = 'money';
-      allFieldTypes['paymentDueDate'] = 'date';
-      allFieldTypes['paymentStatus'] = 'text';
-      allFieldTypes['lastPaymentDate'] = 'date';
+      // Build field types mapping for AI context using helper
+      const allFieldTypes = buildFieldTypesMapping(settings);
 
       // 3. Обрабатываем текст через OpenAI как обычный текстовый ввод
       console.log(`[Voice] 🤖 Processing with AI...`);
@@ -1672,23 +1667,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           validatedMapping
         );
 
-        // Build field types mapping for AI context
-        const fieldTypesMapping = settings.fieldTypesMapping || {};
-        const customFields = settings.customFields || [];
-        const allFieldTypes: Record<string, string> = {};
-        customFields.forEach(field => {
-          allFieldTypes[field.name] = field.type;
-        });
-        Object.entries(fieldTypesMapping).forEach(([field, type]) => {
-          allFieldTypes[field] = type;
-        });
-        allFieldTypes['address'] = 'text';
-        allFieldTypes['tenant'] = 'text';
-        allFieldTypes['contractDate'] = 'date';
-        allFieldTypes['rentAmount'] = 'money';
-        allFieldTypes['paymentDueDate'] = 'date';
-        allFieldTypes['paymentStatus'] = 'text';
-        allFieldTypes['lastPaymentDate'] = 'date';
+        // Build field types mapping for AI context using helper
+        const allFieldTypes = buildFieldTypesMapping(settings);
 
         // Process the Word document content as text using already imported function
         const aiResult = await processTextWithAI(documentText, validatedMapping, properties, allFieldTypes);
@@ -1743,23 +1723,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           validatedMapping
         );
 
-        // Build field types mapping for AI context
-        const fieldTypesMapping = settings.fieldTypesMapping || {};
-        const customFields = settings.customFields || [];
-        const allFieldTypes: Record<string, string> = {};
-        customFields.forEach(field => {
-          allFieldTypes[field.name] = field.type;
-        });
-        Object.entries(fieldTypesMapping).forEach(([field, type]) => {
-          allFieldTypes[field] = type;
-        });
-        allFieldTypes['address'] = 'text';
-        allFieldTypes['tenant'] = 'text';
-        allFieldTypes['contractDate'] = 'date';
-        allFieldTypes['rentAmount'] = 'money';
-        allFieldTypes['paymentDueDate'] = 'date';
-        allFieldTypes['paymentStatus'] = 'text';
-        allFieldTypes['lastPaymentDate'] = 'date';
+        // Build field types mapping for AI context using helper
+        const allFieldTypes = buildFieldTypesMapping(settings);
 
         // Process PDF text with AI (same as voice/text input)
         const { processTextWithAI } = await import("./openai-client");
