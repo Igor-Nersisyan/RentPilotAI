@@ -2050,6 +2050,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Google OAuth - Callback handler
   app.get("/api/google-sheets/callback", async (req, res) => {
+    console.log(`\n\n${'='.repeat(80)}`);
+    console.log(`[OAuth] ===== CALLBACK ENDPOINT HIT =====`);
+    console.log(`[OAuth] Full URL: ${req.originalUrl}`);
+    console.log(`[OAuth] Query params:`, req.query);
+    console.log(`[OAuth] Session ID: ${req.sessionID}`);
+    console.log(`[OAuth] Session userID: ${req.session.userId}`);
+    console.log(`${'='.repeat(80)}\n`);
+    
     try {
       const { code, error, state } = req.query;
       const callbackTime = new Date().toISOString();
