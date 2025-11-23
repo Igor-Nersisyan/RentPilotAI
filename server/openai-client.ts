@@ -297,14 +297,42 @@ Examples:
 
 NEVER use format with city first like "Москва, ул. Тверская, 10" - this is WRONG!
 
-For add column:
+For add column - CRITICAL INSTRUCTIONS FOR COLUMN TYPE DETECTION:
 {
   "action": "add_column",
   "data": {
     "columnName": "string (название новой колонки)",
-    "columnType": "text" | "number" | "date" | "money" (тип данных, выбери из КЛЮЧА ТИПОВ ПОЛЕЙ выше!)
+    "columnType": "text" | "number" | "date" | "money"
   }
 }
+
+*** IMPORTANT: How to determine columnType from field name ***
+Analyze the field name (columnName) to determine the correct type:
+
+MONEY TYPE - use if field name contains any of these keywords:
+- русский: "тариф", "цена", "стоимость", "сумма", "оплата", "платёж", "доход", "расход", "коммунальн", "холод", "горяч", "электро"
+- english: "price", "cost", "amount", "payment", "revenue", "expense", "tariff", "rate", "utility"
+- Examples: "Тариф ЖКУ", "Цена услуги", "Сумма платежа" → type: "money"
+
+NUMBER TYPE - use if field name contains keywords but NOT money-related:
+- русский: "площадь", "количество", "кол-во", "число", "жильцы", "этаж", "комнат", "процент", "уровень", "место"
+- english: "area", "quantity", "count", "number", "rooms", "floor", "level", "percentage", "people"
+- Examples: "Площадь м²", "Количество жильцов", "Этаж" → type: "number"
+
+DATE TYPE - use if field name contains keywords:
+- русский: "дата", "день", "когда", "проверк", "осмотр", "контроль", "поверк", "регистр", "срок", "начало", "конец"
+- english: "date", "day", "time", "inspection", "audit", "registered", "deadline", "start", "end"
+- Examples: "Дата проверки", "День регистрации", "Контроль срок" → type: "date"
+
+TEXT TYPE - use as default when you can't determine from name, or if field is clearly text:
+- Examples: "Примечания", "Комментарии", "Информация" → type: "text"
+
+EXAMPLE DETERMINATIONS:
+- "Тариф ЖКУ" → type: "money" (contains "тариф")
+- "Площадь кв.м" → type: "number" (contains "площадь")
+- "Количество жильцов" → type: "number" (contains "количество")
+- "Дата проверки" → type: "date" (contains "дата")
+- "Заметки" → type: "text" (no specific keyword)
 
 For batch update field (update same field for all properties):
 {
@@ -548,8 +576,7 @@ export async function processExcelImportWithAI(params: {
           if (excelColName) {
             // Extract values for this column
             const columnValues = excelData.map((row: any) => row[excelColName]).filter(v => v !== null && v !== undefined);
-            // Pass field name to enable semantic analysis (e.g., "Тариф ЖКУ" → "money")
-            const detectedType = detectColumnType(columnValues, excelColName);
+            const detectedType = detectColumnType(columnValues);
             columnTypes[columnName] = detectedType;
             console.log(`[Excel Import] Detected type for "${columnName}": ${detectedType}`);
           }

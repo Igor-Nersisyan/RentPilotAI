@@ -35,8 +35,12 @@ The system employs a modern full-stack architecture with a clear separation betw
     - **Google Sheets Data Structure**: Syncs with a "Properties" Google Sheet, defining standard columns (address, tenant, contract date, rent amount, payment due date, payment status, last payment, notes) and dynamically identifying custom fields from sheet headers.
     - **Custom Fields**: Supports text, number, date, and money types. Money fields feature automatic, real-time currency conversion across the entire application.
     - **Real-time Conversion**: All currency conversions utilize live exchange rates.
-    - **Agent Capabilities**: The AI agent can perform all UI operations, including navigation, property CRUD operations (create, read, update, delete) with all field types, search/filter/sort, bulk actions, custom field management, data export, currency settings, notification configuration, and detailed property viewing. The agent also supports batch operations and intelligent field type detection (text, number, date, money) for new columns.
-    - **Field Type Detection**: Uses semantic analysis of field names (e.g., "Тариф ЖКУ" → money, "Площадь" → number, "Дата проверки" → date) as primary method, with fallback to data value analysis for ambiguous cases. Supports both Russian and English keywords.
+    - **Agent Capabilities**: The AI agent can perform all UI operations, including navigation, property CRUD operations (create, read, update, delete) with all field types, search/filter/sort, bulk actions, custom field management, data export, currency settings, notification configuration, and detailed property viewing. The agent also supports batch operations and intelligent field type determination for new columns.
+    - **Field Type Determination**: When agent adds custom fields via add_column, it analyzes the field name to determine the correct type:
+      - **Money**: Fields containing "тариф", "цена", "стоимость", "оплата", "платёж", "доход", "расход", "коммунальн", etc.
+      - **Number**: Fields containing "площадь", "количество", "жильцы", "этаж", "комнат", "процент", etc.
+      - **Date**: Fields containing "дата", "проверк", "осмотр", "контроль", "поверк", "регистр", "срок", etc.
+      - **Text**: Default type for fields that don't match above patterns.
 
 ## External Dependencies
 

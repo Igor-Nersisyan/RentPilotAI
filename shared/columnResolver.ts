@@ -207,89 +207,10 @@ export function getFieldType(canonicalName: string): "text" | "number" | "date" 
 }
 
 /**
- * Infer data type from field name using semantic analysis
- * This is the primary method for custom fields - uses field name to determine type
- * before analyzing data values
+ * Detect column type based on sample values
+ * Returns the most likely type for a column based on its data
  */
-export function inferTypeFromFieldName(fieldName: string): "text" | "number" | "date" | "money" | null {
-  if (!fieldName) return null;
-  
-  const normalized = normalizeColumnName(fieldName);
-  
-  // Money-related keywords (в русском и английском)
-  const moneyKeywords = [
-    // русский
-    'тариф', 'цена', 'стоимость', 'сумма', 'оплата', 'платёж', 'взнос', 'пошлина',
-    'расход', 'доход', 'счёт', 'денег', 'рубль', 'руб', 'копейка', 'плата', 'заработ',
-    'премия', 'бонус', 'штраф', 'комиссия', 'сбор', 'налог', 'взнос', 'потребление',
-    'тарифная', 'коммунальн', 'арендн', 'скважин', 'холод', 'горяч', 'электро',
-    // английский
-    'price', 'cost', 'amount', 'payment', 'charge', 'fee', 'rate', 'tariff', 'salary',
-    'revenue', 'expense', 'total', 'rent', 'utility', 'invoice', 'bill', 'balance',
-  ];
-  
-  // Date-related keywords
-  const dateKeywords = [
-    // русский
-    'дата', 'день', 'когда', 'время', 'до', 'с', 'по', 'период', 'срок', 'начало',
-    'конец', 'проверк', 'осмотр', 'контроль', 'поверк', 'ревизи', 'аудит', 'годовщин',
-    'выпуск', 'рождени', 'создани', 'открыти', 'закрыти', 'регистр', 'истечени',
-    // английский
-    'date', 'day', 'time', 'period', 'from', 'to', 'start', 'end', 'birth', 'created',
-    'registered', 'expires', 'deadline', 'due', 'inspection', 'audit', 'anniversary',
-  ];
-  
-  // Number-related keywords (NOT money, NOT date)
-  const numberKeywords = [
-    // русский
-    'количество', 'кол-во', 'число', 'номер', 'площадь', 'объём', 'вес', 'высот',
-    'ширин', 'длин', 'ком', 'комнат', 'этаж', 'уровень', 'поря', 'по/п', 'п/п',
-    'проц', 'процент', 'ставк', 'налог', 'вычет', 'скид', 'жильц', 'человек', 'люд',
-    'аналит', 'квартир', 'паркинг', 'место', 'степен', 'рейтинг', 'баль', 'оценк',
-    'порядк', 'порядков', 'класс', 'категор', 'группа', 'каталог', 'уровень',
-    // английский
-    'quantity', 'count', 'number', 'area', 'volume', 'weight', 'height', 'width',
-    'length', 'rooms', 'floor', 'level', 'percentage', 'percent', 'people', 'rate',
-  ];
-  
-  // Check for money keywords
-  for (const keyword of moneyKeywords) {
-    if (normalized.includes(keyword)) {
-      return 'money';
-    }
-  }
-  
-  // Check for date keywords
-  for (const keyword of dateKeywords) {
-    if (normalized.includes(keyword)) {
-      return 'date';
-    }
-  }
-  
-  // Check for number keywords
-  for (const keyword of numberKeywords) {
-    if (normalized.includes(keyword)) {
-      return 'number';
-    }
-  }
-  
-  return null; // Cannot determine from name, analyze values instead
-}
-
-/**
- * Detect column type based on field name and sample values
- * First tries to infer from field name (for custom fields), then analyzes data values
- * Returns the most likely type for a column based on its semantic meaning and data
- */
-export function detectColumnType(values: any[], fieldName?: string): "text" | "number" | "date" | "money" {
-  // First: Try to infer from field name (primary method for custom fields)
-  if (fieldName) {
-    const typeFromName = inferTypeFromFieldName(fieldName);
-    if (typeFromName) {
-      console.log(`[Type Detection] Field "${fieldName}" → ${typeFromName} (from field name)`);
-      return typeFromName;
-    }
-  }
+export function detectColumnType(values: any[]): "text" | "number" | "date" | "money" {
   if (!values || values.length === 0) return "text";
   
   // Filter out empty values
