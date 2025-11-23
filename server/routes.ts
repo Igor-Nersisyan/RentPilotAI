@@ -2626,6 +2626,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.session.userId || "demo-user";
       const { spreadsheetId } = req.body;
 
+      console.log(`[Delete] Starting delete for spreadsheetId: ${spreadsheetId}, userId: ${userId}`);
+
       if (!spreadsheetId) {
         return res.status(400).json({ error: "Spreadsheet ID is required" });
       }
@@ -2633,19 +2635,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const settings = await storage.getUserSettings(userId);
 
       if (!settings?.oauthTokens?.access_token) {
+        console.log(`[Delete] Not authenticated for user ${userId}`);
         return res.status(401).json({ error: "Not authenticated" });
       }
 
+      // Check if token is expired and refresh if needed
+      let accessToken = settings.oauthTokens.access_token;
+      if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
+        console.log(`[Delete] Token expired for user ${userId}, refreshing...`);
+        if (settings.oauthTokens.refresh_token) {
+          const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
+          accessToken = newTokens.access_token!;
+
+          await storage.updateOAuthTokens(userId, {
+            access_token: accessToken,
+            refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
+            expiry_date: newTokens.expiry_date || undefined,
+          });
+          console.log(`[Delete] Token refreshed for user ${userId}`);
+        } else {
+          return res.status(401).json({ error: "Token expired and no refresh token available" });
+        }
+      }
+
       // Delete the file from Google Drive
+      console.log(`[Delete] Getting drive client for user ${userId}...`);
       const driveClient = await getUncachableDriveClient(userId);
+      
+      console.log(`[Delete] Deleting file ${spreadsheetId}...`);
       await driveClient.files.delete({
         fileId: spreadsheetId,
+        supportsAllDrives: true,
       });
 
-      console.log(`[Delete] Deleted spreadsheet ${spreadsheetId} for user ${userId}`);
+      // If the deleted spreadsheet is the currently selected one, clear it from user settings
+      if (settings.spreadsheetId === spreadsheetId) {
+        console.log(`[Delete] Deleted spreadsheet is the current one, clearing from settings`);
+        await storage.updateUserSettings(userId, {
+          spreadsheetId: null,
+          spreadsheetName: null,
+          fieldMapping: null,
+        });
+      }
+
+      console.log(`[Delete] Successfully deleted spreadsheet ${spreadsheetId} for user ${userId}`);
       res.json({ success: true, message: "Таблица удалена" });
     } catch (error: any) {
       console.error("[Delete] Error deleting spreadsheet:", error);
+      console.error("[Delete] Error details:", {
+        message: error.message,
+        status: error.status,
+        code: error.code,
+      });
       res.status(500).json({ error: error.message || "Failed to delete spreadsheet" });
     }
   });
