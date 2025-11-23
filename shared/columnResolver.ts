@@ -21,42 +21,42 @@ export const CANONICAL_FIELDS: CanonicalField[] = [
   {
     canonical: "address",
     type: "text",
-    synonyms: ["address", "Address", "Адрес", "Объект", "Помещение", "Property"],
+    synonyms: ["address", "Address", "Адрес", "Объект", "Помещение", "Property", "Место", "Локация", "Расположение"],
   },
   {
     canonical: "tenant",
     type: "text",
-    synonyms: ["tenant", "Tenant", "Арендатор", "Жилец", "Наниматель", "Квартиросъёмщик"],
+    synonyms: ["tenant", "Tenant", "Арендатор", "Жилец", "Наниматель", "Квартиросъёмщик", "Собственник", "ФИО", "Имя"],
   },
   {
     canonical: "contractDate",
     type: "date",
-    synonyms: ["contractDate", "Contract Date", "Дата договора", "Дата контракта"],
+    synonyms: ["contractDate", "Contract Date", "Дата договора", "Дата контракта", "Договор", "Дата начала", "Начало контракта"],
   },
   {
     canonical: "rentAmount",
     type: "number",
-    synonyms: ["rentAmount", "Rent Amount", "Сумма аренды", "Арендная плата", "Оплата"],
+    synonyms: ["rentAmount", "Rent Amount", "Сумма аренды", "Арендная плата", "Оплата", "Тариф", "Сумма", "Стоимость"],
   },
   {
     canonical: "paymentDueDate",
     type: "date",
-    synonyms: ["paymentDueDate", "Payment Due Date", "Дата оплаты", "Срок оплаты"],
+    synonyms: ["paymentDueDate", "Payment Due Date", "Дата оплаты", "Срок оплаты", "Оплатить до", "Дедлайн", "Сроки"],
   },
   {
     canonical: "paymentStatus",
     type: "text",
-    synonyms: ["paymentStatus", "Payment Status", "Статус оплаты", "Статус платежа", "Статус"],
+    synonyms: ["paymentStatus", "Payment Status", "Статус оплаты", "Статус платежа", "Статус", "Состояние"],
   },
   {
     canonical: "lastPaymentDate",
     type: "date",
-    synonyms: ["lastPaymentDate", "Last Payment Date", "Дата последнего платежа", "Последний платёж", "Последняя оплата"],
+    synonyms: ["lastPaymentDate", "Last Payment Date", "Дата последнего платежа", "Последний платёж", "Последняя оплата", "Дата платежа"],
   },
   {
     canonical: "notes",
     type: "text",
-    synonyms: ["notes", "Notes", "Заметки", "Примечания", "Комментарии", "Remarks"],
+    synonyms: ["notes", "Notes", "Заметки", "Примечания", "Комментарии", "Remarks", "Описание", "Замечания"],
   },
 ];
 
