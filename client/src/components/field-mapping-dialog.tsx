@@ -92,13 +92,25 @@ export function FieldMappingDialog({
   const isLoading = isLoadingHeaders || isLoadingSettings;
   const bothLoaded = isSettingsSuccess && isHeadersSuccess;
 
+  // Fields to exclude from mapping
+  const EXCLUDED_CUSTOM_FIELDS = [
+    "Телефон",
+    "Тариф ЖКУ",
+    "Площадь (м²)",
+    "Дата проверки",
+    "Задолженность",
+    "Кол-во жильцов",
+  ];
+
   // Build canonical fields list including custom fields
   const CANONICAL_FIELDS = [
     ...BASE_CANONICAL_FIELDS,
-    ...customFields.map((field) => ({
-      value: `custom_${field.name}`,
-      label: `${field.name} (пользовательское)`,
-    })),
+    ...customFields
+      .filter((field) => !EXCLUDED_CUSTOM_FIELDS.includes(field.name))
+      .map((field) => ({
+        value: `custom_${field.name}`,
+        label: `${field.name} (пользовательское)`,
+      })),
     { value: "UNUSED", label: "Не использовать" },
   ];
 
@@ -255,6 +267,15 @@ export function FieldMappingDialog({
       value: `custom_${field.name}`,
       label: field.name,
     }));
+  };
+
+  // Get display label for a canonical field value (strips custom_ prefix)
+  const getCanonicalFieldLabel = (value: string) => {
+    const field = CANONICAL_FIELDS.find((f) => f.value === value);
+    if (field) {
+      return field.label.replace(" (пользовательское)", "");
+    }
+    return value;
   };
 
   return (
