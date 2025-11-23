@@ -633,13 +633,17 @@ ${smartMapping.columnsToCreate.map(col => {
 
         const aiResponse = JSON.parse(response.choices[0]?.message?.content || "{}");
         
+        console.log(`[AI Excel Import] Raw AI response:`, JSON.stringify(aiResponse, null, 2));
+        console.log(`[AI Excel Import] AI returned columnTypes:`, aiResponse.columnTypes);
+        
         const plan = {
           columnsToCreate: smartMapping.columnsToCreate,
           fieldMapping: smartMapping.fieldMapping,
           defaultValues: aiResponse.defaultValues || {},
-          columnTypes: aiResponse.columnTypes || columnTypes,
+          columnTypes: aiResponse.columnTypes || {},
         };
         
+        console.log(`[AI Excel Import] Final plan columnTypes:`, plan.columnTypes);
         console.log(`[AI Excel Import] Final plan:`, plan);
 
         // Execute the plan: create columns
