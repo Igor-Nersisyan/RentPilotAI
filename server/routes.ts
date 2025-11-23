@@ -157,17 +157,20 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
   const mapping: Record<string, string> = {};
   const headerLower = headers.map(h => h.toLowerCase());
   
-  // Define patterns for each canonical field
-  const patterns: Record<string, RegExp[]> = {
-    address: [/адрес/, /адреса/, /location/, /address/],
-    tenant: [/арендатор/, /жилец/, /заемщик/, /tenant/, /renter/, /occupant/],
-    contractDate: [/дата контракта/, /дата договора/, /contract date/, /agreement date/],
-    rentAmount: [/сумма/, /размер/, /rent/, /ареnd/],  // Fixed: Simple match for "сумма" and "размер"
-    paymentDueDate: [/дата.*платеж/, /платеж.*дата/, /due date/, /payment date/, /срок/, /deadline/],
-    paymentStatus: [/статус/, /status/, /payment.*status/, /платеж/, /оплат/],  // Fixed: "Статус" matches /статус/
-    lastPaymentDate: [/последняя/, /last.*payment/, /последний платеж/],
-    notes: [/заметки/, /примечани/, /комментари/, /notes/, /comments/, /заметка/, /примечание/],
-  };
+  // Define patterns for each canonical field using array for guaranteed order
+  // Order is CRITICAL: more specific patterns must be checked first to avoid false matches
+  const patterns: Array<[string, RegExp[]]> = [
+    ["address", [/адрес/, /адреса/, /location/, /address/]],
+    ["tenant", [/арендатор/, /жилец/, /заемщик/, /tenant/, /renter/, /occupant/]],
+    ["contractDate", [/дата контракта/, /дата договора/, /contract date/, /agreement date/, /контракт/]],
+    ["rentAmount", [/сумма/, /размер/, /rent/, /ареnd/]],
+    // lastPaymentDate MUST be checked BEFORE paymentStatus to avoid matching on /оплат/
+    ["lastPaymentDate", [/последняя.*оплат/, /last.*payment/, /последний платеж/, /последняя/]],
+    // paymentDueDate MUST be checked BEFORE paymentStatus
+    ["paymentDueDate", [/дата.*платеж/, /платеж.*дата/, /due date/, /payment date/, /срок/, /deadline/]],
+    ["paymentStatus", [/статус/, /status/, /payment.*status/]],
+    ["notes", [/заметки/, /примечани/, /комментари/, /notes/, /comments/, /заметка/, /примечание/]],
+  ];
   
   // Try to match each header
   for (let i = 0; i < headers.length; i++) {
@@ -177,8 +180,8 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     // Skip ID columns
     if (headerLowerVal === 'id' || headerLowerVal === 'айди') continue;
     
-    // Find best match
-    for (const [field, patternList] of Object.entries(patterns)) {
+    // Find best match (order-dependent iteration through patterns array)
+    for (const [field, patternList] of patterns) {
       if (patternList.some(pattern => pattern.test(headerLowerVal))) {
         // If we haven't mapped this field yet, or this is a better match
         if (!mapping[header]) {

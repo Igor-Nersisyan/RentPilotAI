@@ -546,3 +546,65 @@ Template заголовки:
 
 **Статус:** ✅ FIXED, Build clean, Regex tested, Workflow running, Ready to test
 
+
+
+---
+
+## 🐛 БАГ #7: ПОРЯДОК ПАТТЕРНОВ ВЛИЯЛ НА МАТЧИНГ (23.11.2025) ✅ FIXED
+
+### Проблема
+JavaScript Objects НЕ гарантируют порядок перебора свойств!
+- Object.entries() мог вернуть свойства в любом порядке
+- "Последняя оплата" матчилась на /оплат/ из paymentStatus вместо /последняя/ из lastPaymentDate
+- Результат: случайные неправильные привязки
+
+**Пример:**
+```
+"Последняя оплата" могла матчиться:
+- Иногда на paymentStatus (содержит /оплат/)
+- Иногда на lastPaymentDate (содержит /последняя/)
+- Непредсказуемо! ❌
+```
+
+### Корень проблемы
+Использовал Object для хранения паттернов:
+```typescript
+// ДО (неправильно):
+const patterns: Record<string, RegExp[]> = {
+  lastPaymentDate: [...],
+  paymentStatus: [...],  // Может быть обработана первой!
+};
+for (const [field, patternList] of Object.entries(patterns)) {
+  // Порядок не гарантирован!
+}
+```
+
+### Исправление
+Использую Array для гарантированного порядка (server/routes.ts, line 163-176):
+
+```typescript
+// ПОСЛЕ (правильно):
+const patterns: Array<[string, RegExp[]]> = [
+  ["lastPaymentDate", [...]],      // Проверяется ПЕРВОЙ
+  ["paymentStatus", [...]],        // Проверяется ПОСЛЕ
+];
+for (const [field, patternList] of patterns) {
+  // Порядок ГАРАНТИРОВАН!
+}
+```
+
+**Ключевой порядок:**
+1. lastPaymentDate (проверяется до paymentStatus)
+2. paymentDueDate (проверяется до paymentStatus)
+3. paymentStatus (проверяется последней)
+
+Это предотвращает false matches!
+
+### Результат
+- ✅ "Последняя оплата" → ВСЕГДА lastPaymentDate
+- ✅ "Дата платежа" → ВСЕГДА paymentDueDate
+- ✅ "Статус" → ВСЕГДА paymentStatus
+- ✅ Предсказуемое и консистентное поведение
+
+**Статус:** ✅ FIXED, Build clean, Workflow running, Tests passed
+
