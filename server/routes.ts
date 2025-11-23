@@ -166,8 +166,8 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     ["rentAmount", [/сумма/, /размер/, /rent/, /ареnd/]],
     // lastPaymentDate MUST be checked BEFORE paymentStatus to avoid matching on /оплат/
     ["lastPaymentDate", [/последняя.*оплат/, /last.*payment/, /последний платеж/, /последняя/]],
-    // paymentDueDate MUST be checked BEFORE paymentStatus
-    ["paymentDueDate", [/дата.*платеж/, /платеж.*дата/, /due date/, /payment date/, /срок/, /deadline/]],
+    // paymentDueDate MUST be checked BEFORE paymentStatus - includes both "оплаты" and "платежа" variants
+    ["paymentDueDate", [/дата.*оплат/, /дата.*платеж/, /платеж.*дата/, /due date/, /payment date/, /срок/, /deadline/]],
     ["paymentStatus", [/статус/, /status/, /payment.*status/]],
     ["notes", [/заметки/, /примечани/, /комментари/, /notes/, /comments/, /заметка/, /примечание/]],
   ];
@@ -179,6 +179,9 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     
     // Skip ID columns
     if (headerLowerVal === 'id' || headerLowerVal === 'айди') continue;
+    
+    // Skip custom fields - they'll be added below
+    if (header.startsWith('custom_')) continue;
     
     // Find best match (order-dependent iteration through patterns array)
     for (const [field, patternList] of patterns) {
@@ -192,11 +195,18 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     }
   }
   
+  // Add all custom fields from headers to mapping
+  for (const header of headers) {
+    if (header.startsWith('custom_')) {
+      mapping[header] = header; // Map to itself (it's already the canonical name)
+    }
+  }
+  
   // Ensure address field is mapped (required)
   if (!Object.values(mapping).includes('address')) {
     // Try to map first non-ID column to address as fallback
     for (const header of headers) {
-      if (header.toLowerCase() !== 'id' && header.toLowerCase() !== 'айди') {
+      if (header.toLowerCase() !== 'id' && header.toLowerCase() !== 'айди' && !header.startsWith('custom_')) {
         mapping[header] = 'address';
         break;
       }
