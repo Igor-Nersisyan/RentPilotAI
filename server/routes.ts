@@ -162,11 +162,11 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     address: [/адрес/, /адреса/, /location/, /address/],
     tenant: [/арендатор/, /жилец/, /заемщик/, /tenant/, /renter/, /occupant/],
     contractDate: [/дата контракта/, /дата договора/, /contract date/, /agreement date/],
-    rentAmount: [/сумма.*ареnd/, /размер.*ареnd/, /ареnd.*сумм/, /rent.*amount/, /monthly.*rent/, /ареnd/, /rent/],
-    paymentDueDate: [/дата.*платеж/, /платеж.*дата/, /due date/, /payment date/],
-    paymentStatus: [/статус.*платеж/, /платеж.*статус/, /status/, /payment.*status/],
-    lastPaymentDate: [/последняя.*платеж/, /платеж.*дата/, /last.*payment/],
-    notes: [/заметки/, /примечани/, /комментари/, /notes/, /comments/],
+    rentAmount: [/сумма/, /размер/, /rent/, /ареnd/],  // Fixed: Simple match for "сумма" and "размер"
+    paymentDueDate: [/дата.*платеж/, /платеж.*дата/, /due date/, /payment date/, /срок/, /deadline/],
+    paymentStatus: [/статус/, /status/, /payment.*status/, /платеж/, /оплат/],  // Fixed: "Статус" matches /статус/
+    lastPaymentDate: [/последняя/, /last.*payment/, /последний платеж/],
+    notes: [/заметки/, /примечани/, /комментари/, /notes/, /comments/, /заметка/, /примечание/],
   };
   
   // Try to match each header
