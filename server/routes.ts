@@ -918,7 +918,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const customFields = settings.customFields || [];
           const fieldType = action.data.columnType || "text";
 
-          if (!customFields.some(f => f.name === action.data.columnName)) {
+          // Check if it's already in customFields (NEW addition vs existing)
+          const alreadyInCustomFields = customFields.some(f => f.name === action.data.columnName);
+          
+          if (!alreadyInCustomFields) {
             customFields.push({
               name: action.data.columnName,
               type: fieldType as "text" | "number" | "date" | "money",
@@ -951,8 +954,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
 
-          return columnExists 
-            ? `Колонка "${action.data.columnName}" уже существует, продолжаем обработку`
+          return alreadyInCustomFields 
+            ? `Колонка "${action.data.columnName}" уже существует в списке, тип обновлён на: ${fieldType}`
             : `Колонка "${action.data.columnName}" успешно добавлена в таблицу (тип: ${fieldType})`;
         }
 

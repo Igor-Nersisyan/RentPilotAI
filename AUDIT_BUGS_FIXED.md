@@ -267,3 +267,43 @@ allFieldTypes: Record<string, string> ✓
 - ✅ Working workflows
 
 **Status: PRODUCTION READY** 🎉
+
+
+---
+
+## 🐛 БАГ #3: UX MESSAGE BUG - ИСПРАВЛЕН (23.11.2025)
+
+### Проблема
+Toast сообщение при создании колонки показывало:
+- "Колонка задолженность уже существует, продолжаем обработку"
+- Даже когда колонка была ТОЛЬКО ЧТО СОЗДАНА
+
+### Причина
+Логика использовала `columnExists` (проверка в Google Sheets) вместо `alreadyInCustomFields` (проверка в нашей системе).
+
+Если колонка уже была в Google Sheets но не в customFields, возвращалось неправильное сообщение.
+
+### Исправление
+**Файл:** server/routes.ts (line 925, 960-962)
+
+```javascript
+// Было (НЕПРАВИЛЬНО):
+const columnExists = existingHeaders.includes(action.data.columnName);
+// ... код ...
+return columnExists 
+  ? "уже существует, продолжаем"  // ❌
+
+// Стало (ПРАВИЛЬНО):
+const alreadyInCustomFields = customFields.some(f => f.name === action.data.columnName);
+// ... код ...
+return alreadyInCustomFields 
+  ? "уже существует в списке, тип обновлён"  // ✓ Точное сообщение
+  : "успешно добавлена в таблицу"           // ✓ Понятное сообщение
+```
+
+### Результат
+- ✅ NEW колонка: "Колонка успешно добавлена в таблицу (тип: деньги)"
+- ✅ Existing колонка: "Колонка уже существует в списке, тип обновлён на: деньги"
+- ✅ Build: Clean
+- ✅ Workflow: Restarted и работает
+
