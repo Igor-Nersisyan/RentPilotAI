@@ -79,6 +79,20 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
     throw new Error("GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET должны быть установлены");
   }
 
+  // PRIORITY 0 (HIGHEST): Explicit redirect URI from env var (registered in Google Cloud Console)
+  if (process.env.GOOGLE_REDIRECT_URI) {
+    console.log(`[OAuth] ✓ Using explicit GOOGLE_REDIRECT_URI from environment`);
+    console.log(`[OAuth] FINAL redirect URI: ${process.env.GOOGLE_REDIRECT_URI}`);
+    return new google.auth.OAuth2(clientId, clientSecret, process.env.GOOGLE_REDIRECT_URI);
+  }
+
+  // If function param provided, use it
+  if (redirectUri) {
+    console.log(`[OAuth] ✓ Using redirectUri from function parameter`);
+    console.log(`[OAuth] FINAL redirect URI: ${redirectUri}`);
+    return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+  }
+
   // Determine base URL based on Replit environment
   let baseUrl: string;
 
@@ -130,7 +144,7 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
     console.log(`[OAuth] ✓ Using localhost (local development)`);
   }
 
-  const callbackUri = redirectUri || `${baseUrl}/api/google-sheets/callback`;
+  const callbackUri = `${baseUrl}/api/google-sheets/callback`;
 
   console.log(`[OAuth] FINAL redirect URI: ${callbackUri}`);
 
