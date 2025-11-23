@@ -99,19 +99,26 @@ class UserSettingsStorage {
   /**
    * Update custom fields (creates user settings if not exists)
    */
-  async updateCustomFields(userId: string, customFields: CustomField[]) {
+  async updateCustomFields(userId: string, customFields: CustomField[]): Promise<UserSettingsDB> {
     const settings = await this.getUserSettings(userId);
     if (!settings) {
       throw new Error("User settings not found");
     }
 
-    await db
+    const result = await db
       .update(userSettings)
       .set({
         customFields,
         updatedAt: new Date(),
       })
-      .where(eq(userSettings.userId, userId));
+      .where(eq(userSettings.userId, userId))
+      .returning();
+
+    if (!result || !result[0]) {
+      throw new Error("Failed to update custom fields");
+    }
+
+    return result[0];
   }
 
   /**
