@@ -36,12 +36,13 @@ The system employs a modern full-stack architecture with a clear separation betw
     - **Custom Fields**: Supports text, number, date, and money types. Money fields feature automatic, real-time currency conversion across the entire application.
     - **Real-time Conversion**: All currency conversions utilize live exchange rates.
     - **Agent Capabilities**: The AI agent can perform all UI operations, including navigation, property CRUD operations (create, read, update, delete) with all field types, search/filter/sort, bulk actions, custom field management, data export, currency settings, notification configuration, and detailed property viewing. The agent also supports batch operations and intelligent field type determination for new columns.
-    - **Field Type Determination**: Both when agent adds custom fields AND when importing Excel, the system analyzes the field NAME first to determine the correct type. This ensures:
-      - **Money**: Fields with "тариф", "цена", "стоимость", "оплата", "платёж", "коммунальн", "холод", "горяч", "электро"
-      - **Number**: Fields with "площадь", "количество", "жильцы", "этаж", "комнат", "процент", "уровень"
-      - **Date**: Fields with "дата", "проверк", "осмотр", "контроль", "поверк", "регистр", "срок"
-      - **Text**: Default for fields that don't match above patterns
-      - Fallback: If name doesn't indicate type clearly, analyzes data values in the column
+    - **Field Type Determination**: The AI agent determines field types in two scenarios:
+      1. **When adding custom fields via text command**: Agent uses explicit instructions in prompt to analyze field name and select appropriate type
+      2. **When importing Excel**: Agent analyzes both field name AND sample data (first 3 rows) to determine correct type
+      - **Money**: Fields containing "тариф", "цена", "стоимость", "оплата", "платёж", "коммунальн", "холод", "горяч", "электро", "доход", "расход"
+      - **Number**: Fields containing "площадь", "количество", "жильцы", "этаж", "комнат", "процент", "уровень", "место"
+      - **Date**: Fields containing "дата", "проверк", "осмотр", "контроль", "поверк", "регистр", "срок"
+      - **Text**: Default type for fields that don't match above patterns
 
 ## External Dependencies
 

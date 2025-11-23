@@ -563,51 +563,48 @@ export async function processExcelImportWithAI(params: {
           `- ${f.canonical} (${f.type}): ${f.synonyms.slice(0, 3).join(', ')}`
         ).join('\n');
 
-        // Detect column types for custom fields by analyzing sample data
-        const { detectColumnType } = await import("@shared/columnResolver");
-        const columnTypes: Record<string, string> = {};
-        
-        for (const columnName of smartMapping.columnsToCreate) {
-          // Extract column name (remove custom_ prefix if present)
-          const originalColName = columnName.replace('custom_', '');
-          
-          // Find original column in Excel headers
-          const excelColName = excelHeaders.find(h => h === originalColName);
-          if (excelColName) {
-            // Extract values for this column
-            const columnValues = excelData.map((row: any) => row[excelColName]).filter(v => v !== null && v !== undefined);
-            // Pass column name to analyze field semantics (e.g., "Тариф ЖКУ" → money)
-            const detectedType = detectColumnType(columnValues, excelColName);
-            columnTypes[columnName] = detectedType;
-            console.log(`[Excel Import] Detected type for "${columnName}": ${detectedType}`);
-          }
-        }
-
-        // Ask AI to validate the mapping and provide default values
+        // Ask AI to validate the mapping, determine column types, and provide default values
         const response = await openai.chat.completions.create({
           model: "gpt-4.1",
           messages: [
             {
               role: "system",
-              content: `Вы - эксперт по импорту данных в систему управления недвижимостью.
+              content: `Вы - эксперт по импорту данных в систему управления недвижимостью. Ваша задача - определить типы кастомных колонок по их названиям и примерам данных.
 
 СТАНДАРТНЫЕ ПОЛЯ СИСТЕМЫ:
 ${fieldDescriptions}
 
-КАСТОМНЫЕ КОЛОНКИ С ОПРЕДЕЛЕННЫМИ ТИПАМИ:
-${Object.entries(columnTypes).map(([name, type]) => `- ${name}: ${type}`).join('\n')}
+ПОДДЕРЖИВАЕМЫЕ ТИПЫ ДЛЯ КОЛОНОК:
+- "text": текст (по умолчанию)
+- "number": числа (площадь, количество, этаж, процент и т.д.)
+- "date": даты (дата проверки, регистрация, осмотр и т.д.)
+- "money": деньги (тариф, цена, стоимость, оплата, платёж и т.д.)
 
-ВАША ЗАДАЧА:
-1. Проверить предложенный маппинг полей
-2. Определить значения по умолчанию для обязательных полей
-3. Вернуть финальный план импорта с учётом определённых типов
+ПРАВИЛА ОПРЕДЕЛЕНИЯ ТИПА ПО НАЗВАНИЮ:
+1. MONEY - если название содержит: "тариф", "цена", "стоимость", "сумма", "оплата", "платёж", "коммунальн", "холод", "горяч", "электро", "доход", "расход"
+2. NUMBER - если название содержит: "площадь", "количество", "кол-во", "жильцы", "этаж", "комнат", "процент", "уровень", "место"
+3. DATE - если название содержит: "дата", "проверк", "осмотр", "контроль", "поверк", "регистр", "срок"
+4. TEXT - если ничего из вышеперечисленного не подходит
 
 ПРЕДЛОЖЕННЫЙ МАППИНГ:
 ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
 
+КАСТОМНЫЕ КОЛОНКИ ДЛЯ ОПРЕДЕЛЕНИЯ:
+${smartMapping.columnsToCreate.map(col => {
+  const originalName = col.replace('custom_', '');
+  const excelColData = excelData.slice(0, 3).map((row: any) => row[originalName]).filter((v: any) => v !== null && v !== undefined).join(", ");
+  return `- ${col} (оригинальное название: "${originalName}", примеры данных: ${excelColData})`;
+}).join('\n')}
+
 ДАННЫЕ ИЗ ФАЙЛА:
-Колонки: ${excelHeaders.join(", ")}
-Пример строки: ${JSON.stringify(excelData[0])}
+Всего строк: ${excelData.length}
+Пример первой строки: ${JSON.stringify(excelData[0])}
+
+ВАША ЗАДАЧА:
+1. Проверить предложенный маппинг полей
+2. ОПРЕДЕЛИТЬ ПРАВИЛЬНЫЙ ТИП для каждой кастомной колонки по названию и данным
+3. Определить значения по умолчанию для обязательных полей
+4. Вернуть финальный план импорта
 
 ФОРМАТ ОТВЕТА (JSON):
 {
@@ -617,7 +614,11 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
     "rentAmount": 0,
     "paymentStatus": "ожидается"
   },
-  "columnTypes": ${JSON.stringify(columnTypes)}
+  "columnTypes": {
+    "custom_ТарифЖКУ": "money",
+    "custom_ПлощадьМ2": "number",
+    "custom_ДатаПроверки": "date"
+  }
 }
 
 ВАЖНО: НЕ заполняйте paymentDueDate в defaultValues! Это поле должно быть либо указано в данных файла, либо оставлено пустым.
@@ -625,7 +626,7 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
             },
             {
               role: "user",
-              content: `Проанализируй данные и определи значения по умолчанию для ${excelData.length} записей.`,
+              content: `Проанализируй кастомные колонки и определи их типы. Определи значения по умолчанию для ${excelData.length} записей.`,
             },
           ],
           response_format: { type: "json_object" },
