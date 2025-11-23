@@ -71,49 +71,6 @@ async function withDeduplication<T>(
   return promise;
 }
 
-// Cache OAuth2 client to avoid recreating it on every request
-let cachedOAuth2Client: OAuth2Client | null = null;
-let cachedBaseUrl: string | null = null;
-
-function getBaseUrl(): string {
-  if (cachedBaseUrl) return cachedBaseUrl;
-
-  let baseUrl: string;
-
-  if (process.env.REPLIT_DOMAINS) {
-    const domains = process.env.REPLIT_DOMAINS.split(',').map(d => d.trim());
-    
-    const productionDomain = domains.find(d => d.includes('.replit.app'));
-    if (productionDomain) {
-      baseUrl = `https://${productionDomain}`;
-    } 
-    else {
-      const previewDomain = domains.find(d => d.includes('.janeway.replit.dev') || d.includes('.replit.dev'));
-      if (previewDomain) {
-        baseUrl = `https://${previewDomain}`;
-      } 
-      else if (process.env.REPLIT_DEV_DOMAIN) {
-        baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
-      } 
-      else if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
-        baseUrl = `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
-      }
-      else {
-        baseUrl = `https://${domains[0]}`;
-      }
-    }
-  } else if (process.env.REPLIT_DEV_DOMAIN) {
-    baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
-  } else if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
-    baseUrl = `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
-  } else {
-    baseUrl = "http://localhost:5000";
-  }
-
-  cachedBaseUrl = baseUrl;
-  return baseUrl;
-}
-
 export function getOAuth2Client(redirectUri?: string): OAuth2Client {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -122,21 +79,62 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
     throw new Error("GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET должны быть установлены");
   }
 
-  // Return cached client if no custom redirect URI
-  if (!redirectUri && cachedOAuth2Client) {
-    return cachedOAuth2Client;
+  // Determine base URL based on Replit environment
+  let baseUrl: string;
+
+  if (process.env.REPLIT_DOMAINS) {
+    // Check if we have a production domain (.replit.app)
+    const domains = process.env.REPLIT_DOMAINS.split(',').map(d => d.trim());
+    console.log(`[OAuth] Available domains: ${domains.join(', ')}`);
+    
+    // PRIORITY 1: Production domain (.replit.app) - most important for published apps
+    const productionDomain = domains.find(d => d.includes('.replit.app'));
+    if (productionDomain) {
+      baseUrl = `https://${productionDomain}`;
+      console.log(`[OAuth] ✓ Using PRODUCTION domain: ${productionDomain}`);
+    } 
+    // PRIORITY 2: Preview/dev domain (.janeway.replit.dev)
+    else {
+      const previewDomain = domains.find(d => d.includes('.janeway.replit.dev') || d.includes('.replit.dev'));
+      if (previewDomain) {
+        baseUrl = `https://${previewDomain}`;
+        console.log(`[OAuth] ✓ Using PREVIEW domain: ${previewDomain}`);
+      } 
+      // PRIORITY 3: Fallback to REPLIT_DEV_DOMAIN env var
+      else if (process.env.REPLIT_DEV_DOMAIN) {
+        baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
+        console.log(`[OAuth] ✓ Using REPLIT_DEV_DOMAIN: ${process.env.REPLIT_DEV_DOMAIN}`);
+      } 
+      // PRIORITY 4: Legacy format
+      else if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
+        baseUrl = `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
+        console.log(`[OAuth] ✓ Using legacy Replit URL format`);
+      }
+      // PRIORITY 5: Fallback to first domain
+      else {
+        baseUrl = `https://${domains[0]}`;
+        console.log(`[OAuth] ✓ Using fallback first domain: ${domains[0]}`);
+      }
+    }
+  } else if (process.env.REPLIT_DEV_DOMAIN) {
+    // Development mode - use Replit dev domain
+    baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
+    console.log(`[OAuth] ✓ Using REPLIT_DEV_DOMAIN: ${process.env.REPLIT_DEV_DOMAIN}`);
+  } else if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
+    // Legacy Replit URL format
+    baseUrl = `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
+    console.log(`[OAuth] ✓ Using legacy format`);
+  } else {
+    // Local development
+    baseUrl = "http://localhost:5000";
+    console.log(`[OAuth] ✓ Using localhost (local development)`);
   }
 
-  const baseUrl = getBaseUrl();
   const callbackUri = redirectUri || `${baseUrl}/api/google-sheets/callback`;
 
-  const client = new google.auth.OAuth2(clientId, clientSecret, callbackUri);
-  
-  if (!redirectUri) {
-    cachedOAuth2Client = client;
-  }
+  console.log(`[OAuth] FINAL redirect URI: ${callbackUri}`);
 
-  return client;
+  return new google.auth.OAuth2(clientId, clientSecret, callbackUri);
 }
 
 export function getAuthUrl(userId: string): string {
