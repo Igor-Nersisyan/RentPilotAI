@@ -5,7 +5,7 @@ import { FieldMapping } from "./schema";
  */
 export interface CanonicalField {
   canonical: string; // Canonical field name (e.g., "address", "tenant")
-  type: "text" | "number" | "date";
+  type: "text" | "number" | "date" | "money";
   synonyms: string[]; // Possible column names in different languages
 }
 
@@ -201,9 +201,67 @@ export function smartMapExcelColumns(
 /**
  * Get the data type for a canonical field
  */
-export function getFieldType(canonicalName: string): "text" | "number" | "date" {
+export function getFieldType(canonicalName: string): "text" | "number" | "date" | "money" {
   const field = CANONICAL_FIELDS.find((f) => f.canonical === canonicalName);
   return field ? field.type : "text";
+}
+
+/**
+ * Detect column type based on sample values
+ * Returns the most likely type for a column based on its data
+ */
+export function detectColumnType(values: any[]): "text" | "number" | "date" | "money" {
+  if (!values || values.length === 0) return "text";
+  
+  // Filter out empty values
+  const nonEmptyValues = values.filter(v => v !== null && v !== undefined && v !== "");
+  if (nonEmptyValues.length === 0) return "text";
+
+  // Sample first 20 values for analysis
+  const sample = nonEmptyValues.slice(0, Math.min(20, nonEmptyValues.length));
+  
+  let numberCount = 0;
+  let dateCount = 0;
+  let moneyCount = 0;
+
+  for (const value of sample) {
+    const str = String(value).trim();
+    
+    // Check if it looks like a date (YYYY-MM-DD, DD.MM.YYYY, DD/MM/YYYY)
+    if (/^\d{4}-\d{2}-\d{2}$|^\d{2}\.\d{2}\.\d{4}$|^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+      dateCount++;
+      continue;
+    }
+    
+    // Check if it looks like money (contains currency symbols or specific patterns)
+    if (/[₽$€£¥₽]\s*[\d,.\s]+|[\d,.\s]*[₽$€£¥₽]|^\d+\s*(?:руб|rub|usd|eur|gbp|yen|cny)$|^\d{1,3}(?:[,\s]\d{3})*(?:[.,]\d{2})?$/.test(str)) {
+      moneyCount++;
+      continue;
+    }
+    
+    // Check if it's a number (including Excel serials and decimals)
+    if (!isNaN(Number(str)) && str !== '') {
+      numberCount++;
+      continue;
+    }
+  }
+  
+  // Calculate percentages
+  const total = sample.length;
+  const datePercentage = (dateCount / total) * 100;
+  const numberPercentage = (numberCount / total) * 100;
+  const moneyPercentage = (moneyCount / total) * 100;
+  
+  // Decision logic based on percentages
+  if (datePercentage >= 60) return "date";
+  if (moneyPercentage >= 60) return "money";
+  if (numberPercentage >= 60) return "number";
+  
+  // If close call between number and money, prefer money
+  if (moneyCount > 0 && moneyPercentage > numberPercentage) return "money";
+  if (numberCount > 0) return "number";
+  
+  return "text";
 }
 
 /**

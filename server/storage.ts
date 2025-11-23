@@ -115,6 +115,20 @@ class UserSettingsStorage {
   }
 
   /**
+   * Update field type mapping (stores type information for custom fields)
+   */
+  async updateFieldTypeMapping(userId: string, fieldTypesMapping: Record<string, string>): Promise<UserSettingsDB> {
+    await this.getOrCreateUserSettings(userId);
+    const result = await this.updateUserSettings(userId, {
+      fieldTypesMapping,
+    });
+    if (!result) {
+      throw new Error("Failed to update field type mapping");
+    }
+    return result;
+  }
+
+  /**
    * Update OAuth tokens (creates user settings if not exists)
    */
   async updateOAuthTokens(

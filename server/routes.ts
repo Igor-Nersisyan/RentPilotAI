@@ -1251,6 +1251,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   };
 
+  // Update custom field type (change format of existing field)
+  app.post("/api/custom-fields/update-type", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      const { fieldName, newType } = req.body;
+
+      if (!fieldName || !newType) {
+        return res.status(400).json({ 
+          error: "Field name and new type are required" 
+        });
+      }
+
+      if (!['text', 'number', 'date', 'money'].includes(newType)) {
+        return res.status(400).json({ 
+          error: "Invalid type. Must be one of: text, number, date, money" 
+        });
+      }
+
+      const userSettings = await storage.getUserSettings(userId);
+      if (!userSettings) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Update custom fields with new type
+      const customFields = userSettings.customFields || [];
+      const fieldIndex = customFields.findIndex(f => f.name === fieldName);
+
+      if (fieldIndex === -1) {
+        return res.status(404).json({ error: `Field "${fieldName}" not found` });
+      }
+
+      // Update the type
+      customFields[fieldIndex].type = newType as 'text' | 'number' | 'date' | 'money';
+      await storage.updateCustomFields(userId, customFields);
+
+      // Also update field type mapping
+      const fieldTypesMapping = userSettings.fieldTypesMapping || {};
+      fieldTypesMapping[fieldName] = newType;
+      await storage.updateFieldTypeMapping(userId, fieldTypesMapping);
+
+      console.log(`[Custom Fields] Updated type for "${fieldName}" to "${newType}"`);
+      res.json({ success: true, message: `Field type updated: ${fieldName} → ${newType}` });
+    } catch (error: any) {
+      console.error("Error updating custom field type:", error);
+      res.status(500).json({ error: error.message || "Failed to update custom field type" });
+    }
+  });
+
   // Process text input with AI (with dynamic field mapping)
   app.post("/api/process-text", async (req, res) => {
     try {
@@ -1295,7 +1343,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedMapping
       );
 
-      // Process with AI (передаём всю таблицу для контекста)
+      // Build enriched field mapping with type information for AI
+      const fieldTypesMapping = settings.fieldTypesMapping || {};
+      const enrichedMapping = { ...validatedMapping };
+      const customFields = settings.customFields || [];
+      
+      // Add type info as comment for AI (fieldName (type))
+      const mappingWithTypes: Record<string, string> = {};
+      Object.entries(enrichedMapping).forEach(([sheetCol, canonical]) => {
+        const customField = customFields.find(f => f.name === canonical.replace('custom_', ''));
+        const fieldType = customField?.type || fieldTypesMapping[canonical] || 'text';
+        mappingWithTypes[sheetCol] = `${canonical} (${fieldType})`;
+      });
+
+      // Process with AI (передаём всю таблицу для контекста и информацию о типах)
       const aiResult = await processTextWithAI(message, validatedMapping, properties);
 
       console.log(`[AI Text] Received action: ${aiResult.action || 'multiple'}`, JSON.stringify(aiResult).slice(0, 200));

@@ -526,6 +526,25 @@ export async function processExcelImportWithAI(params: {
           `- ${f.canonical} (${f.type}): ${f.synonyms.slice(0, 3).join(', ')}`
         ).join('\n');
 
+        // Detect column types for custom fields by analyzing sample data
+        const { detectColumnType } = await import("@shared/columnResolver");
+        const columnTypes: Record<string, string> = {};
+        
+        for (const columnName of smartMapping.columnsToCreate) {
+          // Extract column name (remove custom_ prefix if present)
+          const originalColName = columnName.replace('custom_', '');
+          
+          // Find original column in Excel headers
+          const excelColName = excelHeaders.find(h => h === originalColName);
+          if (excelColName) {
+            // Extract values for this column
+            const columnValues = excelData.map((row: any) => row[excelColName]).filter(v => v !== null && v !== undefined);
+            const detectedType = detectColumnType(columnValues);
+            columnTypes[columnName] = detectedType;
+            console.log(`[Excel Import] Detected type for "${columnName}": ${detectedType}`);
+          }
+        }
+
         // Ask AI to validate the mapping and provide default values
         const response = await openai.chat.completions.create({
           model: "gpt-4.1",
@@ -537,10 +556,13 @@ export async function processExcelImportWithAI(params: {
 СТАНДАРТНЫЕ ПОЛЯ СИСТЕМЫ:
 ${fieldDescriptions}
 
+КАСТОМНЫЕ КОЛОНКИ С ОПРЕДЕЛЕННЫМИ ТИПАМИ:
+${Object.entries(columnTypes).map(([name, type]) => `- ${name}: ${type}`).join('\n')}
+
 ВАША ЗАДАЧА:
 1. Проверить предложенный маппинг полей
 2. Определить значения по умолчанию для обязательных полей
-3. Вернуть финальный план импорта
+3. Вернуть финальный план импорта с учётом определённых типов
 
 ПРЕДЛОЖЕННЫЙ МАППИНГ:
 ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
@@ -556,7 +578,8 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
     "tenant": "",
     "rentAmount": 0,
     "paymentStatus": "ожидается"
-  }
+  },
+  "columnTypes": ${JSON.stringify(columnTypes)}
 }
 
 ВАЖНО: НЕ заполняйте paymentDueDate в defaultValues! Это поле должно быть либо указано в данных файла, либо оставлено пустым.
@@ -576,6 +599,7 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
           columnsToCreate: smartMapping.columnsToCreate,
           fieldMapping: smartMapping.fieldMapping,
           defaultValues: aiResponse.defaultValues || {},
+          columnTypes: aiResponse.columnTypes || columnTypes,
         };
         
         console.log(`[AI Excel Import] Final plan:`, plan);
@@ -632,14 +656,18 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
           }
         }
 
-        // Update field mapping and custom fields
+        // Update field mapping and custom fields with detected types
         const newMapping = plan.fieldMapping || {};
         const customFields: any[] = [];
+        const fieldTypesMapping: Record<string, string> = {};
         
         Object.entries(newMapping).forEach(([fileCol, canonicalField]) => {
           if (typeof canonicalField === 'string' && canonicalField.startsWith('custom_')) {
             const fieldName = canonicalField.replace('custom_', '');
-            customFields.push({ name: fieldName, type: 'text' });
+            const detectedType = plan.columnTypes?.[canonicalField] || 'text';
+            customFields.push({ name: fieldName, type: detectedType as 'text' | 'number' | 'date' | 'money' });
+            fieldTypesMapping[fieldName] = detectedType;
+            console.log(`[AI Excel Import] Field "${fieldName}" type: ${detectedType}`);
           }
         });
 
@@ -648,12 +676,23 @@ ${JSON.stringify(smartMapping.fieldMapping, null, 2)}
           const updatedCustomFields = [...existingCustomFields];
           
           for (const cf of customFields) {
-            if (!updatedCustomFields.some(f => f.name === cf.name)) {
+            // Remove old version if exists and add new one
+            const index = updatedCustomFields.findIndex(f => f.name === cf.name);
+            if (index >= 0) {
+              updatedCustomFields[index] = cf; // Update type if changed
+            } else {
               updatedCustomFields.push(cf);
             }
           }
           
           await userSettingsStorage.updateCustomFields(userId, updatedCustomFields);
+          
+          // Update field type mapping
+          if (Object.keys(fieldTypesMapping).length > 0) {
+            const existingMapping = (await userSettingsStorage.getUserSettings(userId))?.fieldTypesMapping || {};
+            const updatedMapping = { ...existingMapping, ...fieldTypesMapping };
+            await userSettingsStorage.updateFieldTypeMapping(userId, updatedMapping);
+          }
         }
 
         await userSettingsStorage.updateFieldMapping(userId, newMapping);

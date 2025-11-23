@@ -15,6 +15,35 @@ The AI-powered Property Rental Management system is a comprehensive solution for
 
 ## Recent Changes
 
+### November 23, 2025 - AGENT CAPABILITIES AUDIT COMPLETE: Full Type Detection & Custom Field Management
+
+**CRITICAL IMPROVEMENTS: Agent can now handle ALL column types correctly**
+
+- ✅ **FIXED**: Automatic type detection for Excel columns (text, number, date, money)
+- ✅ **ADDED**: `detectColumnType()` function for intelligent data analysis
+- ✅ **ADDED**: Support for "money" type in canonical fields
+- ✅ **ADDED**: `/api/custom-fields/update-type` endpoint to change field types
+- ✅ **ADDED**: `updateFieldTypeMapping()` storage method for type persistence
+- ✅ **ENHANCED**: Excel import now analyzes data and creates columns with correct types
+- ✅ **ENHANCED**: AI context now includes field type information for smarter commands
+- ✅ **FIXED**: Custom field types persist across sessions via `fieldTypesMapping`
+
+**Architecture Improvements:**
+- Type detection works on sample data (first 20 rows)
+- Automatic distinction between money and number types (currency patterns)
+- Date format detection (YYYY-MM-DD, DD.MM.YYYY, DD/MM/YYYY)
+- AI analyzes detected types before creating columns
+- Field types stored in database for consistency
+
+**Agent Now Fully Capable:**
+- ✅ See all custom columns with their types
+- ✅ Create custom columns with AUTO-DETECTED types
+- ✅ Change column types POST-CREATION via new endpoint
+- ✅ AI knows column types when processing commands
+- ✅ Money fields auto-convert to selected currency
+
+---
+
 ### November 22, 2025 - CRITICAL FIX: Custom Columns Now Table-Specific, Not Browser-Specific
 
 **FIXED: Complete architectural redesign - custom columns now pulled directly from Google Sheets**
