@@ -79,63 +79,58 @@ export function getOAuth2Client(redirectUri?: string): OAuth2Client {
     throw new Error("GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET должны быть установлены");
   }
 
-  let callbackUri: string;
+  // Determine base URL based on Replit environment
+  let baseUrl: string;
 
-  // PRIORITY 0 (HIGHEST): Explicit redirect URIs from env vars (registered in Google Cloud Console)
-  // Supports both production and preview URLs
   if (process.env.REPLIT_DOMAINS) {
+    // Check if we have a production domain (.replit.app)
     const domains = process.env.REPLIT_DOMAINS.split(',').map(d => d.trim());
     console.log(`[OAuth] Available domains: ${domains.join(', ')}`);
     
-    // Try production domain first (.replit.app)
+    // PRIORITY 1: Production domain (.replit.app) - most important for published apps
     const productionDomain = domains.find(d => d.includes('.replit.app'));
-    if (productionDomain && process.env.GOOGLE_REDIRECT_URI_PRODUCTION) {
-      callbackUri = process.env.GOOGLE_REDIRECT_URI_PRODUCTION;
-      console.log(`[OAuth] ✓ Using GOOGLE_REDIRECT_URI_PRODUCTION`);
+    if (productionDomain) {
+      baseUrl = `https://${productionDomain}`;
+      console.log(`[OAuth] ✓ Using PRODUCTION domain: ${productionDomain}`);
     } 
-    // Then preview domain (.janeway.replit.dev)
+    // PRIORITY 2: Preview/dev domain (.janeway.replit.dev)
     else {
       const previewDomain = domains.find(d => d.includes('.janeway.replit.dev') || d.includes('.replit.dev'));
-      if (previewDomain && process.env.GOOGLE_REDIRECT_URI_PREVIEW) {
-        callbackUri = process.env.GOOGLE_REDIRECT_URI_PREVIEW;
-        console.log(`[OAuth] ✓ Using GOOGLE_REDIRECT_URI_PREVIEW`);
+      if (previewDomain) {
+        baseUrl = `https://${previewDomain}`;
+        console.log(`[OAuth] ✓ Using PREVIEW domain: ${previewDomain}`);
+      } 
+      // PRIORITY 3: Fallback to REPLIT_DEV_DOMAIN env var
+      else if (process.env.REPLIT_DEV_DOMAIN) {
+        baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
+        console.log(`[OAuth] ✓ Using REPLIT_DEV_DOMAIN: ${process.env.REPLIT_DEV_DOMAIN}`);
+      } 
+      // PRIORITY 4: Legacy format
+      else if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
+        baseUrl = `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
+        console.log(`[OAuth] ✓ Using legacy Replit URL format`);
       }
-      // Fallback to old single URI env var
-      else if (process.env.GOOGLE_REDIRECT_URI) {
-        callbackUri = process.env.GOOGLE_REDIRECT_URI;
-        console.log(`[OAuth] ✓ Using GOOGLE_REDIRECT_URI`);
-      }
-      // Auto-generate from domain
+      // PRIORITY 5: Fallback to first domain
       else {
-        if (productionDomain) {
-          callbackUri = `https://${productionDomain}/api/google-sheets/callback`;
-          console.log(`[OAuth] ✓ Using auto-generated PRODUCTION URI from domain`);
-        } else if (previewDomain) {
-          callbackUri = `https://${previewDomain}/api/google-sheets/callback`;
-          console.log(`[OAuth] ✓ Using auto-generated PREVIEW URI from domain`);
-        } else {
-          callbackUri = `https://${domains[0]}/api/google-sheets/callback`;
-          console.log(`[OAuth] ✓ Using auto-generated URI from first domain`);
-        }
+        baseUrl = `https://${domains[0]}`;
+        console.log(`[OAuth] ✓ Using fallback first domain: ${domains[0]}`);
       }
     }
-  } 
-  // Fallback for function param
-  else if (redirectUri) {
-    callbackUri = redirectUri;
-    console.log(`[OAuth] ✓ Using redirectUri from function parameter`);
-  }
-  // Fallback for other env vars
-  else if (process.env.REPLIT_DEV_DOMAIN) {
-    callbackUri = `https://${process.env.REPLIT_DEV_DOMAIN}/api/google-sheets/callback`;
-    console.log(`[OAuth] ✓ Using REPLIT_DEV_DOMAIN`);
+  } else if (process.env.REPLIT_DEV_DOMAIN) {
+    // Development mode - use Replit dev domain
+    baseUrl = `https://${process.env.REPLIT_DEV_DOMAIN}`;
+    console.log(`[OAuth] ✓ Using REPLIT_DEV_DOMAIN: ${process.env.REPLIT_DEV_DOMAIN}`);
   } else if (process.env.REPL_SLUG && process.env.REPL_OWNER) {
-    callbackUri = `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co/api/google-sheets/callback`;
+    // Legacy Replit URL format
+    baseUrl = `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
     console.log(`[OAuth] ✓ Using legacy format`);
   } else {
-    callbackUri = "http://localhost:5000/api/google-sheets/callback";
+    // Local development
+    baseUrl = "http://localhost:5000";
     console.log(`[OAuth] ✓ Using localhost (local development)`);
   }
+
+  const callbackUri = redirectUri || `${baseUrl}/api/google-sheets/callback`;
 
   console.log(`[OAuth] FINAL redirect URI: ${callbackUri}`);
 

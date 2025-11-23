@@ -2077,22 +2077,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[OAuth] CALLBACK: Tokens BEFORE update:`, settingsBefore?.oauthTokens ? "EXISTS" : "NONE");
 
       const { getTokensFromCode } = await import("./google-oauth");
-      let tokens;
-      try {
-        tokens = await getTokensFromCode(code);
-        console.log(`[OAuth] CALLBACK: Successfully exchanged code for tokens`);
-      } catch (tokenError: any) {
-        console.error(`[OAuth] CALLBACK: Failed to exchange code for tokens`);
-        console.error(`[OAuth] CALLBACK: Error message:`, tokenError.message);
-        console.error(`[OAuth] CALLBACK: Error details:`, tokenError);
-        return res.send(`<h1>Token Exchange Failed</h1><p>${tokenError.message}</p><p>Check server logs for details.</p><script>setTimeout(()=>window.close(),5000);</script>`);
-      }
-
-      if (!tokens || !tokens.access_token) {
-        console.error(`[OAuth] CALLBACK: No access token received`);
-        console.error(`[OAuth] CALLBACK: Token object:`, tokens);
-        return res.send(`<h1>Authorization Failed</h1><p>No access token received. This might be a Client ID/Secret mismatch.</p><script>setTimeout(()=>window.close(),5000);</script>`);
-      }
+      const tokens = await getTokensFromCode(code);
       
       await storage.updateOAuthTokens(userId, {
         access_token: tokens.access_token || "",

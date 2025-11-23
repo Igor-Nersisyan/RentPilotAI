@@ -68,5 +68,3 @@ integrations = ["javascript_openai_ai_integrations:1.0.0", "google-sheet:1.0.0"]
 [userenv]
 
 [userenv.shared]
-GOOGLE_REDIRECT_URI_PRODUCTION = "https://rent-pilot-ai-rimilik134.replit.app/api/google-sheets/callback"
-GOOGLE_REDIRECT_URI_PREVIEW = "https://a91b41be-7d91-49c2-bd6c-90fd95c93947-00-2tj46yogyskv0.janeway.replit.dev/api/google-sheets/callback"

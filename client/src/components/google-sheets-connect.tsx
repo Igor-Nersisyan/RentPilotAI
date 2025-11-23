@@ -106,18 +106,22 @@ export function GoogleSheetsConnect() {
         };
         
         const verifyTokensSaved = () => {
-          let consecutiveFailedAfterPopupClose = 0;
-          let popupClosed = false;
+          let popupCheckAttempts = 0;
           let verifyAttempts = 0;
           
           verifyInterval = setInterval(async () => {
+            popupCheckAttempts++;
             verifyAttempts++;
             
             // Check if popup closed
-            const isPopupClosed = checkPopupClosed();
-            if (isPopupClosed && !popupClosed) {
+            if (checkPopupClosed()) {
               console.log('[OAuth] Popup closed, waiting for tokens to sync...');
-              popupClosed = true;
+              // Keep checking for a bit after popup closes
+              if (popupCheckAttempts > 5 && verifyAttempts > 15) {
+                cleanup();
+                reject(new Error('Окно авторизации закрыто, но токены не сохранены'));
+                return;
+              }
             }
             
             try {
@@ -134,26 +138,11 @@ export function GoogleSheetsConnect() {
                   return;
                 }
               }
-              
-              // If popup closed but verify failed, increment counter
-              if (popupClosed) {
-                consecutiveFailedAfterPopupClose++;
-              }
             } catch (e) {
               console.log('[OAuth] Verify check failed, retrying...');
-              if (popupClosed) {
-                consecutiveFailedAfterPopupClose++;
-              }
             }
             
-            // Reject if popup closed and we've tried multiple times after close without success
-            if (popupClosed && consecutiveFailedAfterPopupClose >= 5) {
-              cleanup();
-              reject(new Error('Окно авторизации закрыто, но токены не сохранены'));
-              return;
-            }
-            
-            // Overall timeout after 30 seconds
+            // Timeout after 30 seconds of checking
             if (verifyAttempts >= 30) {
               cleanup();
               reject(new Error('Истекло время ожидания авторизации'));
