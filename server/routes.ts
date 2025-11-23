@@ -2889,7 +2889,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Remove deleted fields from mapping
       for (const field of removedFields) {
-        delete updatedMapping[field.name];
+        // The canonical field name for custom fields
+        const canonicalName = `custom_${field.name}`;
+        
+        // Delete all keys that point to this canonical field
+        // (could be "fieldName" or "custom_fieldName" depending on when it was added)
+        for (const [key, value] of Object.entries(updatedMapping)) {
+          if (value === canonicalName) {
+            delete updatedMapping[key];
+            console.log(`[CustomFields] Removed mapping entry: "${key}" -> "${canonicalName}"`);
+          }
+        }
       }
 
       await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
