@@ -2639,34 +2639,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Check if token is expired and refresh if needed
-      let accessToken = settings.oauthTokens.access_token;
-      if (settings.oauthTokens.expiry_date && settings.oauthTokens.expiry_date < Date.now()) {
-        console.log(`[Delete] Token expired for user ${userId}, refreshing...`);
-        if (settings.oauthTokens.refresh_token) {
-          const newTokens = await refreshAccessToken(settings.oauthTokens.refresh_token);
-          accessToken = newTokens.access_token!;
-
-          await storage.updateOAuthTokens(userId, {
-            access_token: accessToken,
-            refresh_token: newTokens.refresh_token || settings.oauthTokens.refresh_token,
-            expiry_date: newTokens.expiry_date || undefined,
-          });
-          console.log(`[Delete] Token refreshed for user ${userId}`);
-        } else {
-          return res.status(401).json({ error: "Token expired and no refresh token available" });
-        }
-      }
-
       // Delete the file from Google Drive
+      // The drive client will handle token refresh internally
       console.log(`[Delete] Getting drive client for user ${userId}...`);
       const driveClient = await getUncachableDriveClient(userId);
       
       console.log(`[Delete] Deleting file ${spreadsheetId}...`);
-      await driveClient.files.delete({
+      const deleteResult = await driveClient.files.delete({
         fileId: spreadsheetId,
-        supportsAllDrives: true,
       });
+      
+      console.log(`[Delete] Delete API response:`, deleteResult.status);
 
       // If the deleted spreadsheet is the currently selected one, clear it from user settings
       if (settings.spreadsheetId === spreadsheetId) {
@@ -2687,6 +2670,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         status: error.status,
         code: error.code,
       });
+      
+      // Check if it's a permission error
+      if (error.message?.includes("forbidden") || error.status === 403) {
+        return res.status(403).json({ error: "Нет прав на удаление этой таблицы" });
+      }
+      
       res.status(500).json({ error: error.message || "Failed to delete spreadsheet" });
     }
   });
