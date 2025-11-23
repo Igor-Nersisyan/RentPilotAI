@@ -706,7 +706,7 @@ ${smartMapping.columnsToCreate.map(col => {
         Object.entries(newMapping).forEach(([fileCol, canonicalField]) => {
           if (typeof canonicalField === 'string' && canonicalField.startsWith('custom_')) {
             const fieldName = canonicalField.replace('custom_', '');
-            const detectedType = plan.columnTypes?.[canonicalField] || 'text';
+            const detectedType = plan.columnTypes?.[fieldName] || 'text';
             customFields.push({ name: fieldName, type: detectedType as 'text' | 'number' | 'date' | 'money' });
             fieldTypesMapping[fieldName] = detectedType;
             console.log(`[AI Excel Import] Field "${fieldName}" type: ${detectedType}`);
