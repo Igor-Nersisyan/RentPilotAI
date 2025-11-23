@@ -625,7 +625,7 @@ ${smartMapping.columnsToCreate.map(col => {
   return `"${originalName}"`;
 }).join(', ')}
 
-Определи тип каждой по её названию.`,
+Определи тип каждой по её названию и верни результат в JSON формате согласно примеру выше.`,
             },
           ],
           response_format: { type: "json_object" },
