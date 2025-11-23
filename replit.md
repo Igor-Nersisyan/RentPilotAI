@@ -36,6 +36,7 @@ The system employs a modern full-stack architecture with a clear separation betw
     - **Custom Fields**: Supports text, number, date, and money types. Money fields feature automatic, real-time currency conversion across the entire application.
     - **Real-time Conversion**: All currency conversions utilize live exchange rates.
     - **Agent Capabilities**: The AI agent can perform all UI operations, including navigation, property CRUD operations (create, read, update, delete) with all field types, search/filter/sort, bulk actions, custom field management, data export, currency settings, notification configuration, and detailed property viewing. The agent also supports batch operations and intelligent field type detection (text, number, date, money) for new columns.
+    - **Field Type Detection**: Uses semantic analysis of field names (e.g., "Тариф ЖКУ" → money, "Площадь" → number, "Дата проверки" → date) as primary method, with fallback to data value analysis for ambiguous cases. Supports both Russian and English keywords.
 
 ## External Dependencies
 

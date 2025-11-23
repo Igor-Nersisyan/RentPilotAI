@@ -548,7 +548,8 @@ export async function processExcelImportWithAI(params: {
           if (excelColName) {
             // Extract values for this column
             const columnValues = excelData.map((row: any) => row[excelColName]).filter(v => v !== null && v !== undefined);
-            const detectedType = detectColumnType(columnValues);
+            // Pass field name to enable semantic analysis (e.g., "Тариф ЖКУ" → "money")
+            const detectedType = detectColumnType(columnValues, excelColName);
             columnTypes[columnName] = detectedType;
             console.log(`[Excel Import] Detected type for "${columnName}": ${detectedType}`);
           }
