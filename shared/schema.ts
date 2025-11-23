@@ -14,7 +14,7 @@ export const propertySchema = z.object({
   id: z.string(),
   address: z.string(),
   tenant: z.string(),
-  contractDate: z.string(),
+  contractDate: z.string().optional(),
   rentAmount: z.number(),
   paymentDueDate: z.string(),
   paymentStatus: z.enum(["paid", "pending", "overdue"]),
