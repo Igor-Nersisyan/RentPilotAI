@@ -172,7 +172,7 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     ["notes", [/заметки/, /примечани/, /комментари/, /notes/, /comments/, /заметка/, /примечание/]],
   ];
   
-  // Try to match each header
+  // Try to match each header to standard fields only
   for (let i = 0; i < headers.length; i++) {
     const header = headers[i];
     const headerLowerVal = headerLower[i];
@@ -180,13 +180,14 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     // Skip ID columns
     if (headerLowerVal === 'id' || headerLowerVal === 'айди') continue;
     
-    // Skip custom fields - they'll be added below
+    // Skip columns that already start with "custom_" - they are user-defined and don't need matching
+    // Skip unmapped headers - they will be treated as custom fields in the UI
     if (header.startsWith('custom_')) continue;
     
     // Find best match (order-dependent iteration through patterns array)
     for (const [field, patternList] of patterns) {
       if (patternList.some(pattern => pattern.test(headerLowerVal))) {
-        // If we haven't mapped this field yet, or this is a better match
+        // If we haven't mapped this field yet, map it
         if (!mapping[header]) {
           mapping[header] = field;
           break;
@@ -195,18 +196,12 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     }
   }
   
-  // Add all custom fields from headers to mapping
-  for (const header of headers) {
-    if (header.startsWith('custom_')) {
-      mapping[header] = header; // Map to itself (it's already the canonical name)
-    }
-  }
-  
   // Ensure address field is mapped (required)
   if (!Object.values(mapping).includes('address')) {
-    // Try to map first non-ID column to address as fallback
+    // Try to map first non-ID, non-custom column to address as fallback
     for (const header of headers) {
-      if (header.toLowerCase() !== 'id' && header.toLowerCase() !== 'айди' && !header.startsWith('custom_')) {
+      const headerLower = header.toLowerCase();
+      if (headerLower !== 'id' && headerLower !== 'айди' && !header.startsWith('custom_')) {
         mapping[header] = 'address';
         break;
       }

@@ -749,3 +749,88 @@ for (const header of headers) {
 
 **Статус:** ✅ FIXED, Build clean, Workflow running, Ready for testing
 
+
+
+---
+
+## 🐛 БАГ #9 (ИСПРАВЛЕНО): ДРОПДАУН ПОКАЗЫВАЕТ "CUSTOM_*" ВАРИАНТЫ (23.11.2025) ✅ CORRECTED
+
+### Проблема
+В dropdown меню для выбора соответствия полей показывались варианты с префиксом `custom_`:
+- custom_Телефон
+- custom_Площадь (м²)
+- custom_Задолженность
+
+Это выглядело плохо и отвлекало пользователя.
+
+### Корень проблемы
+Я ошибочно добавил логику, которая захватывала все `custom_*` колонки и добавляла их в fieldMapping при auto-detect.
+
+```typescript
+// ДО (НЕПРАВИЛЬНО):
+for (const header of headers) {
+  if (header.startsWith('custom_')) {
+    mapping[header] = header; // Map to itself
+  }
+}
+// Результат: custom_* появлялись в dropdown ❌
+```
+
+### Правильная логика
+Мы матчим ТОЛЬКО стандартные поля (требуемые системой):
+- address (Адрес)
+- tenant (Арендатор)
+- contractDate (Дата контракта)
+- rentAmount (Сумма аренды)
+- paymentDueDate (Дата оплаты/платежа)
+- paymentStatus (Статус)
+- lastPaymentDate (Последняя оплата)
+- notes (Заметки/Примечания)
+
+**Все остальные неотмапленные колонки = кастомные!**
+
+### Исправление (server/routes.ts, line 178-212)
+
+Удалил неправильную логику:
+```typescript
+// УДАЛЕНО:
+// Add all custom fields from headers to mapping
+for (const header of headers) {
+  if (header.startsWith('custom_')) {
+    mapping[header] = header;
+  }
+}
+```
+
+Теперь `detectFieldMapping` только:
+1. Пропускает ID колонки
+2. Пропускает `custom_*` колонки (они не матчатся с паттернами)
+3. Матчит только стандартные поля с паттернами
+4. Возвращает fieldMapping с ТОЛЬКО стандартными полями
+
+### Результат
+- ✅ Dropdown меню показывает только стандартные поля БЕЗ префикса "custom_"
+- ✅ Все пользовательские колонки автоматически появляются в таблице как кастомные
+- ✅ Чистый и понятный интерфейс для пользователя
+- ✅ Пользователь может иметь колонки с ЛЮБЫМИ именами - они все будут работать как кастомные
+
+**Примеры:**
+```
+fieldMapping:
+- "Адрес" → "address"
+- "Арендатор" → "tenant"
+- "Сумма аренды" → "rentAmount"
+- "Дата оплаты" → "paymentDueDate"
+...
+
+Кастомные колонки (не в mapping):
+- custom_Телефон ← НЕ показывается в dropdown
+- custom_Площадь (м²) ← НЕ показывается в dropdown
+- Кол-во жильцов ← НЕ показывается в dropdown
+- Задолженность ← НЕ показывается в dropdown
+
+Все они просто появляются в таблице как кастомные поля ✓
+```
+
+**Статус:** ✅ CORRECTED, Build clean, Workflow running, UI clean
+
