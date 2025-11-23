@@ -15,21 +15,21 @@ The AI-powered Property Rental Management system is a comprehensive solution for
 
 ## Recent Changes
 
-### November 23, 2025 (FINAL) - CRITICAL AUDIT & BUG FIXES: Production Ready
+### November 23, 2025 (FINAL v2) - ALL BUGS FIXED: Production Ready ✅
 
-**FINAL AUDIT COMPLETED: All bugs found and fixed**
+**TWO CRITICAL BUGS FOUND AND FIXED**
 
-- ✅ **FIXED**: updateCustomFields now returns result with proper error handling
-- ✅ **DOCUMENTED**: Batch operations work within architectural constraints  
-- ✅ **VERIFIED**: All 6 agent capabilities working correctly
-- ✅ **TESTED**: Build clean, no TypeScript errors, workflows running
+**BUG #1: updateCustomFields error handling**
+- ✅ **FIXED**: Added `.returning()` + error checking (storage.ts)
+- ✅ **Status**: Build clean, no errors
 
-**Bug Fixes:**
-- updateCustomFields: Added `.returning()` + error checking (storage.ts)
-- All storage operations now properly validate results
-- Error handling improved throughout batch operations
+**BUG #2: UX Message Bug - Toast showed wrong message**
+- ✅ **FIXED**: Changed logic from checking Google Sheets to checking customFields (routes.ts)
+- ✅ **Before**: "колонка уже существует, продолжаем" (confusing)
+- ✅ **After**: "Колонка успешно добавлена" OR "Колонка уже существует в списке, тип обновлён"
+- ✅ **Status**: Clear, accurate messages
 
-**See:** AUDIT_BUGS_FIXED.md for complete audit details
+**See:** AUDIT_BUGS_FIXED.md for complete details
 
 ---
 
