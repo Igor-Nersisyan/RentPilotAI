@@ -2037,13 +2037,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google-sheets/auth", async (req, res) => {
     try {
       const { getAuthUrl } = await import("./google-oauth");
-      // Get userId from query parameter (passed from frontend)
       const userId = (req.query.uid as string) || req.session.userId || "demo-user";
-      console.log(`[OAuth] Auth starting for userId: ${userId}`);
+      console.log(`[OAuth] ========================================`);
+      console.log(`[OAuth] Auth endpoint CALLED for userId: ${userId}`);
+      console.log(`[OAuth] REPLIT_DOMAINS: ${process.env.REPLIT_DOMAINS}`);
+      console.log(`[OAuth] Host: ${req.hostname}`);
+      console.log(`[OAuth] Protocol: ${req.protocol}`);
+      console.log(`[OAuth] ========================================`);
       const authUrl = getAuthUrl(userId);
+      console.log(`[OAuth] Generated authUrl:`, authUrl.substring(0, 100) + "...");
       res.redirect(authUrl);
     } catch (error: any) {
       console.error(`[OAuth] Auth error:`, error.message);
+      console.error(`[OAuth] Error stack:`, error.stack);
       res.status(500).send(`Error: ${error.message}`);
     }
   });
