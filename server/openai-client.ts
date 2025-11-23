@@ -30,6 +30,7 @@ export async function processTextWithAI(
   message: string,
   fieldMapping?: Record<string, string>,
   allProperties?: Array<any>, // Вся таблица для контекста
+  fieldTypesMapping?: Record<string, string>, // Field type information
 ): Promise<any> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY не настроен");
@@ -64,6 +65,13 @@ export async function processTextWithAI(
         const schemaDescription = fieldMapping
           ? `Use these field names from user's table: ${JSON.stringify(fieldMapping)}`
           : `Standard fields: address, tenant, contractDate, rentAmount, paymentDueDate, paymentStatus, notes`;
+
+        // Add field types information if available
+        const fieldTypesInfo = fieldTypesMapping && Object.keys(fieldTypesMapping).length > 0
+          ? `\n\nКЛЮЧ ТИПОВ ПОЛЕЙ (используй при создании/обновлении колонок):\n${Object.entries(fieldTypesMapping)
+              .map(([field, type]) => `- ${field}: ${type}`)
+              .join('\n')}\n\nКогда создаёшь новую колонку через add_column, УКАЗЫВАЙ columnType из этого списка типов!`
+          : '';
 
         // Добавляем контекст таблицы в промпт
         const tableContext = allProperties && allProperties.length > 0
@@ -109,6 +117,7 @@ export async function processTextWithAI(
 Если пользователь говорит "завтра оплатит" и сегодня ${moscowDate}, то paymentDate = ${tomorrowStr}
 
 ${tableContext}
+${fieldTypesInfo}
 
 КРИТИЧЕСКИ ВАЖНО - ПОИСК ОБЪЕКТОВ:
 1. Вы ВСЕГДА получаете полную таблицу со ВСЕМИ объектами выше.
@@ -293,7 +302,7 @@ For add column:
   "action": "add_column",
   "data": {
     "columnName": "string (название новой колонки)",
-    "columnType": "text" | "number" | "date" (тип данных, по умолчанию text)
+    "columnType": "text" | "number" | "date" | "money" (тип данных, выбери из КЛЮЧА ТИПОВ ПОЛЕЙ выше!)
   }
 }
 
