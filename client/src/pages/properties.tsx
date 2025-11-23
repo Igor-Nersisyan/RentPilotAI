@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search, CheckCircle2 } from "lucide-react";
+import { RefreshCw, Table as TableIcon, Info, Plus, Pencil, Trash2, Columns, Trash, ArrowUpDown, Search, CheckCircle2, Maximize2, Minimize2 } from "lucide-react";
 import { convertCurrency } from "@/lib/currency-converter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -91,6 +91,7 @@ export default function PropertiesPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [detailedProperty, setDetailedProperty] = useState<Property | null>(null);
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
+  const [isTableFullscreen, setIsTableFullscreen] = useState(false);
   const { toast } = useToast();
 
   const { data: properties, isLoading, error } = useQuery<Property[]>({
@@ -743,17 +744,32 @@ export default function PropertiesPage() {
         </AlertDescription>
       </Alert>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <TableIcon className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>Данные из Google Sheets</CardTitle>
+      <Card className={isTableFullscreen ? "fixed inset-0 rounded-none z-50 flex flex-col" : ""}>
+        <CardHeader className={isTableFullscreen ? "border-b flex-shrink-0" : ""}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <TableIcon className="h-5 w-5 text-muted-foreground" />
+              <CardTitle>Данные из Google Sheets</CardTitle>
+            </div>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => setIsTableFullscreen(!isTableFullscreen)}
+              data-testid="button-toggle-fullscreen"
+              title={isTableFullscreen ? "Свернуть таблицу" : "Развернуть таблицу"}
+            >
+              {isTableFullscreen ? (
+                <Minimize2 className="h-5 w-5" />
+              ) : (
+                <Maximize2 className="h-5 w-5" />
+              )}
+            </Button>
           </div>
           <CardDescription>
             Таблица автоматически обновляется каждые 30 секунд
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className={isTableFullscreen ? "flex-1 overflow-auto p-0 border-0 rounded-0" : ""}>
           {isLoading ? (
             <div className="space-y-3">
               {[...Array(5)].map((_, i) => (
@@ -761,7 +777,7 @@ export default function PropertiesPage() {
               ))}
             </div>
           ) : properties && properties.length > 0 ? (
-            <div className="rounded-md border">
+            <div className={isTableFullscreen ? "rounded-none border-0" : "rounded-md border"}>
               <Table>
                 <TableHeader>
                   <TableRow>
