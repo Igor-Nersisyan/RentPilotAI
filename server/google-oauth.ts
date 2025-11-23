@@ -4,7 +4,7 @@ import { buildCanonicalToIndex } from "@shared/columnResolver";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/spreadsheets",
-  "https://www.googleapis.com/auth/drive.readonly",
+  "https://www.googleapis.com/auth/drive", // Full Drive access (needed for delete operations)
 ];
 
 // Simple in-memory cache to prevent quota exhaustion
