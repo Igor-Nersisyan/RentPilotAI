@@ -1,6 +1,7 @@
 // Google Sheets integration using per-user OAuth tokens
 import { google } from 'googleapis';
 import { userSettingsStorage as storage } from './storage';
+import { getOAuth2Client } from './google-oauth';
 
 /**
  * Get uncachable Google Sheets client using user's OAuth token
@@ -13,7 +14,7 @@ export async function getUncachableGoogleSheetClient(userId: string) {
     throw new Error('User has not authorized Google Sheets');
   }
 
-  const oauth2Client = new google.auth.OAuth2();
+  const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials({
     access_token: userSettings.oauthTokens.access_token,
     refresh_token: userSettings.oauthTokens.refresh_token,
@@ -32,7 +33,7 @@ export async function getUncachableDriveClient(userId: string) {
     throw new Error('User has not authorized Google Sheets');
   }
 
-  const oauth2Client = new google.auth.OAuth2();
+  const oauth2Client = getOAuth2Client();
   oauth2Client.setCredentials({
     access_token: userSettings.oauthTokens.access_token,
     refresh_token: userSettings.oauthTokens.refresh_token,
