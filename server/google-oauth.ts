@@ -775,8 +775,7 @@ export async function deleteColumnFromSheet(
 
 /**
  * Extract custom fields from Google Sheet headers
- * Custom fields are columns that don't match the standard field mapping
- * Custom fields are identified by the canonical name prefix "custom_" in the fieldMapping values
+ * Custom fields are columns with headers starting with "custom_" prefix
  * Returns friendly names (without the "custom_" prefix) and excludes "custom_ID"
  */
 export async function getCustomFieldsFromSheet(
@@ -784,22 +783,27 @@ export async function getCustomFieldsFromSheet(
   spreadsheetId: string,
   fieldMapping: Record<string, string>
 ): Promise<Array<{ name: string; type: string }>> {
-  // Get all canonical field names from the field mapping values
-  const canonicalNames = Object.values(fieldMapping);
-  
-  // Custom fields are those that start with "custom_" in the canonical field name
-  // Exclude "custom_ID" as it's the internal ID field
-  const customFields = canonicalNames
-    .filter(canonical => canonical.startsWith("custom_") && canonical !== "custom_ID")
-    .filter((name, index, self) => self.indexOf(name) === index); // Remove duplicates
-  
-  console.log(`[Custom Fields] Found ${customFields.length} custom fields: ${customFields.join(", ")}`);
-  
-  // Return custom fields with friendly names (strip "custom_" prefix) and default type "text"
-  return customFields.map(canonical => ({
-    name: canonical.replace(/^custom_/, ""), // Remove "custom_" prefix for display
-    type: "text"
-  }));
+  try {
+    // Get headers from Google Sheet to find custom fields
+    const headers = await getSheetHeaders(accessToken, spreadsheetId);
+    
+    // Find all headers that start with "custom_" prefix
+    // Exclude "custom_ID" as it's the internal ID field
+    const customFields = headers
+      .filter(header => header.startsWith("custom_") && header !== "custom_ID")
+      .map(header => ({
+        name: header.replace(/^custom_/, ""), // Remove "custom_" prefix for display
+        type: "text"
+      }))
+      .filter((field, index, self) => self.findIndex(f => f.name === field.name) === index); // Remove duplicates
+    
+    console.log(`[Custom Fields] Found ${customFields.length} custom fields: ${customFields.map(f => f.name).join(", ")}`);
+    
+    return customFields;
+  } catch (error: any) {
+    console.warn(`[Custom Fields] Error fetching headers: ${error.message}`);
+    return [];
+  }
 }
 
 export async function createTemplateSpreadsheet(accessToken: string): Promise<{ id: string; name: string; url: string }> {
