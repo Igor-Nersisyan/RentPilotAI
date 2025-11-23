@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileSpreadsheet, CheckCircle2, AlertCircle, Settings } from "lucide-react";
+import { FileSpreadsheet, CheckCircle2, AlertCircle, Settings, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { FieldMappingDialog } from "@/components/field-mapping-dialog";
@@ -38,6 +38,7 @@ export function GoogleSheetsConnect() {
   const [selectedSpreadsheetId, setSelectedSpreadsheetId] = useState<string>("");
   const [isMappingDialogOpen, setIsMappingDialogOpen] = useState(false);
   const [isDisconnectDialogOpen, setIsDisconnectDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isUserDisconnected, setIsUserDisconnected] = useState(false);
 
   // Check localStorage on mount to see if user manually disconnected
@@ -332,6 +333,32 @@ export function GoogleSheetsConnect() {
     },
   });
 
+  const deleteSpreadsheetMutation = useMutation({
+    mutationFn: async (spreadsheetId: string) => {
+      const res = await apiRequest("POST", "/api/google-sheets/delete-spreadsheet", { spreadsheetId });
+      return await res.json();
+    },
+    onSuccess: async () => {
+      // Refetch spreadsheets list to remove deleted one
+      queryClient.invalidateQueries({ queryKey: ["/api/google-sheets/list"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user-settings"] });
+      
+      setSelectedSpreadsheetId("");
+      toast({
+        title: "Таблица удалена",
+        description: "Таблица успешно удалена из Google Drive",
+      });
+      setIsDeleteDialogOpen(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Ошибка",
+        description: error.message || "Не удалось удалить таблицу",
+        variant: "destructive",
+      });
+    },
+  });
+
   const isConnected = !!userSettings?.oauthTokens && !isUserDisconnected;
   const hasSpreadsheet = !!userSettings?.spreadsheetId;
 
@@ -480,6 +507,19 @@ export function GoogleSheetsConnect() {
                   Выбрать таблицу
                 </Button>
 
+                {selectedSpreadsheetId && (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setIsDeleteDialogOpen(true)}
+                    disabled={deleteSpreadsheetMutation.isPending}
+                    data-testid="button-delete-spreadsheet"
+                    title="Удалить таблицу"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
+
                 {hasSpreadsheet && (
                   <Button
                     variant="outline"
@@ -562,6 +602,32 @@ export function GoogleSheetsConnect() {
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             {disconnectMutation.isPending ? "Отключение..." : "Отключиться"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Удалить таблицу?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Таблица будет безвозвратно удалена из Google Drive. Эту операцию нельзя отменить.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Отмена</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              if (selectedSpreadsheetId) {
+                deleteSpreadsheetMutation.mutate(selectedSpreadsheetId);
+              }
+            }}
+            disabled={deleteSpreadsheetMutation.isPending}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            data-testid="button-confirm-delete-spreadsheet"
+          >
+            {deleteSpreadsheetMutation.isPending ? "Удаление..." : "Удалить"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -2620,6 +2620,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete spreadsheet from Google Drive
+  app.post("/api/google-sheets/delete-spreadsheet", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      const { spreadsheetId } = req.body;
+
+      if (!spreadsheetId) {
+        return res.status(400).json({ error: "Spreadsheet ID is required" });
+      }
+
+      const settings = await storage.getUserSettings(userId);
+
+      if (!settings?.oauthTokens?.access_token) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Delete the file from Google Drive
+      const driveClient = await getUncachableDriveClient(userId);
+      await driveClient.files.delete({
+        fileId: spreadsheetId,
+      });
+
+      console.log(`[Delete] Deleted spreadsheet ${spreadsheetId} for user ${userId}`);
+      res.json({ success: true, message: "Таблица удалена" });
+    } catch (error: any) {
+      console.error("[Delete] Error deleting spreadsheet:", error);
+      res.status(500).json({ error: error.message || "Failed to delete spreadsheet" });
+    }
+  });
+
   // Delete user settings
   app.delete("/api/user-settings", async (req, res) => {
     try {
