@@ -2903,14 +2903,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
-      // NOTE: Don't store customFields in DB anymore - they are now fetched from Google Sheet
-      // But store field types mapping for display purposes
+      
+      // Update customFields in DB to preserve type information
+      await storage.updateCustomFields(userId, customFields);
+      
+      // Store field types mapping in settings for display purposes
       if (Object.keys(fieldTypesMapping).length > 0) {
         await storage.updateUserSettings(userId, { // Use `storage` alias
           fieldTypesMapping: fieldTypesMapping,
         });
       }
 
+      console.log(`[CustomFields] Updated custom fields for user ${userId}:`, customFields);
       res.json({ success: true, customFields });
     } catch (error: any) {
       console.error("Error updating custom fields:", error);
