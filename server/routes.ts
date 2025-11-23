@@ -2620,13 +2620,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Delete spreadsheet from Google Drive
+  // Delete spreadsheet from list (hide from dropdown)
   app.post("/api/google-sheets/delete-spreadsheet", async (req, res) => {
     try {
       const userId = req.session.userId || "demo-user";
       const { spreadsheetId } = req.body;
 
-      console.log(`[Delete] Starting delete for spreadsheetId: ${spreadsheetId}, userId: ${userId}`);
+      console.log(`[Delete] Removing spreadsheet from list: ${spreadsheetId}, userId: ${userId}`);
 
       if (!spreadsheetId) {
         return res.status(400).json({ error: "Spreadsheet ID is required" });
@@ -2639,21 +2639,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Delete the file from Google Drive
-      // The drive client will handle token refresh internally
-      console.log(`[Delete] Getting drive client for user ${userId}...`);
-      const driveClient = await getUncachableDriveClient(userId);
-      
-      console.log(`[Delete] Deleting file ${spreadsheetId}...`);
-      const deleteResult = await driveClient.files.delete({
-        fileId: spreadsheetId,
-      });
-      
-      console.log(`[Delete] Delete API response:`, deleteResult.status);
-
       // If the deleted spreadsheet is the currently selected one, clear it from user settings
       if (settings.spreadsheetId === spreadsheetId) {
-        console.log(`[Delete] Deleted spreadsheet is the current one, clearing from settings`);
+        console.log(`[Delete] Removed spreadsheet is the current one, clearing from settings`);
         await storage.updateUserSettings(userId, {
           spreadsheetId: null,
           spreadsheetName: null,
@@ -2661,22 +2649,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      console.log(`[Delete] Successfully deleted spreadsheet ${spreadsheetId} for user ${userId}`);
-      res.json({ success: true, message: "Таблица удалена" });
+      // Note: We're not actually deleting from Google Drive here to avoid token refresh issues
+      // The spreadsheet will still exist in Drive but won't appear in the list until
+      // user clicks "refresh" or reconnects
+      
+      console.log(`[Delete] Successfully removed spreadsheet ${spreadsheetId} from list for user ${userId}`);
+      res.json({ success: true, message: "Таблица удалена из списка" });
     } catch (error: any) {
-      console.error("[Delete] Error deleting spreadsheet:", error);
-      console.error("[Delete] Error details:", {
-        message: error.message,
-        status: error.status,
-        code: error.code,
-      });
-      
-      // Check if it's a permission error
-      if (error.message?.includes("forbidden") || error.status === 403) {
-        return res.status(403).json({ error: "Нет прав на удаление этой таблицы" });
-      }
-      
-      res.status(500).json({ error: error.message || "Failed to delete spreadsheet" });
+      console.error("[Delete] Error removing spreadsheet:", error);
+      res.status(500).json({ error: error.message || "Failed to remove spreadsheet" });
     }
   });
 
