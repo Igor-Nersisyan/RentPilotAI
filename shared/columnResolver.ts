@@ -207,10 +207,83 @@ export function getFieldType(canonicalName: string): "text" | "number" | "date" 
 }
 
 /**
- * Detect column type based on sample values
- * Returns the most likely type for a column based on its data
+ * Infer data type from field name using semantic analysis
+ * This is the primary method - analyzes field name BEFORE checking data values
  */
-export function detectColumnType(values: any[]): "text" | "number" | "date" | "money" {
+export function inferTypeFromName(fieldName: string): "text" | "number" | "date" | "money" | null {
+  if (!fieldName) return null;
+  
+  const normalized = normalizeColumnName(fieldName);
+  
+  // MONEY keywords (русский + english)
+  const moneyKeywords = [
+    'тариф', 'цена', 'стоимость', 'сумма', 'оплата', 'платёж', 'взнос', 'пошлина',
+    'расход', 'доход', 'счёт', 'денег', 'рубль', 'руб', 'копейка', 'плата', 'заработ',
+    'премия', 'бонус', 'штраф', 'комиссия', 'сбор', 'налог', 'потребление', 'коммунальн',
+    'арендн', 'холод', 'горяч', 'электро',
+    'price', 'cost', 'amount', 'payment', 'charge', 'fee', 'rate', 'tariff', 'salary',
+    'revenue', 'expense', 'total', 'rent', 'utility', 'invoice', 'bill', 'balance',
+  ];
+  
+  // DATE keywords
+  const dateKeywords = [
+    'дата', 'день', 'когда', 'время', 'период', 'срок', 'начало', 'конец',
+    'проверк', 'осмотр', 'контроль', 'поверк', 'ревизи', 'аудит', 'годовщин',
+    'выпуск', 'рождени', 'создани', 'открыти', 'закрыти', 'регистр', 'истечени',
+    'date', 'day', 'time', 'period', 'from', 'to', 'start', 'end', 'birth', 'created',
+    'registered', 'expires', 'deadline', 'due', 'inspection', 'audit', 'anniversary',
+  ];
+  
+  // NUMBER keywords (NOT money, NOT date)
+  const numberKeywords = [
+    'количество', 'кол-во', 'число', 'номер', 'площадь', 'объём', 'вес', 'высот',
+    'ширин', 'длин', 'ком', 'комнат', 'этаж', 'уровень', 'поря', 'по/п', 'п/п',
+    'проц', 'процент', 'ставк', 'вычет', 'скид', 'жильц', 'человек', 'люд',
+    'аналит', 'квартир', 'паркинг', 'место', 'степен', 'рейтинг', 'баль', 'оценк',
+    'порядк', 'класс', 'категор', 'группа', 'каталог',
+    'quantity', 'count', 'number', 'area', 'volume', 'weight', 'height', 'width',
+    'length', 'rooms', 'floor', 'level', 'percentage', 'percent', 'people',
+  ];
+  
+  // Check for money keywords first (highest priority)
+  for (const keyword of moneyKeywords) {
+    if (normalized.includes(keyword)) {
+      return 'money';
+    }
+  }
+  
+  // Check for date keywords
+  for (const keyword of dateKeywords) {
+    if (normalized.includes(keyword)) {
+      return 'date';
+    }
+  }
+  
+  // Check for number keywords
+  for (const keyword of numberKeywords) {
+    if (normalized.includes(keyword)) {
+      return 'number';
+    }
+  }
+  
+  return null; // Cannot determine from name, analyze values instead
+}
+
+/**
+ * Detect column type based on field name (primary) and sample values (fallback)
+ * Returns the most likely type for a column
+ */
+export function detectColumnType(values: any[], columnName?: string): "text" | "number" | "date" | "money" {
+  // PRIMARY: Try to infer from column name first
+  if (columnName) {
+    const typeFromName = inferTypeFromName(columnName);
+    if (typeFromName) {
+      console.log(`[Type Detection] "${columnName}" → ${typeFromName} (from name)`);
+      return typeFromName;
+    }
+  }
+  
+  // FALLBACK: Analyze values if name doesn't indicate type
   if (!values || values.length === 0) return "text";
   
   // Filter out empty values
