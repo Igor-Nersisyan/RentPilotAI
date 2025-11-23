@@ -233,13 +233,24 @@ export function detectColumnType(values: any[]): "text" | "number" | "date" | "m
       continue;
     }
     
-    // Check if it looks like money (contains currency symbols or specific patterns)
-    if (/[₽$€£¥₽]\s*[\d,.\s]+|[\d,.\s]*[₽$€£¥₽]|^\d+\s*(?:руб|rub|usd|eur|gbp|yen|cny)$|^\d{1,3}(?:[,\s]\d{3})*(?:[.,]\d{2})?$/.test(str)) {
+    // Check if it's an Excel date serial (typically 5 digits like 44000+)
+    // Excel dates are numbers between ~1 and ~50000 (representing days since 1900)
+    if (/^\d{1,5}$/.test(str)) {
+      const num = Number(str);
+      if (num >= 1 && num <= 60000) {
+        dateCount++;
+        continue;
+      }
+    }
+    
+    // Check if it looks like money (must have explicit currency symbol or currency code)
+    // Only matches if there's a clear currency indicator - NOT just any formatted number
+    if (/[₽$€£¥]\s*[\d,.\s]+|[\d,.\s]*[₽$€£¥]|^\d+\s*(?:руб|rub|usd|eur|gbp|yen|cny)\s*$/.test(str)) {
       moneyCount++;
       continue;
     }
     
-    // Check if it's a number (including Excel serials and decimals)
+    // Check if it's a number (including decimals)
     if (!isNaN(Number(str)) && str !== '') {
       numberCount++;
       continue;
@@ -252,13 +263,15 @@ export function detectColumnType(values: any[]): "text" | "number" | "date" | "m
   const numberPercentage = (numberCount / total) * 100;
   const moneyPercentage = (moneyCount / total) * 100;
   
-  // Decision logic based on percentages
-  if (datePercentage >= 60) return "date";
-  if (moneyPercentage >= 60) return "money";
-  if (numberPercentage >= 60) return "number";
+  // Decision logic based on percentages - strict thresholds to avoid false positives
+  if (datePercentage >= 50) return "date";
+  if (moneyPercentage >= 50) return "money";
+  if (numberPercentage >= 50) return "number";
   
-  // If close call between number and money, prefer money
-  if (moneyCount > 0 && moneyPercentage > numberPercentage) return "money";
+  // If no clear majority, check which is most likely
+  // Prefer: date > money > number (to avoid misidentifying numbers as money)
+  if (dateCount > moneyCount && dateCount > numberCount && dateCount > 0) return "date";
+  if (moneyCount > numberCount && moneyCount > 0) return "money";
   if (numberCount > 0) return "number";
   
   return "text";
