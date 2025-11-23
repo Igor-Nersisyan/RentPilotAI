@@ -2848,12 +2848,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       for (const field of newFields) {
         try {
+          // Always add with "custom_" prefix to match how they're stored
+          const columnName = `custom_${field.name}`;
           await addColumnToSheet(
             accessToken,
             settings.spreadsheetId!,
-            field.name
+            columnName
           );
-          console.log(`[CustomFields] Added column "${field.name}" to spreadsheet`);
+          console.log(`[CustomFields] Added column "${columnName}" to spreadsheet`);
         } catch (error: any) {
           console.error(`[CustomFields] Error adding column "${field.name}":`, error.message);
           throw new Error(`Не удалось добавить колонку "${field.name}": ${error.message}`);
@@ -2863,12 +2865,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Remove deleted columns from Google Sheets
       for (const field of removedFields) {
         try {
+          // Always delete with "custom_" prefix to match how they're stored
+          const columnName = `custom_${field.name}`;
           await deleteColumnFromSheet(
             accessToken,
             settings.spreadsheetId!,
-            field.name
+            columnName
           );
-          console.log(`[CustomFields] Removed column "${field.name}" from spreadsheet`);
+          console.log(`[CustomFields] Removed column "${columnName}" from spreadsheet`);
         } catch (error: any) {
           console.error(`[CustomFields] Error removing column "${field.name}":`, error.message);
           // Don't throw error on removal, just log it
