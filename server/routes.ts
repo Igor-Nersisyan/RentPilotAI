@@ -150,6 +150,61 @@ function getValidatedFieldMapping(
 }
 
 /**
+ * AUTO-DETECT field mapping from sheet headers
+ * Tries to match sheet headers to standard fields (address, tenant, rentAmount, etc.)
+ */
+function detectFieldMapping(headers: string[]): Record<string, string> {
+  const mapping: Record<string, string> = {};
+  const headerLower = headers.map(h => h.toLowerCase());
+  
+  // Define patterns for each canonical field
+  const patterns: Record<string, RegExp[]> = {
+    address: [/адрес/, /адреса/, /location/, /address/],
+    tenant: [/арендатор/, /жилец/, /заемщик/, /tenant/, /renter/, /occupant/],
+    contractDate: [/дата контракта/, /дата договора/, /contract date/, /agreement date/],
+    rentAmount: [/сумма.*ареnd/, /размер.*ареnd/, /ареnd.*сумм/, /rent.*amount/, /monthly.*rent/, /ареnd/, /rent/],
+    paymentDueDate: [/дата.*платеж/, /платеж.*дата/, /due date/, /payment date/],
+    paymentStatus: [/статус.*платеж/, /платеж.*статус/, /status/, /payment.*status/],
+    lastPaymentDate: [/последняя.*платеж/, /платеж.*дата/, /last.*payment/],
+    notes: [/заметки/, /примечани/, /комментари/, /notes/, /comments/],
+  };
+  
+  // Try to match each header
+  for (let i = 0; i < headers.length; i++) {
+    const header = headers[i];
+    const headerLowerVal = headerLower[i];
+    
+    // Skip ID columns
+    if (headerLowerVal === 'id' || headerLowerVal === 'айди') continue;
+    
+    // Find best match
+    for (const [field, patternList] of Object.entries(patterns)) {
+      if (patternList.some(pattern => pattern.test(headerLowerVal))) {
+        // If we haven't mapped this field yet, or this is a better match
+        if (!mapping[header]) {
+          mapping[header] = field;
+          break;
+        }
+      }
+    }
+  }
+  
+  // Ensure address field is mapped (required)
+  if (!Object.values(mapping).includes('address')) {
+    // Try to map first non-ID column to address as fallback
+    for (const header of headers) {
+      if (header.toLowerCase() !== 'id' && header.toLowerCase() !== 'айди') {
+        mapping[header] = 'address';
+        break;
+      }
+    }
+  }
+  
+  console.log(`[FieldMapping] Auto-detected mapping:`, mapping);
+  return mapping;
+}
+
+/**
  * Helper function to get user settings with token refresh
  * Normalizes empty fieldMapping to null for consistent validation
  */
@@ -2299,26 +2354,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isSwitchingSpreadsheet) {
         console.log(`[Spreadsheet] User ${userId} switching from ${currentSettings.spreadsheetId} to ${spreadsheetId}`);
         console.log(`[Spreadsheet] CLEARING old fieldMapping, customFields, and fieldTypesMapping`);
+        console.log(`[Spreadsheet] AUTO-DETECTING new fieldMapping from table headers...`);
         
-        // When switching spreadsheets, update with cleared field mappings
-        const settings = await storage.updateUserSettings(userId, {
-          spreadsheetId,
-          spreadsheetName,
-          fieldMapping: undefined,  // Clear old field mapping
-          customFields: undefined,  // Clear old custom fields
-          fieldTypesMapping: undefined,  // Clear old type mappings
-        });
+        // Get OAuth token for fetching headers
+        if (!currentSettings?.oauthTokens?.access_token) {
+          return res.status(401).json({ error: "Not authenticated" });
+        }
         
-        res.json(settings);
+        try {
+          // Get new table headers for auto-detection
+          const { getSheetHeaders } = await import("./google-oauth");
+          const newHeaders = await getSheetHeaders(currentSettings.oauthTokens.access_token, spreadsheetId);
+          
+          // AUTO-DETECT field mapping from headers
+          const detectedMapping = detectFieldMapping(newHeaders);
+          console.log(`[Spreadsheet] Auto-detected mapping from ${newHeaders.length} headers:`, detectedMapping);
+          
+          // When switching spreadsheets, update with cleared field mappings and new auto-detected mapping
+          const settings = await storage.updateUserSettings(userId, {
+            spreadsheetId,
+            spreadsheetName,
+            fieldMapping: detectedMapping,  // Use auto-detected mapping
+            customFields: undefined,        // Clear old custom fields
+            fieldTypesMapping: undefined,   // Clear old type mappings
+          });
+          
+          res.json(settings);
+        } catch (headerError: any) {
+          console.warn(`[Spreadsheet] Failed to auto-detect mapping:`, headerError.message);
+          
+          // Fallback: just clear old mappings without auto-detect
+          const settings = await storage.updateUserSettings(userId, {
+            spreadsheetId,
+            spreadsheetName,
+            fieldMapping: undefined,
+            customFields: undefined,
+            fieldTypesMapping: undefined,
+          });
+          
+          res.json(settings);
+        }
       } else {
         // First time connecting or updating same spreadsheet
-        const settings = await storage.updateSpreadsheet(
-          userId,
-          spreadsheetId,
-          spreadsheetName
-        );
+        console.log(`[Spreadsheet] User ${userId} first time or updating same spreadsheet ${spreadsheetId}`);
+        console.log(`[Spreadsheet] AUTO-DETECTING fieldMapping from table headers...`);
+        
+        // Get OAuth token for fetching headers
+        const freshSettings = await storage.getUserSettings(userId);
+        if (!freshSettings?.oauthTokens?.access_token) {
+          return res.status(401).json({ error: "Not authenticated" });
+        }
+        
+        try {
+          // Get table headers for auto-detection
+          const { getSheetHeaders } = await import("./google-oauth");
+          const newHeaders = await getSheetHeaders(freshSettings.oauthTokens.access_token, spreadsheetId);
+          
+          // AUTO-DETECT field mapping from headers
+          const detectedMapping = detectFieldMapping(newHeaders);
+          console.log(`[Spreadsheet] Auto-detected mapping from ${newHeaders.length} headers:`, detectedMapping);
+          
+          // Update with auto-detected mapping
+          const settings = await storage.updateUserSettings(userId, {
+            spreadsheetId,
+            spreadsheetName,
+            fieldMapping: detectedMapping,
+          });
+          
+          res.json(settings);
+        } catch (headerError: any) {
+          console.warn(`[Spreadsheet] Failed to auto-detect mapping:`, headerError.message);
+          
+          // Fallback: use original updateSpreadsheet method (which doesn't set fieldMapping)
+          const settings = await storage.updateSpreadsheet(
+            userId,
+            spreadsheetId,
+            spreadsheetName
+          );
 
-        res.json(settings);
+          res.json(settings);
+        }
       }
     } catch (error: any) {
       console.error("Error updating spreadsheet:", error);

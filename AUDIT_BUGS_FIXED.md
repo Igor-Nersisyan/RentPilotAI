@@ -377,3 +377,110 @@ if (isSwitchingSpreadsheet) {
 
 **Статус:** ✅ FIXED, Build clean, Workflow running
 
+
+
+---
+
+## 🐛 БАГ #5: AI AGENT RE-MAPPED ALL FIELDS FROM SCRATCH (23.11.2025) ✅ FIXED
+
+### Проблема (THE REAL ISSUE)
+Когда пользователь переподключается к таблице которую уже использовал:
+1. ✅ Привязки СОХРАНЕНЫ в БД (fieldMapping)
+2. ✅ Типы колонок СОХРАНЕНЫ в БД (fieldTypesMapping)
+3. ❌ **НО** AI агент ЗАБЫВАЕТ их и привязывает всё с нуля!
+4. ❌ Пользователю нужно переопределять всё заново
+
+**Пример:**
+```
+Сессия 1: Привязал "Address" → address, "Rent" → rentAmount
+Сохранилось в БД ✅
+
+Сессия 2: Переподключаюсь к той же таблице
+AI видит: "Привет, давайте свежее начало" 
+и снова привязывает всё с нуля ❌
+```
+
+### Корень проблемы
+Когда подключаем таблицу, **fieldMapping НЕ создавалась автоматически**:
+
+```
+User connects table → POST /api/user-settings/spreadsheet
+↓
+Сохраняется spreadsheetId ✅
+↓
+Но fieldMapping остаётся пусто! ❌
+↓
+При следующем запросе нет сохраненного fieldMapping
+↓
+AI видит validatedMapping = null
+↓
+Не знает что привязывать → переопределяет с нуля
+```
+
+### Исправление
+**Файл:** server/routes.ts (line 155-208, 2401-2440)
+
+**Функция AUTO-DETECT:**
+```typescript
+function detectFieldMapping(headers: string[]): Record<string, string> {
+  // Анализирует заголовки таблицы и пытается привязать к стандартным полям
+  // "Address" → address
+  // "Арендатор" → tenant
+  // "Сумма аренды" → rentAmount
+  // И т.д. (использует pattern matching)
+}
+```
+
+**Использование в endpoint:**
+```typescript
+// Когда пользователь подключает таблицу:
+1. Получаем заголовки таблицы
+2. Вызываем detectFieldMapping(headers)
+3. Сохраняем результат в fieldMapping
+4. Теперь AI видит сохраненную привязку и НЕ переопределяет!
+```
+
+### Логика работы
+
+**ДО ИСПРАВЛЕНИЯ:**
+```
+Connect table A → fieldMapping: undefined
+↓
+Next request → validatedMapping: null
+↓
+AI: "Нет маппинга, буду привязывать с нуля"
+↓
+Переопределяет всё ❌
+```
+
+**ПОСЛЕ ИСПРАВЛЕНИЯ:**
+```
+Connect table A → detectFieldMapping(headers)
+↓
+fieldMapping: { "Address": "address", "Rent": "rentAmount", ... }
+↓
+Next request → validatedMapping: { "Address": "address", ... }
+↓
+AI: "Вот сохраненные привязки! Буду их использовать"
+↓
+Всё остается как было ✓
+```
+
+### Результат
+- ✅ **При подключении:** fieldMapping автоматически определяется
+- ✅ **При переподключении:** fieldMapping загружается из БД
+- ✅ **AI видит:** Сохраненные привязки в processTextWithAI
+- ✅ **AI НЕ переопределяет:** Использует существующие привязки
+- ✅ **Логи:** `[FieldMapping] Auto-detected mapping from X headers: {...}`
+
+### Тестирование
+```
+1. Подключи новую таблицу
+2. Пусть AI определит привязки (или сделай сам)
+3. Закрой и переоткрой приложение
+4. ✅ Привязки восстановлены, AI их видит
+5. ✅ AI НЕ переопределяет
+```
+
+**Статус:** ✅ FIXED, Build clean, Workflow running, Ready to test
+

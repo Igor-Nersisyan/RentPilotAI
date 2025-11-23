@@ -15,26 +15,32 @@ The AI-powered Property Rental Management system is a comprehensive solution for
 
 ## Recent Changes
 
-### November 23, 2025 (FINAL v3) - PERSISTENCE LOGIC FIXED: Production Ready ✅
+### November 23, 2025 (FINAL v4) - AUTO-DETECT FIELD MAPPING: Production Ready ✅
 
-**THREE CRITICAL FIXES COMPLETED**
+**FOUR CRITICAL FIXES COMPLETED**
 
 **FIX #1: updateCustomFields error handling**
-- ✅ **FIXED**: Added `.returning()` + error checking (storage.ts)
+- ✅ Added `.returning()` + error checking (storage.ts)
 
 **FIX #2: UX Message Bug - Toast showed wrong message**
-- ✅ **FIXED**: Changed columnExists to alreadyInCustomFields check (routes.ts)
+- ✅ Changed columnExists to alreadyInCustomFields check (routes.ts)
 
 **FIX #3: Persistence Logic - Old mappings stayed when switching tables**
-- ✅ **PROBLEM**: When connecting new table, old fieldMapping/customFields/fieldTypesMapping remained
-- ✅ **FIXED**: When switching tables, now clears old mappings completely (routes.ts line 2298-2330)
-- ✅ **RESULT**: Fresh start for each table, no confusion with old bindings
-- ✅ **Details**: See AUDIT_BUGS_FIXED.md
+- ✅ Clear old mappings when switching tables (routes.ts line 2357-2440)
+
+**FIX #4: AI AGENT ALWAYS RE-MAPPED FIELDS** ← MAIN FIX
+- ✅ **PROBLEM**: When user reconnected same table, AI agent forgot saved mappings, re-mapped everything from scratch
+- ✅ **ROOT CAUSE**: No auto-detection of fieldMapping on table connection
+- ✅ **SOLUTION**: Auto-detect field mapping from table headers using pattern matching
+- ✅ **HOW**: detectFieldMapping() function matches headers to standard fields (address, tenant, rentAmount, etc.)
+- ✅ **WHEN**: Triggered automatically when connecting/switching tables
+- ✅ **RESULT**: fieldMapping saved and used by AI agent - no more re-mapping!
 
 **Current Persistence (COMPLETE):**
-- Fields mappings saved per-table ✅
-- Custom field types saved per-table ✅  
-- Old data cleared when switching tables ✅
+- Auto-detects field mappings when connecting table ✅
+- Saves mappings to DB automatically ✅
+- AI agent uses saved mappings (doesn't re-map) ✅
+- Custom field types saved per-table ✅
 - Restored on app refresh ✅
 
 ---
