@@ -2770,8 +2770,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { settings, accessToken } = userSettings;
 
-      // Get current custom fields to find new and removed ones
-      const currentCustomFields = settings.customFields || [];
+      // Get current custom fields from Google Sheet (not from DB, as they're no longer stored there)
+      const { getCustomFieldsFromSheet } = await import("./google-oauth");
+      let currentCustomFields: Array<{ name: string; type: string }> = [];
+      
+      try {
+        if (settings.spreadsheetId && settings.fieldMapping) {
+          currentCustomFields = await getCustomFieldsFromSheet(
+            accessToken,
+            settings.spreadsheetId,
+            settings.fieldMapping
+          );
+        }
+      } catch (error: any) {
+        console.warn("[CustomFields] Warning: Could not fetch current custom fields from sheet:", error.message);
+        // Continue anyway - we'll try to add/remove based on what was sent
+      }
+      
       const newFields = customFields.filter(
         field => !currentCustomFields.some(cf => cf.name === field.name)
       );
