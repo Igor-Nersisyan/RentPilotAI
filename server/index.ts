@@ -80,6 +80,17 @@ app.use((req, res, next) => {
   next();
 });
 
+// CRITICAL: Catch-all for OAuth callback debugging
+app.get('/api/google-sheets/callback', (req, res, next) => {
+  console.log(`\n${'='.repeat(100)}`);
+  console.log(`🚨 [CATCH-ALL] GET /api/google-sheets/callback INTERCEPTED`);
+  console.log(`Full URL: ${req.originalUrl}`);
+  console.log(`Query: ${JSON.stringify(req.query)}`);
+  console.log(`Headers: ${JSON.stringify(req.headers)}`);
+  console.log(`${'='.repeat(100)}\n`);
+  next();
+});
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
