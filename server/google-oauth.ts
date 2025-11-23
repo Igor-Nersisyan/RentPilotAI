@@ -730,6 +730,13 @@ export async function addColumnToSheet(
     },
   });
 
+  // Invalidate cache after adding column
+  cache.forEach((_, key) => {
+    if (key.includes(spreadsheetId)) {
+      cache.delete(key);
+    }
+  });
+
   console.log(`[Column] Added column "${columnName}" at position ${newColumnLetter}`);
 }
 
@@ -776,6 +783,13 @@ export async function deleteColumnFromSheet(
         },
       ],
     },
+  });
+
+  // Invalidate cache after deleting column
+  cache.forEach((_, key) => {
+    if (key.includes(spreadsheetId)) {
+      cache.delete(key);
+    }
   });
 
   console.log(`[Column] Deleted column "${columnName}" at index ${columnIndex}`);
