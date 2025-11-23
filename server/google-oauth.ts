@@ -752,7 +752,17 @@ export async function deleteColumnFromSheet(
 
   // Get current headers
   const headers = await getSheetHeaders(accessToken, spreadsheetId);
-  const columnIndex = headers.indexOf(columnName);
+  
+  // Try to find the column by exact name first
+  let columnIndex = headers.indexOf(columnName);
+  
+  // If not found and column name doesn't already have "custom_" prefix,
+  // try searching for it with "custom_" prefix (for old custom fields)
+  if (columnIndex === -1 && !columnName.startsWith('custom_')) {
+    const customColumnName = `custom_${columnName}`;
+    columnIndex = headers.indexOf(customColumnName);
+    console.log(`[Column] Looking for custom column: "${customColumnName}" (not found as "${columnName}")`);
+  }
 
   if (columnIndex === -1) {
     throw new Error(`Колонка "${columnName}" не найдена`);
