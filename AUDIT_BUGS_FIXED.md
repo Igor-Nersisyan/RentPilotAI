@@ -608,3 +608,76 @@ for (const [field, patternList] of patterns) {
 
 **Статус:** ✅ FIXED, Build clean, Workflow running, Tests passed
 
+
+
+---
+
+## 🐛 БАГ #8: COLUMN LETTER CONVERSION НА 26+ КОЛОННАХ (23.11.2025) ✅ FIXED
+
+### Проблема
+При добавлении колонки к таблице с 26+ столбцами возникала ошибка:
+```
+Unable to parse range: [1
+```
+
+**Причина:** Неправильный расчет Excel буквы столбца.
+
+```javascript
+// ДО (НЕПРАВИЛЬНО):
+const newColumnLetter = String.fromCharCode(65 + headers.length);
+
+// Когда headers.length = 26:
+// 65 + 26 = 91
+// String.fromCharCode(91) = '[' ❌ НЕПРАВИЛЬНО!
+
+// Результат: range="[1" → Google Sheets не может спарсить
+```
+
+### Проблема в деталях
+
+**Excel column letters:**
+- 0 → A (65 + 0 = 65 = 'A')
+- 1 → B (65 + 1 = 66 = 'B')
+- ...
+- 25 → Z (65 + 25 = 90 = 'Z')
+- 26 → AA (НУЖЕН СПЕЦИАЛЬНЫЙ РАСЧЕТ!)
+- 27 → AB
+- ...
+- 51 → AZ
+- 52 → BA
+
+Простой `String.fromCharCode(65 + index)` работает только для 0-25!
+
+### Исправление
+Используем правильный алгоритм конверсии (server/google-oauth.ts, line 716-725):
+
+```typescript
+// ПОСЛЕ (ПРАВИЛЬНО):
+const newColumnIndex = headers.length;
+let newColumnLetter = '';
+let temp = newColumnIndex;
+while (temp >= 0) {
+  newColumnLetter = String.fromCharCode(65 + (temp % 26)) + newColumnLetter;
+  temp = Math.floor(temp / 26) - 1;
+  if (temp < 0) break;
+}
+```
+
+**Проверено:**
+```
+Index 0 → A ✓
+Index 1 → B ✓
+Index 25 → Z ✓
+Index 26 → AA ✓
+Index 27 → AB ✓
+Index 51 → AZ ✓
+Index 52 → BA ✓
+```
+
+### Результат
+- ✅ Можно добавлять колонки при любом количестве столбцов
+- ✅ Правильный Excel диапазон генерируется для всех случаев
+- ✅ "Unable to parse range" ошибка исчезла
+
+**Статус:** ✅ FIXED, Build clean, Algorithm verified, Workflow running
+

@@ -711,7 +711,15 @@ export async function addColumnToSheet(
   });
 
   // Then, set the header value for the new column
-  const newColumnLetter = String.fromCharCode(65 + headers.length);
+  // Convert column index to Excel letter (A, B, ..., Z, AA, AB, ...)
+  const newColumnIndex = headers.length;
+  let newColumnLetter = '';
+  let temp = newColumnIndex;
+  while (temp >= 0) {
+    newColumnLetter = String.fromCharCode(65 + (temp % 26)) + newColumnLetter;
+    temp = Math.floor(temp / 26) - 1;
+    if (temp < 0) break;
+  }
   
   await sheets.spreadsheets.values.update({
     spreadsheetId,
