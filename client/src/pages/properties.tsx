@@ -861,11 +861,11 @@ export default function PropertiesPage() {
                         <div className="flex items-center gap-1">
                           {field.name}
                           <Button
-                            size="sm"
+                            size="icon"
                             variant="ghost"
+                            className="h-5 w-5"
                             onClick={() => removeColumnMutation.mutate(field.name)}
                             disabled={removeColumnMutation.isPending}
-                            data-testid={`button-delete-column-${field.name}`}
                           >
                             <Trash2 className="h-3 w-3 text-destructive" />
                           </Button>
