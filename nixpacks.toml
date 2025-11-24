@@ -1,0 +1,46 @@
+# Nixpacks configuration for Node.js Express + React + PostgreSQL application
+# This file configures the build and deployment process for Replit and other platforms
+
+[build]
+# Node.js version
+nodeVersion = "20"
+
+# Build command - builds the frontend and bundles the backend
+cmd = ["npm run build"]
+
+# Remove node_modules before caching to avoid size issues
+purge = ["node_modules", ".next", "dist"]
+
+[start]
+# Production start command
+cmd = "npm start"
+
+# Port to expose
+port = 5000
+
+[env]
+# Set production environment
+NODE_ENV = "production"
+
+# Required for session management and OAuth
+SESSION_SECRET = "${SESSION_SECRET:-change-this-in-production}"
+
+# Database URL (will be provided by platform or set manually)
+DATABASE_URL = "${DATABASE_URL}"
+
+# OpenAI API key for AI features
+OPENAI_API_KEY = "${OPENAI_API_KEY}"
+
+# Google OAuth credentials (if using custom setup)
+GOOGLE_CLIENT_ID = "${GOOGLE_CLIENT_ID:-}"
+GOOGLE_CLIENT_SECRET = "${GOOGLE_CLIENT_SECRET:-}"
+
+[phases.build]
+# Install dependencies
+dependencyInstallCmd = "npm install --omit=optional"
+
+# Run TypeScript check before building
+extraCmds = ["npm run check"]
+
+# Ensure database tables are created on startup
+# This is handled by server/index.ts ensureSessionTable() function
