@@ -747,6 +747,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const overdueCount = properties.filter(p => p.paymentStatus === "overdue").length;
       const pendingCount = properties.filter(p => p.paymentStatus === "pending").length;
 
+      // Calculate overdue percentage
+      const overduePercentage = properties.length > 0 
+        ? Math.round((overdueCount / properties.length) * 100)
+        : 0;
+
+      // Calculate average payment days (days from payment due date to last payment date)
+      let totalPaymentDays = 0;
+      let paidPropertiesCount = 0;
+      
+      properties.forEach(p => {
+        if (p.paymentStatus === "paid" && p.paymentDueDate && p.lastPaymentDate) {
+          try {
+            const dueDate = new Date(p.paymentDueDate);
+            const paidDate = new Date(p.lastPaymentDate);
+            if (!isNaN(dueDate.getTime()) && !isNaN(paidDate.getTime())) {
+              const daysDifference = Math.floor((paidDate.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+              totalPaymentDays += daysDifference;
+              paidPropertiesCount++;
+            }
+          } catch (e) {
+            // Skip if date parsing fails
+          }
+        }
+      });
+
+      const averagePaymentDays = paidPropertiesCount > 0 
+        ? Math.round(totalPaymentDays / paidPropertiesCount)
+        : 0;
+
       const stats: DashboardStats = {
         totalProperties: properties.length,
         totalRevenue: properties.reduce((sum, p) => sum + p.rentAmount, 0),
@@ -755,6 +784,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         paidCount,
         pendingCount,
         overdueCount,
+        overduePercentage,
+        averagePaymentDays,
       };
 
       res.json(stats);

@@ -15,7 +15,7 @@ import {
   ResponsiveContainer,
   ComposedChart,
 } from "recharts";
-import { TrendingUp, DollarSign, AlertTriangle, CheckCircle } from "lucide-react";
+import { TrendingUp, DollarSign, AlertTriangle, CheckCircle, Clock, Percent } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { convertCurrency } from "@/lib/currency-converter";
@@ -37,6 +37,8 @@ interface DashboardStats {
   paidCount?: number;
   pendingCount?: number;
   overdueCount?: number;
+  overduePercentage?: number;
+  averagePaymentDays?: number;
 }
 
 export default function AnalyticsPage() {
@@ -92,7 +94,7 @@ export default function AnalyticsPage() {
           <p className="text-muted-foreground">Статистика и графики по объектам</p>
         </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => (
+          {[...Array(6)].map((_, i) => (
             <Skeleton key={i} className="h-32" data-testid={`skeleton-stat-${i}`} />
           ))}
         </div>
@@ -177,6 +179,40 @@ export default function AnalyticsPage() {
             </div>
             <p className="text-xs text-muted-foreground">
               Платежей просрочено
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-overdue-percentage" className="hover-elevate transition-all-smooth">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Процент просрочек</CardTitle>
+            <div className="bg-orange-100 dark:bg-orange-950 p-2 rounded-lg">
+              <Percent className="h-5 w-5 text-orange-600 dark:text-orange-400" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-orange-600 dark:text-orange-400" data-testid="text-overdue-percentage">
+              {stats?.overduePercentage || 0}%
+            </div>
+            <p className="text-xs text-muted-foreground">
+              От общего количества объектов
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-average-payment-days" className="hover-elevate transition-all-smooth">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Средний срок оплаты</CardTitle>
+            <div className="bg-blue-100 dark:bg-blue-950 p-2 rounded-lg">
+              <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600 dark:text-blue-400" data-testid="text-average-payment-days">
+              {stats?.averagePaymentDays || 0} дн.
+            </div>
+            <p className="text-xs text-muted-foreground">
+              От даты платежа до факта
             </p>
           </CardContent>
         </Card>

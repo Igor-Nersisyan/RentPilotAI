@@ -34,6 +34,8 @@ export const dashboardStatsSchema = z.object({
   paidCount: z.number().optional(),
   pendingCount: z.number().optional(),
   overdueCount: z.number().optional(),
+  overduePercentage: z.number().optional(),
+  averagePaymentDays: z.number().optional(),
 });
 
 export type DashboardStats = z.infer<typeof dashboardStatsSchema>;
