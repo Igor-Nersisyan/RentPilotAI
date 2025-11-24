@@ -1,4 +1,4 @@
-import { Home, FileText, Settings, BarChart3, MapPin, Building2, Sparkles } from "lucide-react";
+import { Home, FileText, Settings, BarChart3, MapPin, Building2 } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -37,11 +37,6 @@ const menuItems = [
     title: "Настройки",
     url: "/settings",
     icon: Settings,
-  },
-  {
-    title: "AI Помощник",
-    url: "/ai-chat",
-    icon: Sparkles,
   },
 ];
 
