@@ -51,3 +51,29 @@ The system employs a modern full-stack architecture with a clear separation betw
 -   **jsPDF & html2canvas**: Libraries critical for generating PDF reports.
 -   **XLSX library**: Used for creating formatted Excel files.
 -   **Lucide React**: Provides a comprehensive set of icons for the user interface.
+
+## Deployment Notes
+
+### Production Database Setup
+When deploying to production on a custom server:
+
+1. **Session Table**: The application requires a PostgreSQL `session` table for storing user sessions in production mode. This table is automatically created on startup, but if you encounter "relation 'session' does not exist" errors, you can manually create it:
+
+```sql
+CREATE TABLE IF NOT EXISTS session (
+  sid varchar NOT NULL COLLATE "default",
+  sess json NOT NULL,
+  expire timestamp(6) NOT NULL,
+  PRIMARY KEY (sid)
+);
+```
+
+2. **Environment Variables Required**:
+   - `DATABASE_URL`: PostgreSQL connection string (required for production)
+   - `SESSION_SECRET`: Secret key for session encryption (defaults to dev secret, change in production)
+   - `NODE_ENV`: Set to "production" to enable PostgreSQL session store
+
+3. **Database Initialization**: Required tables are created automatically:
+   - `user_settings`: Stores spreadsheet connections, custom field mappings, and OAuth tokens
+   - `app_settings`: Stores user preferences (currency, date format, notifications)
+   - `session`: Stores user session data (created automatically in production mode)

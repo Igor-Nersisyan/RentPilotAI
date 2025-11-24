@@ -4,6 +4,8 @@ import pgSimple from "connect-pg-simple";
 import { nanoid } from "nanoid";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { sql } from "drizzle-orm";
+import { db } from "./db";
 
 const app = express();
 
@@ -121,7 +123,28 @@ app.use((req, res, next) => {
   next();
 });
 
+// Ensure session table exists in production
+async function ensureSessionTable() {
+  if (process.env.NODE_ENV === "production" && process.env.DATABASE_URL) {
+    try {
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS session (
+          sid varchar NOT NULL COLLATE "default",
+          sess json NOT NULL,
+          expire timestamp(6) NOT NULL,
+          PRIMARY KEY (sid)
+        );
+      `);
+      console.log("[Session] Session table ensured in database");
+    } catch (error: any) {
+      console.error("[Session] Error ensuring session table:", error.message);
+      // Continue anyway, table might already exist
+    }
+  }
+}
+
 (async () => {
+  await ensureSessionTable();
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
