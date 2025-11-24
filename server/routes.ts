@@ -29,11 +29,15 @@ import {
   type AIProcessingResult,
   type DocumentProcessingResult,
   type SpreadsheetInfo,
+  type ChatMessage,
   updateSpreadsheetRequestSchema,
   updateFieldMappingRequestSchema,
   updateOAuthTokensRequestSchema,
+  chatHistory,
 } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 import { findCanonicalField, CANONICAL_FIELDS } from "@shared/columnResolver";
+import { db } from "./db";
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -2950,6 +2954,154 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error updating custom fields:", error);
       res.status(500).json({ error: error.message || "Failed to update custom fields" });
+    }
+  });
+
+  // Get chat history
+  app.get("/api/chat-history", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      
+      const messages = await db.select()
+        .from(chatHistory)
+        .where(eq(chatHistory.userId, userId))
+        .orderBy(chatHistory.timestamp);
+
+      const formattedMessages: ChatMessage[] = messages.map(msg => ({
+        id: msg.id,
+        role: msg.role as "user" | "assistant",
+        content: msg.content,
+        timestamp: msg.timestamp?.toISOString(),
+        attachments: msg.attachments as any,
+      }));
+
+      res.json(formattedMessages);
+    } catch (error: any) {
+      console.error("Error getting chat history:", error);
+      res.status(500).json({ error: error.message || "Failed to get chat history" });
+    }
+  });
+
+  // Send chat message and get AI response
+  app.post("/api/chat", upload.single("file"), async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      const { message } = req.body;
+
+      if (!message || typeof message !== "string" || !message.trim()) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+
+      // Save user message to database
+      await db.insert(chatHistory).values({
+        userId,
+        role: "user",
+        content: message,
+        attachments: null,
+      });
+
+      // Get user settings and data for context
+      const userSettings = await getUserSettingsWithToken(userId);
+      if (!userSettings) {
+        return res.status(401).json({ error: "Please connect Google Sheets first" });
+      }
+
+      const { settings, accessToken } = userSettings;
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ error: "No spreadsheet selected" });
+      }
+
+      // Get properties for context
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        return res.status(400).json({ error: "Invalid field mapping" });
+      }
+
+      const sheetProperties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping
+      );
+      const properties = sheetProperties.map(convertSheetPropertyToProperty);
+
+      // Get chat history for context (last 10 messages)
+      const chatHistoryContext = await db.select()
+        .from(chatHistory)
+        .where(eq(chatHistory.userId, userId))
+        .orderBy(chatHistory.timestamp)
+        .limit(10);
+
+      // Prepare context for AI
+      const propertiesJson = JSON.stringify(properties.slice(0, 5), null, 2); // First 5 properties for context
+      const chatContext = chatHistoryContext
+        .map(m => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
+        .join("\n");
+
+      const prompt = `You are an AI assistant for property rental management. You have access to the following database:
+
+Properties Data (JSON):
+${propertiesJson}
+
+Previous chat history:
+${chatContext || "No previous messages"}
+
+User question: ${message}
+
+Please provide a helpful answer based on the properties data and chat history. Be concise and relevant.`;
+
+      // Call OpenAI API
+      const response = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "user",
+              content: prompt,
+            },
+          ],
+          temperature: 0.7,
+          max_tokens: 500,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`OpenAI API error: ${response.statusText}`);
+      }
+
+      const aiResponse = await response.json();
+      const reply = aiResponse.choices[0]?.message?.content || "Sorry, I couldn't process your question.";
+
+      // Save assistant response to database
+      await db.insert(chatHistory).values({
+        userId,
+        role: "assistant",
+        content: reply,
+        attachments: null,
+      });
+
+      res.json({ reply });
+    } catch (error: any) {
+      console.error("Error processing chat message:", error);
+      res.status(500).json({ error: error.message || "Failed to process message" });
+    }
+  });
+
+  // Clear chat history
+  app.delete("/api/chat-history", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      
+      await db.delete(chatHistory).where(eq(chatHistory.userId, userId));
+      
+      res.json({ success: true, message: "Chat history cleared" });
+    } catch (error: any) {
+      console.error("Error clearing chat history:", error);
+      res.status(500).json({ error: error.message || "Failed to clear chat history" });
     }
   });
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pgTable, text, jsonb, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // Custom field definition
 export const customFieldSchema = z.object({
@@ -194,3 +195,31 @@ export const appSettings = pgTable("app_settings", {
 
 export type AppSettingsDB = typeof appSettings.$inferSelect;
 export type AppSettingsInsert = typeof appSettings.$inferInsert;
+
+// Chat message schema for AI assistant
+export const chatMessageSchema = z.object({
+  id: z.string().optional(),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  timestamp: z.string().optional(),
+  attachments: z.array(z.object({
+    name: z.string(),
+    type: z.string(),
+    data: z.string(),
+  })).optional(),
+});
+
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+// Chat history table
+export const chatHistory = pgTable("chat_history", {
+  id: text("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: text("user_id").notNull(),
+  role: text("role").notNull(), // 'user' or 'assistant'
+  content: text("content").notNull(),
+  attachments: jsonb("attachments").$type<Array<{ name: string; type: string; data: string }>>(),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+export type ChatHistoryDB = typeof chatHistory.$inferSelect;
+export type ChatHistoryInsert = typeof chatHistory.$inferInsert;

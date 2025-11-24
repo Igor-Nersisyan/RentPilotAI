@@ -11,6 +11,7 @@ import PropertiesPage from "@/pages/properties";
 import MapPage from "@/pages/map";
 import AnalyticsPage from "@/pages/analytics";
 import SettingsPage from "@/pages/settings";
+import AIChatPage from "@/pages/ai-chat";
 import NotFound from "@/pages/not-found";
 import { useEffect } from "react";
 
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/map" component={MapPage} />
       <Route path="/analytics" component={AnalyticsPage} />
       <Route path="/settings" component={SettingsPage} />
+      <Route path="/ai-chat" component={AIChatPage} />
       <Route component={NotFound} />
     </Switch>
   );
