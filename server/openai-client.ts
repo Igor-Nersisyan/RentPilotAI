@@ -443,8 +443,19 @@ export async function processExcelImportWithAI(params: {
     async () => {
       try {
         // Use smart column mapping to match with standard fields first
-        const { smartMapExcelColumns, CANONICAL_FIELDS } = await import("@shared/columnResolver");
+        const { smartMapExcelColumns, CANONICAL_FIELDS, mergeColumnData } = await import("@shared/columnResolver");
         const smartMapping = smartMapExcelColumns(excelHeaders, currentFieldMapping);
+        
+        // If there are duplicate columns to merge, apply the merge to all data rows
+        let processedData = excelData;
+        if (smartMapping.collapseMapping && Object.keys(smartMapping.collapseMapping).length > 0) {
+          console.log(`[Excel Import] Merging duplicate columns:`, smartMapping.collapseMapping);
+          processedData = mergeColumnData(excelData as Record<string, any>[], smartMapping.collapseMapping);
+          console.log(`[Excel Import] Data after merge: first row has ${Object.keys(processedData[0] || {}).length} fields`);
+        }
+        
+        // Use processed data (with merged columns) for everything from now on
+        const excelDataToProcess = processedData;
         
         console.log(`[Excel Import] Smart mapping:`, smartMapping);
 
@@ -491,7 +502,7 @@ ${fieldDescriptions}
 
 КАСТОМНЫЕ КОЛОНКИ ДЛЯ ОБРАБОТКИ (примеры данных только для справки):
 ${smartMapping.columnsToCreate.map(col => {
-  const excelColData = excelData.slice(0, 3).map((row: any) => row[col]).filter((v: any) => v !== null && v !== undefined).join(", ");
+  const excelColData = excelDataToProcess.slice(0, 3).map((row: any) => row[col]).filter((v: any) => v !== null && v !== undefined).join(", ");
   return `- "${col}" (примеры: ${excelColData})`;
 }).join('\n')}
 
