@@ -615,17 +615,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[Properties] Updating property ${id} for user ${userId}`);
 
-      // Get user settings to find spreadsheet
-      const settings = await storage.getUserSettings(userId); // Use `storage` alias
-      if (!settings?.spreadsheetId) {
-        return res.status(400).json({ error: "Google Sheets не подключен" });
+      const userSettings = await getUserSettingsWithToken(userId);
+      if (!userSettings) {
+        return res.status(401).json({ error: "Google Sheets не подключен" });
+      }
+
+      const { settings, accessToken } = userSettings;
+
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ error: "Таблица не выбрана" });
+      }
+
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        return res.status(400).json({ error: "Invalid field mapping" });
       }
 
       console.log(`[Properties] Using spreadsheet: ${settings.spreadsheetId}`);
 
-      // Update in Google Sheets
-      const properties = await readPropertiesFromSheet(settings.spreadsheetId!, settings.fieldMapping ?? undefined, userId);
-      const propertyIndex = properties.findIndex(p => p.id === id);
+      // Read current properties to find index
+      const sheetProperties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping
+      );
+      
+      const propertyIndex = sheetProperties.findIndex(p => p.id === id);
 
       if (propertyIndex === -1) {
         return res.status(404).json({ error: "Объект не найден" });
@@ -633,7 +648,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[Properties] Found property at index ${propertyIndex}, updating...`);
 
-      await updatePropertyInSheet(propertyIndex, req.body, settings.spreadsheetId!, settings.fieldMapping ?? undefined, userId);
+      // Update in Google Sheets
+      await updatePropertyWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping,
+        propertyIndex,
+        req.body
+      );
 
       console.log(`[Properties] Property updated successfully`);
 

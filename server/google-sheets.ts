@@ -54,56 +54,111 @@ export interface SheetProperty {
   notes?: string;
 }
 
-export async function readPropertiesFromSheet(userId: string, spreadsheetId: string): Promise<SheetProperty[]> {
+export async function readPropertiesFromSheet(userId: string, spreadsheetId: string, fieldMapping?: Record<string, string>): Promise<any[]> {
   const sheets = await getUncachableGoogleSheetClient(userId);
 
+  // Get headers first to determine dynamic range
+  const headerResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: 'Объекты!1:1',
+  });
+
+  const headers = headerResponse.data.values?.[0] || [];
+  const lastColumn = String.fromCharCode(64 + headers.length); // A=65, so A=1=65, Z=26=90
+
+  // Read all data with dynamic range based on actual headers
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: 'Объекты!A2:I',
+    range: `Объекты!A2:${lastColumn}`,
   });
 
   const rows = response.data.values || [];
 
-  return rows.map((row, index) => ({
-    id: row[0] || String(index + 1),
-    address: row[1] || '',
-    tenant: row[2] || '',
-    contractDate: row[3] || '',
-    rentAmount: parseFloat(row[4]) || 0,
-    paymentDueDate: row[5] || '',
-    paymentStatus: row[6] || 'pending',
-    lastPaymentDate: row[7] || undefined,
-    notes: row[8] || undefined,
-  }));
+  // Create reverse mapping from column index to field name
+  const columnToField: Record<number, string> = {};
+  if (fieldMapping) {
+    Object.entries(fieldMapping).forEach(([sheetHeader, propertyField]) => {
+      const columnIndex = headers.indexOf(sheetHeader);
+      if (columnIndex !== -1) {
+        columnToField[columnIndex] = propertyField;
+      }
+    });
+  }
+
+  return rows.map((row, index) => {
+    const property: any = { id: row[0] || String(index + 1) };
+    
+    // Map all columns to their corresponding fields
+    row.forEach((value: any, colIndex: number) => {
+      const fieldName = columnToField[colIndex];
+      if (fieldName) {
+        // Handle custom fields
+        if (fieldName.startsWith('custom_')) {
+          if (!property.customFields) property.customFields = {};
+          const cleanFieldName = fieldName.substring(7); // Remove 'custom_' prefix
+          property.customFields[cleanFieldName] = value || undefined;
+        } else {
+          // Handle standard fields
+          if (fieldName === 'rentAmount') {
+            property[fieldName] = parseFloat(value) || 0;
+          } else {
+            property[fieldName] = value || (fieldName === 'paymentStatus' ? 'pending' : undefined);
+          }
+        }
+      }
+    });
+
+    return property;
+  });
 }
 
 export async function writePropertyToSheet(
   userId: string,
-  property: Omit<SheetProperty, 'id'>,
-  spreadsheetId: string
+  property: Omit<SheetProperty, 'id'> & { customFields?: Record<string, any> },
+  spreadsheetId: string,
+  fieldMapping?: Record<string, string>
 ): Promise<void> {
   const sheets = await getUncachableGoogleSheetClient(userId);
 
-  const properties = await readPropertiesFromSheet(userId, spreadsheetId);
+  // Get headers to determine column order
+  const headerResponse = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: 'Объекты!1:1',
+  });
+
+  const headers = headerResponse.data.values?.[0] || [];
+  const properties = await readPropertiesFromSheet(userId, spreadsheetId, fieldMapping);
   const nextId = String(properties.length + 1);
 
-  const values = [[
-    nextId,
-    property.address,
-    property.tenant,
-    property.contractDate,
-    property.rentAmount,
-    property.paymentDueDate,
-    property.paymentStatus,
-    property.lastPaymentDate || '',
-    property.notes || '',
-  ]];
+  // Build row values matching header columns
+  const rowValues: any[] = [];
+  headers.forEach((header, index) => {
+    if (index === 0) {
+      // ID column
+      rowValues.push(nextId);
+    } else if (fieldMapping) {
+      // Find which field maps to this header
+      const mappedField = fieldMapping[header];
+      if (mappedField) {
+        if (mappedField.startsWith('custom_')) {
+          const customFieldName = mappedField.substring(7);
+          rowValues.push(property.customFields?.[customFieldName] || '');
+        } else {
+          rowValues.push((property as any)[mappedField] || '');
+        }
+      } else {
+        rowValues.push('');
+      }
+    } else {
+      rowValues.push('');
+    }
+  });
 
   await sheets.spreadsheets.values.append({
     spreadsheetId,
-    range: 'Объекты!A:I',
+    range: `Объекты!A:${String.fromCharCode(64 + headers.length)}`,
     valueInputOption: 'RAW',
-    requestBody: { values },
+    requestBody: { values: [rowValues] },
   });
 }
 

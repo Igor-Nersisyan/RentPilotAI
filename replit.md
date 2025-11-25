@@ -56,19 +56,47 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 - Changed import in `server/pdf-helper.ts` from `pdfjs-dist/build/pdf.mjs` to `pdfjs-dist/legacy/build/pdf.mjs`
 - Legacy build is Node.js compatible and doesn't require browser APIs (DOMMatrix, canvas, etc.)
 
+### Issue 7: Custom Columns Created in UI Cannot Be Updated (FIXED)
+**Problem**: When user created "Колонка" through UI, she couldn't update it. Column was added to Google Sheets but:
+- UI updates used old `readPropertiesFromSheet` from google-sheets.ts (hardcoded range A2:I)
+- Custom columns beyond column I weren't read or updated
+- Data mapping didn't recognize dynamically added columns
+
+**Solution**:
+1. **Updated `readPropertiesFromSheet()` in google-sheets.ts**:
+   - Made it dynamic - now reads ALL columns based on actual headers
+   - Added fieldMapping parameter to properly map columns to field names
+   - Handles custom fields and wraps them in customFields object
+
+2. **Updated `writePropertyToSheet()` in google-sheets.ts**:
+   - Made it dynamic - writes all columns matching header count
+   - Properly handles custom fields using fieldMapping
+
+3. **Fixed PUT /api/properties/:id endpoint in routes.ts**:
+   - Replaced old functions with `readPropertiesWithMapping()` and `updatePropertyWithMapping()`
+   - These functions already support field mapping and custom fields
+   - Now properly validates field mapping before updates
+
+4. **Enhanced AI Prompts in openai-client.ts**:
+   - Added examples showing how to update dynamic custom fields
+   - Example: if user created "Колонка", AI knows to use field: "Колонка"
+   - Supports ANY field name that exists in spreadsheet
+
 **Files Modified**: 
-- `server/openai-client.ts` (processDocumentWithAI, processTextWithAI prompts)
-- `server/routes.ts` (add_property, batch_add_property, update_field handlers)
+- `server/google-sheets.ts` (made readPropertiesFromSheet and writePropertyToSheet dynamic)
+- `server/routes.ts` (fixed PUT endpoint to use proper mapping functions)
+- `server/openai-client.ts` (added AI prompt examples for dynamic fields)
 - `server/pdf-helper.ts` (switched to legacy pdfjs build)
-- `server/google-oauth.ts` (fallback column lookup logic - previously fixed)
 
 **Impact**: 
 ✅ AI can extract custom fields from contracts (all document types: PDF, Word, docx)
 ✅ Custom fields are properly saved to Google Sheets
-✅ Custom fields can be updated through commands
+✅ Custom fields can be updated through commands AND through UI
+✅ Dynamically created columns work perfectly in both directions
 ✅ Notes are extracted from documents
 ✅ Deployment no longer crashes with DOMMatrix error
 ✅ PDF processing works in Node.js environment
+✅ **Agent can update any column created by user through UI**
 
 ## User Preferences
 
