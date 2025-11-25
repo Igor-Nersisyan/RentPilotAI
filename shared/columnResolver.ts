@@ -92,6 +92,9 @@ export function findCanonicalField(columnName: string): CanonicalField | null {
  * 1. Exact matches with sheet header labels
  * 2. Canonical field names (e.g., custom_Заметки)
  * 3. Synonyms (e.g., "Примечания" -> "notes", "Адрес" -> "address")
+ * 
+ * IMPORTANT: When multiple columns map to the same canonical field,
+ * uses the LAST occurrence (highest index) to prioritize newer columns
  */
 export function buildCanonicalToIndex(
   headers: string[],
@@ -100,18 +103,30 @@ export function buildCanonicalToIndex(
   const canonicalToIndex: Record<string, number> = {};
 
   // Process each entry in field mapping
+  // When multiple columns map to same canonical field, keep the ONE WITH HIGHEST INDEX
+  const candidateIndices: Record<string, number[]> = {};
+  
   Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
     // Try to find by exact sheet header label first
-    let index = headers.findIndex((h) => h === sheetHeader);
+    let index = headers.indexOf(sheetHeader);
 
     // If not found, try to find by canonical name (for custom_* columns)
     if (index === -1) {
-      index = headers.findIndex((h) => h === canonicalField);
+      index = headers.indexOf(canonicalField);
     }
 
     if (index !== -1) {
-      canonicalToIndex[canonicalField] = index;
+      // Collect all indices for this canonical field
+      if (!candidateIndices[canonicalField]) {
+        candidateIndices[canonicalField] = [];
+      }
+      candidateIndices[canonicalField].push(index);
     }
+  });
+
+  // For each canonical field, use the HIGHEST index (newest/rightmost column)
+  Object.entries(candidateIndices).forEach(([canonicalField, indices]) => {
+    canonicalToIndex[canonicalField] = Math.max(...indices);
   });
 
   // For each canonical field in the registry, try to find it by synonyms
