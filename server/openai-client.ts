@@ -536,6 +536,7 @@ ${excelHeaders.map((col, i) => {
         // CRITICAL FIX: When AI detects duplicate columns (e.g., "Примечания" = "Заметки"),
         // we need to map BOTH to the same canonical field, not treat one as custom
         // Find the canonical field that the existing column maps to, then map new column to it too
+        const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
         if (Object.keys(collapseMapping).length > 0) {
           console.log(`[Excel Import] Processing duplicate columns to map to same canonical field...`);
           
@@ -563,6 +564,13 @@ ${excelHeaders.map((col, i) => {
             if (targetCanonicalField) {
               smartMapping.fieldMapping[newCol] = targetCanonicalField;
               console.log(`[Excel Import] 🔗 LINKED DUPLICATE: "${newCol}" → "${targetCanonicalField}" (via "${existingCol}")`);
+              
+              // CRITICAL: Remove from columnsToCreate if it was there
+              // (so we don't create duplicate columns for standard fields)
+              if (smartMapping.columnsToCreate.includes(newCol)) {
+                smartMapping.columnsToCreate = smartMapping.columnsToCreate.filter(col => col !== newCol);
+                console.log(`[Excel Import] ❌ Removed "${newCol}" from columnsToCreate (maps to standard field "${targetCanonicalField}")`);
+              }
             } else {
               console.log(`[Excel Import] ⚠️  Could not find canonical field for "${existingCol}", skipping duplicate link`);
             }
@@ -684,7 +692,6 @@ ${smartMapping.columnsToCreate.map(col => `"${col}"`).join(', ')}
         
         // Check which standard columns are missing in the sheet
         const currentHeaders = await getSheetHeaders(accessToken, spreadsheetId);
-        const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
         const usedCanonicalFields = Array.from(
           new Set(
             Object.values(plan.fieldMapping).filter((v: string) => STANDARD_FIELDS.has(v))
