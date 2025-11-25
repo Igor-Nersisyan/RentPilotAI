@@ -95,9 +95,11 @@ export async function processTextWithAI(
                 notes: p.notes || ""
               };
               
-              // Добавляем ВСЕ кастомные поля
+              // Добавляем ВСЕ кастомные поля с префиксом custom_
               if (p.customFields && typeof p.customFields === 'object') {
-                Object.assign(row, p.customFields);
+                Object.entries(p.customFields).forEach(([key, value]) => {
+                  row[`custom_${key}`] = value;
+                });
               }
               
               return row;
