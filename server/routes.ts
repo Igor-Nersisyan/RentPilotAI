@@ -2997,6 +2997,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // DEBUG ENDPOINT - Проверка что передаётся в AI
+  app.get("/api/debug/ai-data", async (req, res) => {
+    try {
+      const userId = req.session.userId || "demo-user";
+      const userSettings = await getUserSettingsWithToken(userId);
+
+      if (!userSettings) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { settings, accessToken } = userSettings;
+
+      if (!settings.spreadsheetId) {
+        return res.status(400).json({ error: "No spreadsheet selected" });
+      }
+
+      const validatedMapping = getValidatedFieldMapping(settings.fieldMapping);
+      if (!validatedMapping) {
+        return res.status(400).json({ error: "Invalid field mapping" });
+      }
+
+      // Read properties
+      const properties = await readPropertiesWithMapping(
+        accessToken,
+        settings.spreadsheetId,
+        validatedMapping
+      );
+
+      // Build field types
+      const allFieldTypes = buildFieldTypesMapping(settings);
+
+      // Format table like AI sees it
+      const tableJsonList = properties && properties.length > 0
+        ? properties.map((p: any, i: number) => ({
+            index: i,
+            tenant: p.tenant,
+            address: p.address,
+            rentAmount: p.rentAmount
+          }))
+        : [];
+
+      // Return debug info
+      res.json({
+        success: true,
+        userId,
+        spreadsheetId: settings.spreadsheetId,
+        totalProperties: properties.length,
+        fieldMapping: validatedMapping,
+        fieldTypes: allFieldTypes,
+        tableDataForAI: {
+          count: tableJsonList.length,
+          allTenants: tableJsonList.map((p: any) => p.tenant),
+          firstTenants: tableJsonList.slice(0, 5),
+          lastTenants: tableJsonList.slice(-5)
+        },
+        sampleAIWillSee: {
+          message: "Would you process: 'Петров сумму 70000'",
+          tableSize: tableJsonList.length,
+          hasPetrov: tableJsonList.some((p: any) => p.tenant && p.tenant.includes("Петров"))
+        }
+      });
+    } catch (error: any) {
+      console.error("Debug endpoint error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

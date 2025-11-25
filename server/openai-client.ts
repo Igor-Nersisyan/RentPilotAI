@@ -73,6 +73,12 @@ export async function processTextWithAI(
               .join('\n')}\n\nКогда создаёшь новую колонку через add_column, УКАЗЫВАЙ columnType из этого списка типов!`
           : '';
 
+        // ========== ПОЛНОЕ ЛОГИРОВАНИЕ ТАБЛИЦЫ ==========
+        console.log(`[OpenAI] 🔍 RAW allProperties received: ${allProperties ? allProperties.length : 0} properties`);
+        if (allProperties && allProperties.length > 0) {
+          console.log(`[OpenAI] First property RAW DATA:`, JSON.stringify(allProperties[0], null, 2));
+        }
+        
         // Добавляем контекст таблицы в формате JSON с явной инструкцией копировать точные имена
         const tableJsonList = allProperties && allProperties.length > 0
           ? allProperties.map((p, i) => ({
@@ -84,9 +90,12 @@ export async function processTextWithAI(
           : [];
         
         // Логируем какая таблица попадает в AI
-        console.log(`[OpenAI] Table JSON list prepared: ${tableJsonList.length} properties`);
+        console.log(`[OpenAI] ✅ Table JSON list prepared: ${tableJsonList.length} properties`);
         if (tableJsonList.length > 0) {
-          console.log(`[OpenAI] First 3 tenants: ${tableJsonList.slice(0, 3).map(p => p.tenant).join(", ")}`);
+          console.log(`[OpenAI] 👥 ALL TENANT NAMES IN TABLE:`);
+          tableJsonList.forEach(p => {
+            console.log(`  [${p.index}] ${p.tenant} | ${p.address} | ${p.rentAmount}₽`);
+          });
         }
         
         const tableContext = tableJsonList.length > 0
@@ -241,7 +250,22 @@ ${fieldTypesInfo}
         });
 
         const content = response.choices[0]?.message?.content || "{}";
-        return JSON.parse(content);
+        const parsedResponse = JSON.parse(content);
+        
+        // Логируем что возвращает AI
+        console.log(`[OpenAI] 📊 AI Response:`, JSON.stringify(parsedResponse, null, 2).substring(0, 500));
+        if (parsedResponse.actions) {
+          console.log(`[OpenAI] 📋 Actions count: ${parsedResponse.actions.length}`);
+          parsedResponse.actions.forEach((action: any, idx: number) => {
+            if (action.data?.tenant) {
+              console.log(`  [${idx}] Action: ${action.action}, Tenant: "${action.data.tenant}"`);
+            }
+          });
+        } else if (parsedResponse.data?.tenant) {
+          console.log(`[OpenAI] 👤 Single action tenant: "${parsedResponse.data.tenant}"`);
+        }
+        
+        return parsedResponse;
       } catch (error: any) {
         if (isRateLimitError(error)) {
           throw error; // Will be retried
