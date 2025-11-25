@@ -4,6 +4,19 @@
 
 The AI-powered Property Rental Management system is a comprehensive solution designed to streamline operations for landlords and property managers. Its primary purpose is to provide a comprehensive dashboard with real-time analytics, currency conversion, robust data export capabilities (Excel, PDF, CSV), and seamless bidirectional integration with Google Sheets. The project aims to reduce manual effort, improve record-keeping accuracy, and deliver actionable insights into property performance, ultimately enhancing efficiency and profitability in property management.
 
+## Recent Changes
+
+**Date: 2025-11-25**
+- **Fixed Custom Column Updates Bug**: Resolved issue where custom columns (like "Тариф ЖКУ") could not be updated through voice/text commands. The problem was that the system could only update fields that were explicitly mapped in fieldMapping. Now the system:
+  1. First tries to find the field in fieldMapping using canonicalToIndex
+  2. If not found, attempts to locate the column by direct name match in Google Sheets headers
+  3. Successfully updates the custom field if found
+- **Files Modified**: `server/google-oauth.ts`
+  - Enhanced `updatePropertyWithMapping()` to find and update unmapped custom fields
+  - Enhanced `readPropertiesWithMapping()` to read all custom columns from Google Sheets
+  - Enhanced `writePropertyWithMapping()`, `batchWritePropertiesWithMapping()`, `writePropertyDirectWithMapping()` for consistency
+- **Impact**: Users can now update ANY custom column in their Google Sheets through AI commands, even if that column wasn't explicitly added to the field mapping configuration
+
 ## User Preferences
 
 - I prefer simple language.

@@ -352,6 +352,8 @@ export async function readPropertiesWithMapping(
 
       // Collect custom fields (all fields that are NOT standard fields)
       const customFields: Record<string, any> = {};
+      
+      // First: collect custom fields from canonicalToIndex
       Object.entries(canonicalToIndex).forEach(([canonicalField, colIndices]) => {
         if (!STANDARD_FIELDS.has(canonicalField)) {
           // For custom fields with duplicates, also merge them
@@ -359,6 +361,28 @@ export async function readPropertiesWithMapping(
             .map(idx => row[idx])
             .filter(v => v && String(v).trim());
           customFields[canonicalField] = values.length > 0 ? values.join(" ") : "";
+        }
+      });
+
+      // Second: also collect any columns that exist in headers but are not in canonicalToIndex mapping
+      // This handles custom columns that were added but not included in fieldMapping
+      const mappedIndices = new Set<number>();
+      Object.values(canonicalToIndex).forEach(indices => {
+        indices.forEach(idx => mappedIndices.add(idx));
+      });
+
+      headers.forEach((header, colIndex) => {
+        // Skip if this column is already mapped or is a standard field name
+        if (mappedIndices.has(colIndex) || STANDARD_FIELDS.has(header.toLowerCase())) return;
+        
+        // Skip empty headers and ID columns
+        if (!header || header.toLowerCase() === 'id' || header.toLowerCase() === 'айди') return;
+        
+        // This is an unmapped custom column - include it
+        const value = row[colIndex];
+        if (value && String(value).trim()) {
+          customFields[header] = value;
+          console.log(`[Read Properties] Found unmapped custom field "${header}" at column ${colIndex}`);
         }
       });
 
@@ -436,7 +460,20 @@ export async function batchWritePropertiesWithMapping(
     // Set custom fields
     if (property.customFields) {
       Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-        setValueAt(customFieldName, value);
+        // First try to set via canonical mapping
+        const colIndices = canonicalToIndex[customFieldName];
+        if (colIndices && colIndices.length > 0) {
+          // Found in mapping
+          colIndices.forEach(idx => {
+            row[idx] = value;
+          });
+        } else {
+          // Try to find column by direct name match
+          const directIndex = headers.indexOf(customFieldName);
+          if (directIndex !== -1) {
+            row[directIndex] = value;
+          }
+        }
       });
     }
 
@@ -510,7 +547,20 @@ export async function writePropertyDirectWithMapping(
   // Set custom fields
   if (property.customFields) {
     Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-      setValueAt(customFieldName, value);
+      // First try to set via canonical mapping
+      const colIndices = canonicalToIndex[customFieldName];
+      if (colIndices && colIndices.length > 0) {
+        // Found in mapping
+        colIndices.forEach(idx => {
+          row[idx] = value;
+        });
+      } else {
+        // Try to find column by direct name match
+        const directIndex = headers.indexOf(customFieldName);
+        if (directIndex !== -1) {
+          row[directIndex] = value;
+        }
+      }
     });
   }
 
@@ -578,7 +628,21 @@ export async function writePropertyWithMapping(
   // Set custom fields
   if (property.customFields) {
     Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-      setValueAt(customFieldName, value);
+      // First try to set via canonical mapping
+      const colIndices = canonicalToIndex[customFieldName];
+      if (colIndices && colIndices.length > 0) {
+        // Found in mapping
+        colIndices.forEach(idx => {
+          row[idx] = value;
+        });
+      } else {
+        // Try to find column by direct name match
+        const directIndex = headers.indexOf(customFieldName);
+        if (directIndex !== -1) {
+          row[directIndex] = value;
+          console.log(`[Write] Set custom field "${customFieldName}" at direct column index ${directIndex}`);
+        }
+      }
     });
   }
 
@@ -638,7 +702,9 @@ export async function updatePropertyWithMapping(
       colIndices.forEach(idx => {
         updatedRow[idx] = value;
       });
+      return true;
     }
+    return false;
   };
 
   updateValueAt("id", property.id);
@@ -654,7 +720,15 @@ export async function updatePropertyWithMapping(
   // Update custom fields
   if (property.customFields) {
     Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-      updateValueAt(customFieldName, value);
+      // First try to update via canonical mapping
+      if (!updateValueAt(customFieldName, value)) {
+        // If not found in mapping, try to find column by direct name match
+        const directIndex = headers.indexOf(customFieldName);
+        if (directIndex !== -1 && value !== undefined) {
+          updatedRow[directIndex] = value;
+          console.log(`[Update] Updated custom field "${customFieldName}" at direct column index ${directIndex}`);
+        }
+      }
     });
   }
 
