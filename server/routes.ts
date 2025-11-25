@@ -1269,34 +1269,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const fieldName = action.data.field;
             const newValue = action.data.value;
 
-            // Get user's custom fields to distinguish between canonical and custom fields
-            const userSettings = await userSettingsStorage.getUserSettings(userId);
-            const customFieldNames = new Set(userSettings?.customFields?.map((cf: any) => cf.name) || []);
-            
-            // Standard canonical field names
-            const CANONICAL_FIELDS_SET = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
-
             const updateData: any = {};
-
-            // If it's a custom field, put it in customFields object
-            if (customFieldNames.has(fieldName)) {
-              updateData.customFields = {
-                [fieldName]: newValue
-              };
-              console.log(`[Update Field] Treating "${fieldName}" as custom field`);
-            } 
-            // If it's a canonical field, add directly
-            else if (CANONICAL_FIELDS_SET.has(fieldName)) {
-              updateData[fieldName] = newValue;
-              console.log(`[Update Field] Treating "${fieldName}" as canonical field`);
-            }
-            // Otherwise assume it's a custom field (for resilience)
-            else {
-              updateData.customFields = {
-                [fieldName]: newValue
-              };
-              console.log(`[Update Field] Treating "${fieldName}" as custom field (not in canonical set)`);
-            }
+            updateData[fieldName] = newValue;
 
             await updatePropertyWithMapping(
               accessToken,
