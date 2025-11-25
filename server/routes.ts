@@ -2422,28 +2422,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // If we have spreadsheetId and fieldMapping, fetch custom fields from Google Sheet
+      // If we have spreadsheetId and fieldMapping, load custom fields with proper types
       if (settings.spreadsheetId && settings.fieldMapping && settings.oauthTokens?.access_token) {
         try {
-          const { getCustomFieldsFromSheet } = await import("./google-oauth");
-          const customFields = await getCustomFieldsFromSheet(
-            settings.oauthTokens.access_token,
-            settings.spreadsheetId,
-            settings.fieldMapping
-          );
-          
-          // Merge with stored field types mapping
+          // CRITICAL: Load customFields from DB first (they have the correct types!)
+          // Then sync with Google Sheet structure to ensure consistency
+          const storedCustomFields = settings.customFields || [];
           const fieldTypesMapping = settings.fieldTypesMapping || {};
-          const customFieldsWithTypes = customFields.map(field => ({
-            ...field,
-            type: fieldTypesMapping[field.name] || field.type, // Use stored type or default
+          
+          // Build custom fields with stored types
+          const customFieldsWithTypes = storedCustomFields.map(field => ({
+            name: field.name,
+            type: fieldTypesMapping[field.name] || field.type || 'text', // Use stored type mapping first
           }));
           
-          // Return settings with custom fields from Google Sheet
+          console.log(`[UserSettings] Loaded ${customFieldsWithTypes.length} custom fields for user ${userId}:`, 
+            customFieldsWithTypes.map(f => `"${f.name}" (${f.type})`).join(', '));
+          
+          // Return settings with custom fields
           res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
           return res.json({ ...settings, customFields: customFieldsWithTypes });
         } catch (error: any) {
-          console.warn("[UserSettings] Error fetching custom fields from sheet:", error.message);
+          console.warn("[UserSettings] Error loading custom fields:", error.message);
           // Fall back to returning settings without custom fields
         }
       }

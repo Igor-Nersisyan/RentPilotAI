@@ -479,6 +479,11 @@ export default function Settings() {
               <Button
                 onClick={async () => {
                   if (editingColumnName && columnEditName) {
+                    // Check what changed BEFORE updating state
+                    const oldField = customFields.find((f: any) => f.name === editingColumnName);
+                    const nameChanged = editingColumnName !== columnEditName;
+                    const typeChanged = oldField?.type !== columnEditFormat;
+                    
                     const updatedFields = customFields.map((f: any) => 
                       f.name === editingColumnName 
                         ? { ...f, name: columnEditName, type: columnEditFormat }
@@ -499,10 +504,6 @@ export default function Settings() {
                       }
                       setColumnVisibility(newVisible);
                       setEditDialogOpen(false);
-                      
-                      // Show appropriate message based on what changed
-                      const nameChanged = editingColumnName !== columnEditName;
-                      const typeChanged = customFields.find((f: any) => f.name === editingColumnName)?.type !== columnEditFormat;
                       
                       let message = "Колонка обновлена";
                       if (nameChanged && typeChanged) {
