@@ -160,7 +160,8 @@ export function buildCanonicalToIndex(
 /**
  * Smart mapping of Excel columns to canonical fields
  * Attempts to match with standard fields first, creates custom_ only as fallback
- * Replaces old mappings for standard fields when better matches are found
+ * IMPORTANT: Prevents duplicate mappings - each standard field can only be mapped ONCE
+ * If multiple columns match the same standard field, only the FIRST one is used
  */
 export function smartMapExcelColumns(
   excelColumns: string[],
@@ -174,6 +175,7 @@ export function smartMapExcelColumns(
   const usedCanonicalFields = new Set<string>();
 
   // First pass: map all Excel columns to canonical fields
+  // Each standard field can only be used ONCE - first match wins
   for (const excelCol of excelColumns) {
     // Try to find a canonical field match
     const canonicalField = findCanonicalField(excelCol);
@@ -191,22 +193,19 @@ export function smartMapExcelColumns(
     }
   }
 
-  // Second pass: preserve existing mappings that aren't in the new Excel
-  // This includes: standard fields from existing table + custom fields
+  // Second pass: preserve ONLY custom fields from existing mappings that aren't in the new Excel
+  // Do NOT preserve old standard field mappings - those are already handled in first pass
+  const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
+  
   Object.entries(existingMapping).forEach(([oldCol, canonicalField]) => {
     if (typeof canonicalField === 'string' && !fieldMapping[oldCol]) {
-      const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
-      
-      // Preserve if:
-      // 1. It's a standard field (maps to one of the canonical names)
-      // 2. OR it's a custom field (doesn't map to any standard field name)
+      // Only preserve custom fields (columns that don't map to standard fields)
       const isStandardMapping = STANDARD_FIELDS.has(canonicalField);
-      const isCustomField = !STANDARD_FIELDS.has(canonicalField);
       
-      if (isStandardMapping || isCustomField) {
+      if (!isStandardMapping) {
+        // It's a custom field - preserve it
         fieldMapping[oldCol] = canonicalField;
-        const type = isStandardMapping ? '(standard)' : '(custom)';
-        console.log(`[Smart Mapping] "${oldCol}" → ${canonicalField} (preserved ${type})`);
+        console.log(`[Smart Mapping] "${oldCol}" → ${canonicalField} (preserved custom)`);
       }
     }
   });
