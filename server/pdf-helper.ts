@@ -1,8 +1,7 @@
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
-import * as pdfWorker from "pdfjs-dist/build/pdf.worker.mjs";
 
-// Set up the worker
-pdfjsLib.GlobalWorkerOptions.workerPort = new (pdfWorker as any).WorkerMessageHandler();
+// For Node.js, we don't need to set a worker - disable it
+pdfjsLib.GlobalWorkerOptions.workerSrc = null;
 
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
   try {
