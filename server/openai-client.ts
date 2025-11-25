@@ -73,11 +73,21 @@ export async function processTextWithAI(
               .join('\n')}\n\nКогда создаёшь новую колонку через add_column, УКАЗЫВАЙ columnType из этого списка типов!`
           : '';
 
-        // Добавляем контекст таблицы в промпт с ТОЧНЫМИ значениями и индексами
-        const tableContext = allProperties && allProperties.length > 0
-          ? `\n\nТекущие объекты в таблице (используй ТОЧНЫЕ значения tenant отсюда):\n${allProperties.map((p, i) =>
-              `${i}. [${p.tenant}] | ${p.address} | ${p.rentAmount}₽`
-            ).join('\n')}`
+        // Добавляем контекст таблицы в формате JSON с явной инструкцией копировать точные имена
+        const tableJsonList = allProperties && allProperties.length > 0
+          ? allProperties.map((p, i) => ({
+              index: i,
+              tenant: p.tenant,
+              address: p.address,
+              rentAmount: p.rentAmount
+            }))
+          : [];
+        
+        const tableContext = tableJsonList.length > 0
+          ? `\n\n=== ТАБЛИЦА ОБЪЕКТОВ (JSON) ===
+Это ТОЧНЫЕ значения из таблицы. КОПИРУЙ "tenant" из этого списка, НЕ ИЗМЕНЯЙ:
+${JSON.stringify(tableJsonList, null, 2)}
+=== КОНЕЦ ТАБЛИЦЫ ===`
           : '';
 
         // Вычисляем конкретные даты для примеров
@@ -269,22 +279,23 @@ For multiple properties (action: "batch_add_property"):
   ]
 }
 
-For payment update (extract tenant name and payment date, including relative dates like "вчера", "позавчера"):
+For payment update (CRITICAL: copy tenant from JSON table, calculate date from moscowDate):
 {
   "action": "update_payment",
   "data": {
-    "tenant": "string (extract from table context)",
-    "address": "string (optional, alternative identifier)",
+    "tenant": "POINT EXACT VALUE FROM JSON TABLE ABOVE - НЕ ИЗМЕНЯЙ, КОПИРУЙ ТОЧНО!",
+    "address": "string (optional, alternative identifier from table)",
     "paymentStatus": "оплачено",
-    "paymentDate": "YYYY-MM-DD (MUST calculate from relative date using ONLY moscowDate as base)"
+    "paymentDate": "YYYY-MM-DD (MUST BE CALCULATED ONLY FROM MOSCOW DATE: ${moscowDate})"
   }
 }
 
-CRITICAL EXAMPLES for date calculation (CURRENT YEAR IS 2025!):
-- If today is 2025-11-20 and user says "вчера оплатила" → paymentDate MUST be "2025-11-19"
-- If today is 2025-11-20 and user says "сегодня оплатила" → paymentDate MUST be "2025-11-20"
-- If today is 2025-11-20 and user says "позавчера оплатила" → paymentDate MUST be "2025-11-18"
-- ALWAYS use current year from moscowDate! NEVER use wrong year like 2024 when it's actually 2025!
+CRITICAL EXAMPLES for date calculation (CURRENT YEAR IS 2025, MOSCOW DATE TODAY: ${moscowDate}):
+- If user says "вчера оплатила" → paymentDate MUST be "${yesterdayStr}" (${moscowDate} минус 1 день)
+- If user says "сегодня оплатила" → paymentDate MUST be "${moscowDate}" (ТЕКУЩАЯ ДАТА!)
+- If user says "позавчера оплатила" → paymentDate MUST be "2 дня назад от ${moscowDate}"
+- ALWAYS use MOSCOW DATE as reference! NEVER calculate different dates! NEVER use old dates like 20.11 when it's actually ${moscowDate}!
+- IF NO date mentioned and user says "оплатил" → ASSUME TODAY = "${moscowDate}"
 
 For field update (any field like rent amount, dates, notes, addresses, tenant names, etc.):
 {
