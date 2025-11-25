@@ -17,7 +17,6 @@ import {
   updatePropertyWithMapping,
   deletePropertyWithMapping,
   createTemplateSpreadsheet,
-  renameColumnInSheet,
   type SheetProperty,
 } from "./google-oauth";
 import { google } from 'googleapis';
@@ -149,57 +148,6 @@ function getValidatedFieldMapping(
     return null;
   }
   return fieldMapping!; // TypeScript knows it's not undefined after the check above
-}
-
-/**
- * AUTO-MIGRATE legacy columns with "custom_" prefix to remove the prefix
- * This fixes the mismatch between old UI-created columns and new code expectations
- */
-async function migrateLegacyColumns(
-  userId: string,
-  accessToken: string,
-  spreadsheetId: string,
-  currentMapping: Record<string, string>
-): Promise<Record<string, string>> {
-  try {
-    const headers = await getSheetHeaders(accessToken, spreadsheetId);
-    let mappingUpdated = false;
-    const updatedMapping = { ...currentMapping };
-
-    // Check for columns with "custom_" prefix and migrate them
-    for (const header of headers) {
-      if (header.startsWith("custom_")) {
-        const newHeaderName = header.replace(/^custom_/, "");
-        console.log(`[Migration] Renaming "${header}" → "${newHeaderName}"`);
-        
-        try {
-          await renameColumnInSheet(accessToken, spreadsheetId, header, newHeaderName);
-          
-          // Update field mapping
-          if (currentMapping[header]) {
-            delete updatedMapping[header];
-            updatedMapping[newHeaderName] = newHeaderName;
-            mappingUpdated = true;
-            console.log(`[Migration] Updated field mapping: "${header}" → "${newHeaderName}"`);
-          }
-        } catch (error: any) {
-          console.warn(`[Migration] Failed to rename column "${header}":`, error.message);
-        }
-      }
-    }
-
-    // Save updated mapping if any columns were renamed
-    if (mappingUpdated) {
-      await storage.updateFieldMapping(userId, updatedMapping);
-      console.log(`[Migration] Field mapping updated in storage`);
-      return updatedMapping;
-    }
-
-    return currentMapping;
-  } catch (error: any) {
-    console.warn(`[Migration] Auto-migration failed:`, error.message);
-    return currentMapping;
-  }
 }
 
 /**
@@ -532,18 +480,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // AUTO-MIGRATE legacy columns with "custom_" prefix
-      const migratedMapping = await migrateLegacyColumns(
-        userId,
-        accessToken,
-        settings.spreadsheetId,
-        validatedMapping
-      );
-
       const sheetProperties = await readPropertiesWithMapping(
         accessToken,
         settings.spreadsheetId,
-        migratedMapping
+        validatedMapping
       );
 
       console.log(`[Properties] Found ${sheetProperties.length} properties`);

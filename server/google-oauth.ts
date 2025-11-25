@@ -929,55 +929,6 @@ export async function deleteColumnFromSheet(
 }
 
 /**
- * Rename a column in the spreadsheet by updating its header
- */
-export async function renameColumnInSheet(
-  accessToken: string,
-  spreadsheetId: string,
-  oldColumnName: string,
-  newColumnName: string
-): Promise<void> {
-  const sheets = await getSheetsClient(accessToken);
-
-  // Get current headers
-  const headers = await getSheetHeaders(accessToken, spreadsheetId);
-  
-  const columnIndex = headers.indexOf(oldColumnName);
-
-  if (columnIndex === -1) {
-    throw new Error(`Колонка "${oldColumnName}" не найдена`);
-  }
-
-  // Convert column index to Excel letter (A, B, ..., Z, AA, AB, ...)
-  let columnLetter = '';
-  let temp = columnIndex;
-  while (temp >= 0) {
-    columnLetter = String.fromCharCode(65 + (temp % 26)) + columnLetter;
-    temp = Math.floor(temp / 26) - 1;
-    if (temp < 0) break;
-  }
-
-  // Update the header value
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: `${columnLetter}1`,
-    valueInputOption: 'RAW',
-    requestBody: {
-      values: [[newColumnName]],
-    },
-  });
-
-  // Invalidate cache after renaming column
-  cache.forEach((_, key) => {
-    if (key.includes(spreadsheetId)) {
-      cache.delete(key);
-    }
-  });
-
-  console.log(`[Column] Renamed column "${oldColumnName}" → "${newColumnName}"`);
-}
-
-/**
  * Extract custom fields from Google Sheet headers
  * Custom fields are ANY columns that don't map to standard fields (address, tenant, etc.)
  * This includes both old "custom_" prefixed fields AND new additional columns
