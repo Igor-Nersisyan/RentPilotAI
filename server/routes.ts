@@ -984,15 +984,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (action.action === "add_column" && action.data) {
           const { addColumnToSheet, getSheetHeaders } = await import("./google-oauth");
 
+          // Always add with "custom_" prefix to match how UI creates columns
+          const columnName = `custom_${action.data.columnName}`;
+          
           // Check if column already exists
           const existingHeaders = await getSheetHeaders(accessToken, spreadsheetId);
-          const columnExists = existingHeaders.includes(action.data.columnName);
+          const columnExists = existingHeaders.includes(columnName);
 
           if (!columnExists) {
             await addColumnToSheet(
               accessToken,
               spreadsheetId,
-              action.data.columnName
+              columnName
             );
           }
 
@@ -1019,9 +1022,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           currentFieldTypesMapping[action.data.columnName] = fieldType;
           await storage.updateFieldTypeMapping(userId, currentFieldTypesMapping);
 
-          // Update fieldMapping to include the new column (no prefix needed)
+          // Update fieldMapping to include the new column with custom_ prefix (matching UI behavior)
           const updatedMapping = { ...validatedMapping };
-          updatedMapping[action.data.columnName] = action.data.columnName;
+          updatedMapping[action.data.columnName] = columnName;
           await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
 
           // Re-fetch settings for subsequent actions (CRITICAL for batch operations)

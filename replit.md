@@ -56,7 +56,7 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 - Changed import in `server/pdf-helper.ts` from `pdfjs-dist/build/pdf.mjs` to `pdfjs-dist/legacy/build/pdf.mjs`
 - Legacy build is Node.js compatible and doesn't require browser APIs (DOMMatrix, canvas, etc.)
 
-### Issue 7: Custom Columns Created in UI Cannot Be Updated (FIXED)
+### Issue 7: Custom Columns Created in UI Cannot Be Updated + UI/Agent Mismatch (FIXED)
 **Problem**: When user created "Колонка" through UI, she couldn't update it. Column was added to Google Sheets but:
 - UI updates used old `readPropertiesFromSheet` from google-sheets.ts (hardcoded range A2:I)
 - Custom columns beyond column I weren't read or updated
@@ -82,9 +82,15 @@ The AI-powered Property Rental Management system is a comprehensive solution des
    - Example: if user created "Колонка", AI knows to use field: "Колонка"
    - Supports ANY field name that exists in spreadsheet
 
+5. **Fixed Agent/UI Column Naming Mismatch**:
+   - **UI creates**: `custom_ColumnName` (e.g., "custom_Колонка")
+   - **Agent was creating**: `ColumnName` (e.g., "Колонка") - WITHOUT prefix!
+   - **Fixed**: Agent now also adds `custom_` prefix to match UI behavior exactly
+   - Both now store in fieldMapping identically: `"Колонка": "custom_Колонка"`
+
 **Files Modified**: 
 - `server/google-sheets.ts` (made readPropertiesFromSheet and writePropertyToSheet dynamic)
-- `server/routes.ts` (fixed PUT endpoint to use proper mapping functions)
+- `server/routes.ts` (fixed PUT endpoint + agent add_column to use custom_ prefix like UI)
 - `server/openai-client.ts` (added AI prompt examples for dynamic fields)
 - `server/pdf-helper.ts` (switched to legacy pdfjs build)
 
