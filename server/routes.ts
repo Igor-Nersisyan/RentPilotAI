@@ -3028,15 +3028,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Build field types
       const allFieldTypes = buildFieldTypesMapping(settings);
 
-      // Format table like AI sees it
+      // Format table like AI sees it - со ВСЕМИ полями включая кастомные
       const tableJsonList = properties && properties.length > 0
-        ? properties.map((p: any, i: number) => ({
-            index: i,
-            tenant: p.tenant,
-            address: p.address,
-            rentAmount: p.rentAmount
-          }))
+        ? properties.map((p: any, i: number) => {
+            const row: any = {
+              index: i,
+              tenant: p.tenant,
+              address: p.address,
+              contractDate: p.contractDate || "",
+              rentAmount: p.rentAmount || 0,
+              paymentDueDate: p.paymentDueDate || "",
+              paymentStatus: p.paymentStatus || "",
+              lastPaymentDate: p.lastPaymentDate || "",
+              notes: p.notes || ""
+            };
+            
+            // Добавляем ВСЕ кастомные поля
+            if (p.customFields && typeof p.customFields === 'object') {
+              Object.assign(row, p.customFields);
+            }
+            
+            return row;
+          })
         : [];
+
+      // Определяем все уникальные поля которые есть в таблице
+      const allFieldNames = new Set<string>();
+      tableJsonList.forEach((row: any) => {
+        Object.keys(row).forEach(key => allFieldNames.add(key));
+      });
 
       // Return debug info
       res.json({
@@ -3046,16 +3066,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalProperties: properties.length,
         fieldMapping: validatedMapping,
         fieldTypes: allFieldTypes,
+        allAvailableFields: Array.from(allFieldNames).sort(),
+        customFields: Array.from(allFieldNames).filter(f => f.startsWith('custom_')),
         tableDataForAI: {
           count: tableJsonList.length,
           allTenants: tableJsonList.map((p: any) => p.tenant),
-          firstTenants: tableJsonList.slice(0, 5),
-          lastTenants: tableJsonList.slice(-5)
+          firstTenant: tableJsonList.length > 0 ? tableJsonList[0] : null,
+          fieldsInFirstRow: tableJsonList.length > 0 ? Object.keys(tableJsonList[0]).sort() : []
         },
         sampleAIWillSee: {
-          message: "Would you process: 'Петров сумму 70000'",
-          tableSize: tableJsonList.length,
-          hasPetrov: tableJsonList.some((p: any) => p.tenant && p.tenant.includes("Петров"))
+          message: "AI gets FULL table with ALL fields for context and updates",
+          totalFields: allFieldNames.size,
+          baseFields: ["tenant", "address", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"],
+          customFieldsCount: Array.from(allFieldNames).filter(f => f.startsWith('custom_')).length
         }
       });
     } catch (error: any) {

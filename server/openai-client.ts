@@ -79,28 +79,49 @@ export async function processTextWithAI(
           console.log(`[OpenAI] First property RAW DATA:`, JSON.stringify(allProperties[0], null, 2));
         }
         
-        // Добавляем контекст таблицы в формате JSON с явной инструкцией копировать точные имена
+        // ========== JSON со ВСЕМИ ПОЛЯМИ таблицы ==========
+        // Передаём ВСЕ поля включая кастомные для полного контекста
         const tableJsonList = allProperties && allProperties.length > 0
-          ? allProperties.map((p, i) => ({
-              index: i,
-              tenant: p.tenant,
-              address: p.address,
-              rentAmount: p.rentAmount
-            }))
+          ? allProperties.map((p, i) => {
+              const row: any = {
+                index: i,
+                tenant: p.tenant,
+                address: p.address,
+                contractDate: p.contractDate || "",
+                rentAmount: p.rentAmount || 0,
+                paymentDueDate: p.paymentDueDate || "",
+                paymentStatus: p.paymentStatus || "",
+                lastPaymentDate: p.lastPaymentDate || "",
+                notes: p.notes || ""
+              };
+              
+              // Добавляем ВСЕ кастомные поля
+              if (p.customFields && typeof p.customFields === 'object') {
+                Object.assign(row, p.customFields);
+              }
+              
+              return row;
+            })
           : [];
         
         // Логируем какая таблица попадает в AI
         console.log(`[OpenAI] ✅ Table JSON list prepared: ${tableJsonList.length} properties`);
+        console.log(`[OpenAI] 🔑 Fields in first row:`, tableJsonList.length > 0 ? Object.keys(tableJsonList[0]) : []);
         if (tableJsonList.length > 0) {
           console.log(`[OpenAI] 👥 ALL TENANT NAMES IN TABLE:`);
-          tableJsonList.forEach(p => {
-            console.log(`  [${p.index}] ${p.tenant} | ${p.address} | ${p.rentAmount}₽`);
+          tableJsonList.slice(0, 10).forEach((p: any) => {
+            const customFieldsStr = Object.keys(p)
+              .filter(k => k.startsWith('custom_'))
+              .map(k => `${k}:${p[k]}`)
+              .join(", ");
+            console.log(`  [${p.index}] ${p.tenant} | ${p.address} | ${p.rentAmount}₽${customFieldsStr ? " | " + customFieldsStr : ""}`);
           });
         }
         
         const tableContext = tableJsonList.length > 0
-          ? `\n\n=== ТАБЛИЦА ОБЪЕКТОВ (JSON) ===
-Это ТОЧНЫЕ значения из таблицы. КОПИРУЙ "tenant" из этого списка, НЕ ИЗМЕНЯЙ:
+          ? `\n\n=== ТАБЛИЦА ОБЪЕКТОВ С ПОЛНОЙ ИНФОРМАЦИЕЙ (JSON) ===
+Это ТОЧНЫЕ значения из таблицы с ПОЛЯМИ для обновления.
+КОПИРУЙ "tenant" (точное имя), используй field names для update_field:
 ${JSON.stringify(tableJsonList, null, 2)}
 === КОНЕЦ ТАБЛИЦЫ ===`
           : '';
@@ -202,16 +223,22 @@ ${fieldTypesInfo}
   ]
 }
 
-Для update_field (ИСПОЛЬЗУЙ ТОЧНОЕ значение tenant из скобок [...]):
+Для update_field (ИСПОЛЬЗУЙ ТОЧНЫЕ значения из JSON таблицы):
 {
   "action": "update_field",
   "data": {
-    "tenant": "ТОЧНОЕ имя из таблицы (скопируй из скобок [...]!)",
-    "address": "ТОЧНЫЙ адрес из таблицы",
-    "field": "rentAmount|paymentDueDate|notes|...",
-    "value": "новое значение"
+    "tenant": "ТОЧНОЕ имя из таблицы (скопируй из JSON!)",
+    "address": "ТОЧНЫЙ адрес из таблицы (опционально)",
+    "field": "ЛЮБОЕ ПОЛЕ из таблицы! (rentAmount, paymentDueDate, contractDate, notes, lastPaymentDate, paymentStatus, или любое кастомное поле вроде custom_Площадь, custom_Тариф)",
+    "value": "новое значение (для date используй YYYY-MM-DD, для money/number используй цифры, для text - строка)"
   }
 }
+ПРИМЕРЫ:
+- Изменить аренду: field: "rentAmount", value: 50000
+- Изменить дату проверки: field: "custom_Дата проверки", value: "2025-11-25"
+- Изменить тариф ЖКУ: field: "custom_Тариф ЖКУ", value: 8500
+- Изменить площадь: field: "custom_Площадь (м²)", value: 120
+- Изменить заметки: field: "notes", value: "новые заметки"
 
 Для delete_property (одна запись, используй ТОЧНОЕ значение из таблицы):
 {
