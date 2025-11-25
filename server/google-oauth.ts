@@ -819,29 +819,34 @@ export async function deleteColumnFromSheet(
 
 /**
  * Extract custom fields from Google Sheet headers
- * Custom fields are columns that don't match the standard field mapping
- * Custom fields are identified by the canonical name prefix "custom_" in the fieldMapping values
- * Returns friendly names (without the "custom_" prefix) and excludes "custom_ID"
+ * Custom fields are ANY columns that don't map to standard fields (address, tenant, etc.)
+ * This includes both old "custom_" prefixed fields AND new additional columns
+ * Returns friendly field names and excludes system fields like ID
  */
 export async function getCustomFieldsFromSheet(
   accessToken: string,
   spreadsheetId: string,
   fieldMapping: Record<string, string>
 ): Promise<Array<{ name: string; type: string }>> {
-  // Get all canonical field names from the field mapping values
+  const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
+  
+  // Get all canonical field names from the field mapping values (right side of mapping)
   const canonicalNames = Object.values(fieldMapping);
   
-  // Custom fields are those that start with "custom_" in the canonical field name
-  // Exclude "custom_ID" as it's the internal ID field
-  const customFields = canonicalNames
-    .filter(canonical => canonical.startsWith("custom_") && canonical !== "custom_ID")
-    .filter((name, index, self) => self.indexOf(name) === index); // Remove duplicates
+  // Custom fields are those that are NOT in the standard fields set
+  // Remove duplicates to avoid listing the same custom field multiple times
+  const customFieldNames = new Set(
+    canonicalNames.filter(canonical => !STANDARD_FIELDS.has(canonical) && canonical !== "id")
+  );
+  
+  // Convert to array for return
+  const customFields = Array.from(customFieldNames);
   
   console.log(`[Custom Fields] Found ${customFields.length} custom fields: ${customFields.join(", ")}`);
   
-  // Return custom fields with friendly names (strip "custom_" prefix) and default type "text"
-  return customFields.map(canonical => ({
-    name: canonical.replace(/^custom_/, ""), // Remove "custom_" prefix for display
+  // Return custom fields with default type "text"
+  return customFields.map(fieldName => ({
+    name: fieldName.replace(/^custom_/, ""), // Remove "custom_" prefix if it exists (for legacy fields)
     type: "text"
   }));
 }
