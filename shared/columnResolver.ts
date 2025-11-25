@@ -169,11 +169,10 @@ export function smartMapExcelColumns(
       usedCanonicalFields.add(canonicalField.canonical);
       console.log(`[Smart Mapping] "${excelCol}" → ${canonicalField.canonical}`);
     } else {
-      // No match or field already used - create custom field
-      const customFieldName = `custom_${excelCol}`;
-      fieldMapping[excelCol] = customFieldName;
-      columnsToCreate.push(customFieldName);
-      console.log(`[Smart Mapping] "${excelCol}" → ${customFieldName} (custom)`);
+      // No match or field already used - it's a custom field, just map to itself
+      fieldMapping[excelCol] = excelCol;
+      columnsToCreate.push(excelCol);
+      console.log(`[Smart Mapping] "${excelCol}" → ${excelCol} (custom)`);
     }
   }
 
@@ -181,13 +180,11 @@ export function smartMapExcelColumns(
   // This ensures we don't lose previously created custom fields
   Object.entries(existingMapping).forEach(([oldCol, canonicalField]) => {
     // Only preserve if:
-    // 1. It's a custom field
-    // 2. The column name is not in the new Excel import
-    // 3. The column name doesn't match any standard field synonym
+    // 1. The column name is not in the new Excel import
+    // 2. The column name doesn't match any standard field synonym
     const isStandardField = findCanonicalField(oldCol) !== null;
     
     if (typeof canonicalField === 'string' && 
-        canonicalField.startsWith('custom_') && 
         !fieldMapping[oldCol] &&
         !isStandardField) {
       fieldMapping[oldCol] = canonicalField;

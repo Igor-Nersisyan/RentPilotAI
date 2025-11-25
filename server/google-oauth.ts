@@ -311,12 +311,14 @@ export async function readPropertiesWithMapping(
         return colIndex !== undefined ? (row[colIndex] || defaultValue) : defaultValue;
       };
 
-      // Collect custom fields (those starting with "custom_")
+      // Standard fields to exclude from custom fields
+      const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
+
+      // Collect custom fields (all fields that are NOT standard fields)
       const customFields: Record<string, any> = {};
       Object.entries(canonicalToIndex).forEach(([canonicalField, colIndex]) => {
-        if (canonicalField.startsWith("custom_")) {
-          const customFieldName = canonicalField.replace("custom_", "");
-          customFields[customFieldName] = row[colIndex] || "";
+        if (!STANDARD_FIELDS.has(canonicalField)) {
+          customFields[canonicalField] = row[colIndex] || "";
         }
       });
 

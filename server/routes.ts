@@ -989,9 +989,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           currentFieldTypesMapping[action.data.columnName] = fieldType;
           await storage.updateFieldTypeMapping(userId, currentFieldTypesMapping);
 
-          // Update fieldMapping to include the new column
+          // Update fieldMapping to include the new column (no prefix needed)
           const updatedMapping = { ...validatedMapping };
-          updatedMapping[action.data.columnName] = `custom_${action.data.columnName}`;
+          updatedMapping[action.data.columnName] = action.data.columnName;
           await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
 
           // Re-fetch settings for subsequent actions (CRITICAL for batch operations)
@@ -3043,22 +3043,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
               notes: p.notes || ""
             };
             
-            // Добавляем ВСЕ кастомные поля с префиксом custom_
+            // Добавляем ВСЕ кастомные поля как есть (без префиксов)
             if (p.customFields && typeof p.customFields === 'object') {
-              Object.entries(p.customFields).forEach(([key, value]) => {
-                row[`custom_${key}`] = value;
-              });
+              Object.assign(row, p.customFields);
             }
             
             return row;
           })
         : [];
 
-      // Определяем все уникальные поля которые есть в таблице
+      // Determine standard vs custom fields
+      const STANDARD_FIELDS = ["index", "tenant", "address", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"];
       const allFieldNames = new Set<string>();
       tableJsonList.forEach((row: any) => {
         Object.keys(row).forEach(key => allFieldNames.add(key));
       });
+      const customFieldNames = Array.from(allFieldNames).filter(f => !STANDARD_FIELDS.includes(f));
 
       // Return debug info
       res.json({
@@ -3068,8 +3068,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalProperties: properties.length,
         fieldMapping: validatedMapping,
         fieldTypes: allFieldTypes,
-        allAvailableFields: Array.from(allFieldNames).sort(),
-        customFields: Array.from(allFieldNames).filter(f => f.startsWith('custom_')),
+        standardFields: STANDARD_FIELDS.filter(f => allFieldNames.has(f)),
+        customFields: customFieldNames,
         tableDataForAI: {
           count: tableJsonList.length,
           allTenants: tableJsonList.map((p: any) => p.tenant),
@@ -3077,10 +3077,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fieldsInFirstRow: tableJsonList.length > 0 ? Object.keys(tableJsonList[0]).sort() : []
         },
         sampleAIWillSee: {
-          message: "AI gets FULL table with ALL fields for context and updates",
+          message: "AI gets FULL table with ALL fields (standard + custom) for context and updates",
           totalFields: allFieldNames.size,
-          baseFields: ["tenant", "address", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"],
-          customFieldsCount: Array.from(allFieldNames).filter(f => f.startsWith('custom_')).length
+          standardFieldsCount: STANDARD_FIELDS.filter(f => allFieldNames.has(f)).length,
+          customFieldsCount: customFieldNames.length
         }
       });
     } catch (error: any) {

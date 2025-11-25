@@ -95,11 +95,9 @@ export async function processTextWithAI(
                 notes: p.notes || ""
               };
               
-              // Добавляем ВСЕ кастомные поля с префиксом custom_
+              // Добавляем ВСЕ кастомные поля как есть (без префиксов)
               if (p.customFields && typeof p.customFields === 'object') {
-                Object.entries(p.customFields).forEach(([key, value]) => {
-                  row[`custom_${key}`] = value;
-                });
+                Object.assign(row, p.customFields);
               }
               
               return row;
@@ -112,8 +110,9 @@ export async function processTextWithAI(
         if (tableJsonList.length > 0) {
           console.log(`[OpenAI] 👥 ALL TENANT NAMES IN TABLE:`);
           tableJsonList.slice(0, 10).forEach((p: any) => {
+            const standardFields = ["index", "tenant", "address", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"];
             const customFieldsStr = Object.keys(p)
-              .filter(k => k.startsWith('custom_'))
+              .filter(k => !standardFields.includes(k))
               .map(k => `${k}:${p[k]}`)
               .join(", ");
             console.log(`  [${p.index}] ${p.tenant} | ${p.address} | ${p.rentAmount}₽${customFieldsStr ? " | " + customFieldsStr : ""}`);
@@ -189,12 +188,12 @@ ${fieldTypesInfo}
 1. "add_property" - добавление нового объекта
 2. "batch_add_property" - массовое добавление
 3. "update_payment" - обновление статуса оплаты
-4. "update_field" - изменение поля (аренда, дата, заметки)
+4. "update_field" - изменение ЛЮБОГО поля (стандартного или кастомного)
 5. "delete_property" - удаление объекта
-6. "add_column" - добавление новой колонки в таблицу
-7. "delete_column" - удаление колонки из таблицы
+6. "add_column" - добавление новой кастомной колонки в таблицу
+7. "delete_column" - удаление кастомной колонки из таблицы
 8. "query" - общий вопрос
-9. "update_column" - обновление значений в колонке
+9. "update_column" - обновление значений в кастомной колонке
 
 КРИТИЧЕСКИ ВАЖНО - ФОРМАТ АДРЕСА:
 Когда добавляешь или изменяешь адрес в таблице, ВСЕГДА используй формат: "улица, номер дома, город"
@@ -231,15 +230,15 @@ ${fieldTypesInfo}
   "data": {
     "tenant": "ТОЧНОЕ имя из таблицы (скопируй из JSON!)",
     "address": "ТОЧНЫЙ адрес из таблицы (опционально)",
-    "field": "ЛЮБОЕ ПОЛЕ из таблицы! (rentAmount, paymentDueDate, contractDate, notes, lastPaymentDate, paymentStatus, или любое кастомное поле вроде custom_Площадь, custom_Тариф)",
+    "field": "ЛЮБОЕ ПОЛЕ из таблицы! (rentAmount, paymentDueDate, contractDate, notes, lastPaymentDate, paymentStatus, или любое кастомное поле: Площадь, Тариф ЖКУ, Дата проверки, Кол-во жильцов)",
     "value": "новое значение (для date используй YYYY-MM-DD, для money/number используй цифры, для text - строка)"
   }
 }
 ПРИМЕРЫ:
 - Изменить аренду: field: "rentAmount", value: 50000
-- Изменить дату проверки: field: "custom_Дата проверки", value: "2025-11-25"
-- Изменить тариф ЖКУ: field: "custom_Тариф ЖКУ", value: 8500
-- Изменить площадь: field: "custom_Площадь (м²)", value: 120
+- Изменить дату проверки: field: "Дата проверки", value: "2025-11-25"
+- Изменить тариф ЖКУ: field: "Тариф ЖКУ", value: 8500
+- Изменить площадь: field: "Площадь (м²)", value: 120
 - Изменить заметки: field: "notes", value: "новые заметки"
 
 Для delete_property (одна запись, используй ТОЧНОЕ значение из таблицы):
