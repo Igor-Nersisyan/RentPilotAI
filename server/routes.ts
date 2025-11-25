@@ -1269,8 +1269,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const fieldName = action.data.field;
             const newValue = action.data.value;
 
+            // Check if this is a standard field or custom field
+            const standardFields = ['address', 'tenant', 'contractDate', 'rentAmount', 'paymentDueDate', 'paymentStatus', 'lastPaymentDate', 'notes', 'id'];
+            const isCustomField = !standardFields.includes(fieldName);
+
             const updateData: any = {};
-            updateData[fieldName] = newValue;
+            
+            if (isCustomField) {
+              // For custom fields, wrap in customFields object
+              updateData.customFields = {
+                [fieldName]: newValue
+              };
+            } else {
+              // For standard fields, add directly
+              updateData[fieldName] = newValue;
+            }
 
             await updatePropertyWithMapping(
               accessToken,

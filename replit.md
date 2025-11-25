@@ -6,16 +6,19 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 
 ## Recent Changes
 
-**Date: 2025-11-25**
-- **Fixed Custom Column Updates Bug**: Resolved issue where custom columns (like "Тариф ЖКУ") could not be updated through voice/text commands. The problem was that the system could only update fields that were explicitly mapped in fieldMapping. Now the system:
-  1. First tries to find the field in fieldMapping using canonicalToIndex
-  2. If not found, attempts to locate the column by direct name match in Google Sheets headers
-  3. Successfully updates the custom field if found
-- **Files Modified**: `server/google-oauth.ts`
-  - Enhanced `updatePropertyWithMapping()` to find and update unmapped custom fields
-  - Enhanced `readPropertiesWithMapping()` to read all custom columns from Google Sheets
-  - Enhanced `writePropertyWithMapping()`, `batchWritePropertiesWithMapping()`, `writePropertyDirectWithMapping()` for consistency
-- **Impact**: Users can now update ANY custom column in their Google Sheets through AI commands, even if that column wasn't explicitly added to the field mapping configuration
+**Date: 2025-11-25 (Final Fix)**
+- **Fixed Custom Column Updates Bug - CRITICAL**: The system was reporting success when updating custom fields, but the values weren't actually being written to Google Sheets. Root cause identified and fixed:
+
+  **Root Cause**: In `routes.ts` line 1273, the `update_field` action handler was creating `updateData[fieldName] = newValue` as a direct property, but `updatePropertyWithMapping()` expects custom fields to be nested in a `customFields` object. This data structure mismatch caused silent failures.
+
+  **Solution**: Modified `update_field` handler in `routes.ts` (lines 1265-1301) to:
+  1. Check if the field is a standard field (address, tenant, contractDate, etc.) or a custom field
+  2. For custom fields: wrap in `customFields` object → `{ customFields: { "Тариф ЖКУ": 12000 } }`
+  3. For standard fields: add directly to updateData as before
+  4. Pass correctly structured data to `updatePropertyWithMapping()`
+
+- **Files Modified**: `server/routes.ts` (update_field action handler), `server/google-oauth.ts` (fallback logic added previously)
+- **Impact**: Custom fields now update correctly in Google Sheets through all update methods (single update, batch updates, direct writes)
 
 ## User Preferences
 
