@@ -446,18 +446,103 @@ export async function processExcelImportWithAI(params: {
         const { smartMapExcelColumns, CANONICAL_FIELDS, mergeColumnData } = await import("@shared/columnResolver");
         const smartMapping = smartMapExcelColumns(excelHeaders, currentFieldMapping);
         
+        console.log(`[Excel Import] Smart mapping:`, smartMapping);
+        
+        // Get existing column names from current table headers and mapping
+        const existingColumnNames = Array.from(new Set([
+          ...currentTableHeaders,
+          ...Object.keys(currentFieldMapping)
+        ]));
+        
+        // Ask AI to detect which new columns correspond to existing columns
+        // This handles ANY naming variations (Площадь = Квадратура, Примечания = Заметки, etc.)
+        console.log(`[Excel Import] Detecting column mappings with AI...`);
+        console.log(`  Existing columns: ${existingColumnNames.join(", ")}`);
+        console.log(`  New columns: ${excelHeaders.join(", ")}`);
+        
+        const mappingResponse = await openai.chat.completions.create({
+          model: "gpt-4.1",
+          messages: [
+            {
+              role: "system",
+              content: `Вы - эксперт по сопоставлению данных. Задача: определить какие новые колонки соответствуют каким существующим колонкам.
+
+ПРАВИЛА:
+1. Если новая колонка обозначает то же самое, что существующая (даже с разными названиями) → они соответствуют друг другу
+2. Если новая колонка не имеет соответствия в существующих → это новая колонка
+3. Возвращай ТОЛЬКО точное соответствие - не гадай
+
+ПРИМЕРЫ:
+- Новая: "Площадь (м²)", Существующая: "Квадратура" → соответствуют
+- Новая: "Примечания", Существующая: "Заметки" → соответствуют
+- Новая: "Контактный телефон", Существующая: "Телефон" → соответствуют
+- Новая: "Особые условия", Существующие: нет похожей → новая колонка
+
+Примеры данных только для справки - определяй по СМЫСЛУ названий, не по значениям.`
+            },
+            {
+              role: "user", 
+              content: `СУЩЕСТВУЮЩИЕ КОЛОНКИ В ТАБЛИЦЕ:
+${existingColumnNames.map((col, i) => {
+  const values = excelData.slice(0, 3).map((row: any) => {
+    // Try to find this column in the data
+    const idx = excelHeaders.indexOf(col);
+    return idx >= 0 ? row[idx] : "N/A";
+  }).join(" | ");
+  return `${i + 1}. "${col}" (примеры: ${values})`;
+}).join('\n')}
+
+НОВЫЕ КОЛОНКИ ДЛЯ ИМПОРТА:
+${excelHeaders.map((col, i) => {
+  const values = excelData.slice(0, 3).map((row: any) => row[col] || "").join(" | ");
+  return `${i + 1}. "${col}" (примеры: ${values})`;
+}).join('\n')}
+
+Вернись с JSON формате:
+{
+  "mappings": {
+    "новая_колонка": "существующая_колонка",  // Если соответствуют
+    "другая_новая": null  // Если нет соответствия (новая колонка)
+  }
+}
+
+Пример ответа:
+{
+  "mappings": {
+    "Площадь": "Квадратура",
+    "Примечания": "Заметки",
+    "Особые условия": null
+  }
+}`,
+            },
+          ],
+          response_format: { type: "json_object" },
+        });
+        
+        const mappingData = JSON.parse(mappingResponse.choices[0]?.message?.content || "{}");
+        const columnMappings = mappingData.mappings || {};
+        
+        console.log(`[Excel Import] AI detected column mappings:`, columnMappings);
+        
+        // Build collapse mapping: {"новая": "существующая"} for merging
+        const collapseMapping: Record<string, string> = {};
+        for (const [newCol, existingCol] of Object.entries(columnMappings)) {
+          if (existingCol && typeof existingCol === 'string') {
+            collapseMapping[newCol] = existingCol;
+            console.log(`[Excel Import] Will merge "${newCol}" → "${existingCol}"`);
+          }
+        }
+        
         // If there are duplicate columns to merge, apply the merge to all data rows
         let processedData = excelData;
-        if (smartMapping.collapseMapping && Object.keys(smartMapping.collapseMapping).length > 0) {
-          console.log(`[Excel Import] Merging duplicate columns:`, smartMapping.collapseMapping);
-          processedData = mergeColumnData(excelData as Record<string, any>[], smartMapping.collapseMapping);
+        if (Object.keys(collapseMapping).length > 0) {
+          console.log(`[Excel Import] Merging duplicate columns:`, collapseMapping);
+          processedData = mergeColumnData(excelData as Record<string, any>[], collapseMapping);
           console.log(`[Excel Import] Data after merge: first row has ${Object.keys(processedData[0] || {}).length} fields`);
         }
         
         // Use processed data (with merged columns) for everything from now on
         const excelDataToProcess = processedData;
-        
-        console.log(`[Excel Import] Smart mapping:`, smartMapping);
 
         // Build field description for AI
         const fieldDescriptions = CANONICAL_FIELDS.map(f => 
