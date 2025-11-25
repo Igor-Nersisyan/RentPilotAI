@@ -31,7 +31,7 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 - Added logic to `update_field` handler (lines 1275-1289) to differentiate standard vs custom fields
 - Custom fields are wrapped in `customFields` object before sending to update function
 
-### Issue 4: Batch and Single Add Operations Ignoring Custom Fields (JUST FIXED)
+### Issue 4: Batch and Single Add Operations Ignoring Custom Fields (FIXED)
 **Problem**: `add_property` and `batch_add_property` handlers didn't extract/process custom fields.
 
 **Solution**:
@@ -40,6 +40,14 @@ The AI-powered Property Rental Management system is a comprehensive solution des
   - Merge them into `customFields` object
   - Log detected custom fields for debugging
 - Same fix applied to `batch_add_property` handler (lines 1097-1138)
+
+### Issue 5: Notes Field Not Being Extracted from Documents (JUST FIXED)
+**Problem**: AI prompts didn't include `notes` field in add_property examples, so AI never extracted notes from documents.
+
+**Solution**:
+- Added explicit example showing `notes` field in `add_property` response format (line 253)
+- Added instructions explaining that `notes` is for any additional info from document
+- AI now knows to extract and include notes when adding new properties
 
 **Files Modified**: 
 - `server/openai-client.ts` (processDocumentWithAI, processTextWithAI prompts)
