@@ -476,9 +476,8 @@ ${fieldDescriptions}
 
 КАСТОМНЫЕ КОЛОНКИ ДЛЯ ОБРАБОТКИ (примеры данных только для справки):
 ${smartMapping.columnsToCreate.map(col => {
-  const originalName = col.replace('custom_', '');
-  const excelColData = excelData.slice(0, 3).map((row: any) => row[originalName]).filter((v: any) => v !== null && v !== undefined).join(", ");
-  return `- "${col}" (название: "${originalName}", примеры: ${excelColData})`;
+  const excelColData = excelData.slice(0, 3).map((row: any) => row[col]).filter((v: any) => v !== null && v !== undefined).join(", ");
+  return `- "${col}" (примеры: ${excelColData})`;
 }).join('\n')}
 
 ВАША ЗАДАЧА:
@@ -489,16 +488,13 @@ ${smartMapping.columnsToCreate.map(col => {
 ФОРМАТ ОТВЕТА:
 {
   "defaultValues": { "address": "", "tenant": "", "rentAmount": 0, "paymentStatus": "ожидается" },
-  "columnTypes": { "custom_Площадь": "number", "custom_Тариф": "money", "custom_Дата": "date" }
+  "columnTypes": { "Площадь": "number", "Тариф ЖКУ": "money", "Дата проверки": "date" }
 }`,
             },
             {
               role: "user",
               content: `ВНИМАНИЕ: Типы определяй ТОЛЬКО ПО НАЗВАНИЮ КОЛОНКИ по строгим правилам выше. Вот колонки для обработки:
-${smartMapping.columnsToCreate.map(col => {
-  const originalName = col.replace('custom_', '');
-  return `"${originalName}"`;
-}).join(', ')}
+${smartMapping.columnsToCreate.map(col => `"${col}"`).join(', ')}
 
 Определи тип каждой по её названию и верни результат в JSON формате согласно примеру выше.`,
             },
@@ -541,9 +537,10 @@ ${smartMapping.columnsToCreate.map(col => {
         
         // Check which standard columns are missing in the sheet
         const currentHeaders = await getSheetHeaders(accessToken, spreadsheetId);
+        const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
         const usedCanonicalFields = Array.from(
           new Set(
-            Object.values(plan.fieldMapping).filter((v: string) => !v.startsWith('custom_'))
+            Object.values(plan.fieldMapping).filter((v: string) => STANDARD_FIELDS.has(v))
           )
         );
         
@@ -579,8 +576,8 @@ ${smartMapping.columnsToCreate.map(col => {
         const fieldTypesMapping: Record<string, string> = {};
         
         Object.entries(newMapping).forEach(([fileCol, canonicalField]) => {
-          if (typeof canonicalField === 'string' && canonicalField.startsWith('custom_')) {
-            const fieldName = canonicalField.replace('custom_', '');
+          if (typeof canonicalField === 'string' && !STANDARD_FIELDS.has(canonicalField)) {
+            const fieldName = canonicalField;
             const detectedType = plan.columnTypes?.[fieldName] || 'text';
             customFields.push({ name: fieldName, type: detectedType as 'text' | 'number' | 'date' | 'money' });
             fieldTypesMapping[fieldName] = detectedType;
