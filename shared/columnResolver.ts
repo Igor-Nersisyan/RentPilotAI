@@ -176,19 +176,23 @@ export function smartMapExcelColumns(
     }
   }
 
-  // Second pass: preserve existing custom field mappings that aren't in the new Excel
-  // This ensures we don't lose previously created custom fields
+  // Second pass: preserve existing mappings that aren't in the new Excel
+  // This includes: standard fields from existing table + custom fields
   Object.entries(existingMapping).forEach(([oldCol, canonicalField]) => {
-    // Only preserve if:
-    // 1. The column name is not in the new Excel import
-    // 2. The column name doesn't match any standard field synonym
-    const isStandardField = findCanonicalField(oldCol) !== null;
-    
-    if (typeof canonicalField === 'string' && 
-        !fieldMapping[oldCol] &&
-        !isStandardField) {
-      fieldMapping[oldCol] = canonicalField;
-      console.log(`[Smart Mapping] "${oldCol}" → ${canonicalField} (preserved custom)`);
+    if (typeof canonicalField === 'string' && !fieldMapping[oldCol]) {
+      const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
+      
+      // Preserve if:
+      // 1. It's a standard field (maps to one of the canonical names)
+      // 2. OR it's a custom field (doesn't map to any standard field name)
+      const isStandardMapping = STANDARD_FIELDS.has(canonicalField);
+      const isCustomField = !STANDARD_FIELDS.has(canonicalField);
+      
+      if (isStandardMapping || isCustomField) {
+        fieldMapping[oldCol] = canonicalField;
+        const type = isStandardMapping ? '(standard)' : '(custom)';
+        console.log(`[Smart Mapping] "${oldCol}" → ${canonicalField} (preserved ${type})`);
+      }
     }
   });
 
