@@ -533,6 +533,42 @@ ${excelHeaders.map((col, i) => {
           }
         }
         
+        // CRITICAL FIX: When AI detects duplicate columns (e.g., "Примечания" = "Заметки"),
+        // we need to map BOTH to the same canonical field, not treat one as custom
+        // Find the canonical field that the existing column maps to, then map new column to it too
+        if (Object.keys(collapseMapping).length > 0) {
+          console.log(`[Excel Import] Processing duplicate columns to map to same canonical field...`);
+          
+          for (const [newCol, existingCol] of Object.entries(collapseMapping)) {
+            // Find what canonical field the existing column maps to
+            let targetCanonicalField: string | null = null;
+            
+            // Check in current field mapping
+            if (currentFieldMapping[existingCol]) {
+              targetCanonicalField = currentFieldMapping[existingCol];
+              console.log(`[Excel Import] "${existingCol}" found in currentFieldMapping → "${targetCanonicalField}"`);
+            }
+            
+            // If not found, try to find by name using findCanonicalField
+            if (!targetCanonicalField) {
+              const { findCanonicalField } = await import("@shared/columnResolver");
+              const canonicalFieldMatch = findCanonicalField(existingCol);
+              if (canonicalFieldMatch) {
+                targetCanonicalField = canonicalFieldMatch.canonical;
+                console.log(`[Excel Import] "${existingCol}" matched via synonym → "${targetCanonicalField}"`);
+              }
+            }
+            
+            // If found, map the new column to the SAME canonical field
+            if (targetCanonicalField) {
+              smartMapping.fieldMapping[newCol] = targetCanonicalField;
+              console.log(`[Excel Import] 🔗 LINKED DUPLICATE: "${newCol}" → "${targetCanonicalField}" (via "${existingCol}")`);
+            } else {
+              console.log(`[Excel Import] ⚠️  Could not find canonical field for "${existingCol}", skipping duplicate link`);
+            }
+          }
+        }
+        
         // If there are duplicate columns to merge, apply the merge to all data rows
         let processedData = excelData;
         if (Object.keys(collapseMapping).length > 0) {
