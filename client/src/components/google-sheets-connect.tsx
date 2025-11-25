@@ -211,11 +211,11 @@ export function GoogleSheetsConnect() {
           }
         };
         
-        // Overall timeout after 2 minutes
+        // Overall timeout after 5 minutes
         timeoutId = setTimeout(() => {
           cleanup();
-          reject(new Error('Истекло время ожидания авторизации (2 минуты)'));
-        }, 120000);
+          reject(new Error('Истекло время ожидания авторизации (5 минут)'));
+        }, 300000);
       });
     },
     onSuccess: () => {
