@@ -660,20 +660,22 @@ ${smartMapping.columnsToCreate.map(col => `"${col}"`).join(', ')}
             };
 
             // Map fields from file to table
+            const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
+            
             for (const [fileCol, canonicalField] of Object.entries(newMapping)) {
               const value = row[fileCol];
               
-              if (typeof canonicalField === 'string' && canonicalField.startsWith('custom_')) {
-                const customFieldName = canonicalField.replace('custom_', '');
-                
+              if (typeof canonicalField === 'string' && !STANDARD_FIELDS.has(canonicalField)) {
+                // Custom field - store in customFields object
                 // Check if original column was a date field
                 const canonicalFieldInfo = findCanonicalField(fileCol);
                 const shouldConvertDate = canonicalFieldInfo?.type === 'date' || looksLikeExcelDate(value);
                 
-                propertyData.customFields[customFieldName] = shouldConvertDate 
+                propertyData.customFields[canonicalField] = shouldConvertDate 
                   ? convertExcelDate(value)
                   : (value !== undefined ? String(value) : '');
               } else if (value !== undefined) {
+                // Standard field - store directly in propertyData
                 // Convert Excel dates to readable format for standard fields
                 const isDateField = ['contractDate', 'paymentDueDate', 'lastPaymentDate'].includes(canonicalField as string);
                 propertyData[canonicalField as string] = isDateField ? convertExcelDate(value) : value;
