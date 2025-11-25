@@ -392,7 +392,7 @@ export async function batchWritePropertiesWithMapping(
     // Set custom fields
     if (property.customFields) {
       Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-        setValueAt(`custom_${customFieldName}`, value);
+        setValueAt(customFieldName, value);
       });
     }
 
@@ -401,7 +401,7 @@ export async function batchWritePropertiesWithMapping(
 
   // Log first row to verify data is present
   if (rows.length > 0) {
-    console.log(`[Batch Write] First row sample:`, rows[0].slice(0, 5));
+    console.log(`[Batch Write] First row sample:`, rows[0]);
   }
 
   // Batch append all rows at once
@@ -462,7 +462,7 @@ export async function writePropertyDirectWithMapping(
   // Set custom fields
   if (property.customFields) {
     Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-      setValueAt(`custom_${customFieldName}`, value);
+      setValueAt(customFieldName, value);
     });
   }
 
@@ -526,7 +526,7 @@ export async function writePropertyWithMapping(
   // Set custom fields
   if (property.customFields) {
     Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-      setValueAt(`custom_${customFieldName}`, value);
+      setValueAt(customFieldName, value);
     });
   }
 
@@ -598,7 +598,7 @@ export async function updatePropertyWithMapping(
   // Update custom fields
   if (property.customFields) {
     Object.entries(property.customFields).forEach(([customFieldName, value]) => {
-      updateValueAt(`custom_${customFieldName}`, value);
+      updateValueAt(customFieldName, value);
     });
   }
 
