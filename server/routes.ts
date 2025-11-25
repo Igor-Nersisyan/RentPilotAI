@@ -984,18 +984,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (action.action === "add_column" && action.data) {
           const { addColumnToSheet, getSheetHeaders } = await import("./google-oauth");
 
-          // Always add with "custom_" prefix to match how UI creates columns
-          const columnName = `custom_${action.data.columnName}`;
-          
           // Check if column already exists
           const existingHeaders = await getSheetHeaders(accessToken, spreadsheetId);
-          const columnExists = existingHeaders.includes(columnName);
+          const columnExists = existingHeaders.includes(action.data.columnName);
 
           if (!columnExists) {
             await addColumnToSheet(
               accessToken,
               spreadsheetId,
-              columnName
+              action.data.columnName
             );
           }
 
@@ -1022,9 +1019,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           currentFieldTypesMapping[action.data.columnName] = fieldType;
           await storage.updateFieldTypeMapping(userId, currentFieldTypesMapping);
 
-          // Update fieldMapping to include the new column with custom_ prefix (matching UI behavior)
+          // Update fieldMapping to include the new column (no prefix)
           const updatedMapping = { ...validatedMapping };
-          updatedMapping[action.data.columnName] = columnName;
+          updatedMapping[action.data.columnName] = action.data.columnName;
           await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias
 
           // Re-fetch settings for subsequent actions (CRITICAL for batch operations)
@@ -3032,14 +3029,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       for (const field of newFields) {
         try {
-          // Always add with "custom_" prefix to match how they're stored
-          const columnName = `custom_${field.name}`;
           await addColumnToSheet(
             accessToken,
             settings.spreadsheetId!,
-            columnName
+            field.name
           );
-          console.log(`[CustomFields] Added column "${columnName}" to spreadsheet`);
+          console.log(`[CustomFields] Added column "${field.name}" to spreadsheet`);
         } catch (error: any) {
           console.error(`[CustomFields] Error adding column "${field.name}":`, error.message);
           throw new Error(`Не удалось добавить колонку "${field.name}": ${error.message}`);
@@ -3049,14 +3044,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Remove deleted columns from Google Sheets
       for (const field of removedFields) {
         try {
-          // Always delete with "custom_" prefix to match how they're stored
-          const columnName = `custom_${field.name}`;
           await deleteColumnFromSheet(
             accessToken,
             settings.spreadsheetId!,
-            columnName
+            field.name
           );
-          console.log(`[CustomFields] Removed column "${columnName}" from spreadsheet`);
+          console.log(`[CustomFields] Removed column "${field.name}" from spreadsheet`);
         } catch (error: any) {
           console.error(`[CustomFields] Error removing column "${field.name}":`, error.message);
           // Don't throw error on removal, just log it
@@ -3066,24 +3059,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update field mapping to include new custom fields and remove deleted ones
       const updatedMapping = { ...(settings.fieldMapping || {}) };
 
-      // Add new fields to mapping
+      // Add new fields to mapping (no custom_ prefix)
       for (const field of newFields) {
-        updatedMapping[field.name] = `custom_${field.name}`;
+        updatedMapping[field.name] = field.name;
       }
 
       // Remove deleted fields from mapping
       for (const field of removedFields) {
-        // The canonical field name for custom fields
-        const canonicalName = `custom_${field.name}`;
-        
-        // Delete all keys that point to this canonical field
-        // (could be "fieldName" or "custom_fieldName" depending on when it was added)
-        for (const [key, value] of Object.entries(updatedMapping)) {
-          if (value === canonicalName) {
-            delete updatedMapping[key];
-            console.log(`[CustomFields] Removed mapping entry: "${key}" -> "${canonicalName}"`);
-          }
-        }
+        delete updatedMapping[field.name];
       }
 
       await storage.updateFieldMapping(userId, updatedMapping); // Use `storage` alias

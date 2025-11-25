@@ -82,11 +82,11 @@ The AI-powered Property Rental Management system is a comprehensive solution des
    - Example: if user created "Колонка", AI knows to use field: "Колонка"
    - Supports ANY field name that exists in spreadsheet
 
-5. **Fixed Agent/UI Column Naming Mismatch**:
-   - **UI creates**: `custom_ColumnName` (e.g., "custom_Колонка")
-   - **Agent was creating**: `ColumnName` (e.g., "Колонка") - WITHOUT prefix!
-   - **Fixed**: Agent now also adds `custom_` prefix to match UI behavior exactly
-   - Both now store in fieldMapping identically: `"Колонка": "custom_Колонка"`
+5. **Fixed Agent/UI Column Naming - Removed All Prefixes**:
+   - **UI now creates**: `Колонка` (NOT `custom_Колонка`)
+   - **Agent now creates**: `Колонка` (NOT `custom_Колонка`)
+   - **Field mapping**: `"Колонка": "Колонка"` (no prefixes anywhere)
+   - Both UI and Agent now work identically - NO prefixes at all
 
 **Files Modified**: 
 - `server/google-sheets.ts` (made readPropertiesFromSheet and writePropertyToSheet dynamic)
@@ -103,6 +103,7 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 ✅ Deployment no longer crashes with DOMMatrix error
 ✅ PDF processing works in Node.js environment
 ✅ **Agent can update any column created by user through UI**
+✅ **UI and Agent create columns with IDENTICAL naming (no custom_ prefix)**
 
 ## User Preferences
 
