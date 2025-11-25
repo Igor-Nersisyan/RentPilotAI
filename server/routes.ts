@@ -1126,6 +1126,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         if (action.action === "update_payment" && action.data) {
+        const normalizeStr = (s: string) => s.toLowerCase().replace(/[ёе]/g, 'е').trim();
+          
+          const calculateSimilarity = (s1: string, s2: string): number => {
+            const n1 = normalizeStr(s1);
+            const n2 = normalizeStr(s2);
+            if (n1 === n2) return 1;
+            
+            const lastName1 = n1.split(/\s+/)[0];
+            const lastName2 = n2.split(/\s+/)[0];
+            if (lastName1 === lastName2) return 0.95;
+            
+            if (n1.includes(n2) || n2.includes(n1)) return 0.8;
+            
+            const words1 = n1.split(/\s+/).filter(w => w.length > 2);
+            const words2 = n2.split(/\s+/).filter(w => w.length > 2);
+            const matching = words1.filter(w => words2.some(w2 => w.includes(w2) || w2.includes(w))).length;
+            return matching > 0 ? matching / Math.max(words1.length, words2.length) : 0;
+          };
+
         const findProperty = (searchTenant?: string, searchAddress?: string) => {
             if (!searchTenant && !searchAddress) return -1;
 
@@ -1136,27 +1155,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
               let score = 0;
 
               if (searchTenant) {
-                const tenant = p.tenant.toLowerCase();
-                const search = searchTenant.toLowerCase();
-
-                if (tenant === search) {
-                  score += 100;
-                } else if (tenant.includes(search) || search.includes(tenant)) {
-                  score += 50;
-                } else {
-                  const searchWords = search.split(/\s+/).filter(w => w.length > 2);
-                  const matchedWords = searchWords.filter(word => tenant.includes(word));
-                  score += matchedWords.length * 20;
-                }
+                score = Math.max(score, calculateSimilarity(p.tenant, searchTenant));
               }
-
               if (searchAddress) {
-                const address = p.address.toLowerCase();
-                const search = searchAddress.toLowerCase();
-
-                if (address.includes(search) || search.includes(address)) {
-                  score += 30;
-                }
+                score = Math.max(score, calculateSimilarity(p.address, searchAddress));
+              }
+              
+              if (searchTenant && searchAddress) {
+                const tenantSim = calculateSimilarity(p.tenant, searchTenant);
+                const addressSim = calculateSimilarity(p.address, searchAddress);
+                score = tenantSim * 0.7 + addressSim * 0.3;
               }
 
               if (score > bestScore) {
@@ -1165,7 +1173,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               }
             });
 
-            return bestScore >= 20 ? bestIndex : -1;
+            return bestScore > 0.6 ? bestIndex : -1;
           };
 
           const propertyIndex = findProperty(action.data.tenant, action.data.address);
@@ -1192,23 +1200,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         if (action.action === "update_field" && action.data) {
+          const normalizeStr = (s: string) => s.toLowerCase().replace(/[ёе]/g, 'е').trim();
+          
+          const calculateSimilarity = (s1: string, s2: string): number => {
+            const n1 = normalizeStr(s1);
+            const n2 = normalizeStr(s2);
+            if (n1 === n2) return 1; // Exact match
+            
+            // Extract last name (before space)
+            const lastName1 = n1.split(/\s+/)[0];
+            const lastName2 = n2.split(/\s+/)[0];
+            if (lastName1 === lastName2) return 0.95; // Last name match
+            
+            if (n1.includes(n2) || n2.includes(n1)) return 0.8; // Substring match
+            
+            // Check if all significant words match (ignoring order)
+            const words1 = n1.split(/\s+/).filter(w => w.length > 2);
+            const words2 = n2.split(/\s+/).filter(w => w.length > 2);
+            const matching = words1.filter(w => words2.some(w2 => w.includes(w2) || w2.includes(w))).length;
+            return matching > 0 ? matching / Math.max(words1.length, words2.length) : 0;
+          };
+
           const findProperty = (searchTenant?: string, searchAddress?: string) => {
             if (!searchTenant && !searchAddress) return -1;
 
-            return properties.findIndex(p => {
-              const tenantMatch = searchTenant && 
-                (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
-                 searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
-                 searchTenant.toLowerCase().split(/\s+/).some(word => 
-                   word.length > 2 && p.tenant.toLowerCase().includes(word)
-                 ));
+            // Score all properties
+            let bestIndex = -1;
+            let bestScore = 0;
 
-              const addressMatch = searchAddress && 
-                (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
-                 searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            properties.forEach((p, idx) => {
+              let score = 0;
+              
+              if (searchTenant) {
+                score = Math.max(score, calculateSimilarity(p.tenant, searchTenant));
+              }
+              if (searchAddress) {
+                score = Math.max(score, calculateSimilarity(p.address, searchAddress));
+              }
+              
+              // Prioritize exact matches (score > 0.9)
+              if (searchTenant && searchAddress) {
+                const tenantSim = calculateSimilarity(p.tenant, searchTenant);
+                const addressSim = calculateSimilarity(p.address, searchAddress);
+                score = tenantSim * 0.7 + addressSim * 0.3; // Weight tenant more
+              }
 
-              return tenantMatch || addressMatch;
+              if (score > bestScore) {
+                bestScore = score;
+                bestIndex = idx;
+              }
             });
+
+            return bestScore > 0.6 ? bestIndex : -1; // Require at least 60% similarity
           };
 
           const propertyIndex = findProperty(action.data.tenant, action.data.address);
@@ -1248,25 +1291,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         if (action.action === "delete_property" && action.data) {
+        const normalizeStr = (s: string) => s.toLowerCase().replace(/[ёе]/g, 'е').trim();
+          
+          const calculateSimilarity = (s1: string, s2: string): number => {
+            const n1 = normalizeStr(s1);
+            const n2 = normalizeStr(s2);
+            if (n1 === n2) return 1;
+            
+            const lastName1 = n1.split(/\s+/)[0];
+            const lastName2 = n2.split(/\s+/)[0];
+            if (lastName1 === lastName2) return 0.95;
+            
+            if (n1.includes(n2) || n2.includes(n1)) return 0.8;
+            
+            const words1 = n1.split(/\s+/).filter(w => w.length > 2);
+            const words2 = n2.split(/\s+/).filter(w => w.length > 2);
+            const matching = words1.filter(w => words2.some(w2 => w.includes(w2) || w2.includes(w))).length;
+            return matching > 0 ? matching / Math.max(words1.length, words2.length) : 0;
+          };
+
         const findProperty = (searchTenant?: string, searchAddress?: string, searchAmount?: number) => {
             if (!searchTenant && !searchAddress && !searchAmount) return -1;
 
-            return properties.findIndex(p => {
-              const tenantMatch = searchTenant && 
-                (p.tenant.toLowerCase().includes(searchTenant.toLowerCase()) ||
-                 searchTenant.toLowerCase().includes(p.tenant.toLowerCase()) ||
-                 searchTenant.toLowerCase().split(/\s+/).some(word => 
-                   word.length > 2 && p.tenant.toLowerCase().includes(word)
-                 ));
+            let bestIndex = -1;
+            let bestScore = 0;
 
-              const addressMatch = searchAddress && 
-                (p.address.toLowerCase().includes(searchAddress.toLowerCase()) ||
-                 searchAddress.toLowerCase().includes(p.address.toLowerCase()));
+            properties.forEach((p, idx) => {
+              let score = 0;
+              
+              if (searchTenant) {
+                score = Math.max(score, calculateSimilarity(p.tenant, searchTenant));
+              }
+              if (searchAddress) {
+                score = Math.max(score, calculateSimilarity(p.address, searchAddress));
+              }
+              if (searchAmount && p.rentAmount === searchAmount) {
+                score = Math.max(score, 1); // Exact amount match
+              }
+              
+              if (searchTenant && searchAddress) {
+                const tenantSim = calculateSimilarity(p.tenant, searchTenant);
+                const addressSim = calculateSimilarity(p.address, searchAddress);
+                score = tenantSim * 0.7 + addressSim * 0.3;
+              }
 
-              const amountMatch = searchAmount && p.rentAmount === searchAmount;
-
-              return tenantMatch || addressMatch || amountMatch;
+              if (score > bestScore) {
+                bestScore = score;
+                bestIndex = idx;
+              }
             });
+
+            return bestScore > 0.6 ? bestIndex : -1;
           };
 
           const propertyIndex = findProperty(action.data.tenant, action.data.address, action.data.rentAmount);
