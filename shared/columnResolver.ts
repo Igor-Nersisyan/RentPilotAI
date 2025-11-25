@@ -165,8 +165,8 @@ export function buildCanonicalToIndex(
 /**
  * Smart mapping of Excel columns to canonical fields
  * Attempts to match with standard fields first, creates custom_ only as fallback
- * IMPORTANT: Prevents duplicate mappings - each standard field can only be mapped ONCE
- * If multiple columns match the same standard field, only the FIRST one is used
+ * IMPORTANT: Multiple Excel columns CAN map to the same canonical field (e.g., "Примечания" and "Заметки" both → "notes")
+ * This allows proper handling of duplicate columns - they will be merged later during data processing
  * 
  * Returns: fieldMapping and columnsToCreate
  * NOTE: Column collision detection (duplicates) is handled by AI in processExcelImportWithAI
@@ -180,21 +180,19 @@ export function smartMapExcelColumns(
 } {
   const fieldMapping: FieldMapping = {};
   const columnsToCreate: string[] = [];
-  const usedCanonicalFields = new Set<string>();
 
   // First pass: map all Excel columns to canonical fields
-  // Each standard field can only be used ONCE - first match wins
+  // CRITICAL: Allow MULTIPLE columns to map to SAME canonical field (for duplicates like "Заметки" + "Примечания")
   for (const excelCol of excelColumns) {
     // Try to find a canonical field match
     const canonicalField = findCanonicalField(excelCol);
 
-    if (canonicalField && !usedCanonicalFields.has(canonicalField.canonical)) {
-      // Found a match with standard field that's not yet used
+    if (canonicalField) {
+      // Found a match with standard field - map it, even if another column already uses this field
       fieldMapping[excelCol] = canonicalField.canonical;
-      usedCanonicalFields.add(canonicalField.canonical);
       console.log(`[Smart Mapping] "${excelCol}" → ${canonicalField.canonical}`);
     } else {
-      // No match or field already used - it's a custom field, just map to itself
+      // No match - it's a custom field, just map to itself
       fieldMapping[excelCol] = excelCol;
       columnsToCreate.push(excelCol);
       console.log(`[Smart Mapping] "${excelCol}" → ${excelCol} (custom)`);
