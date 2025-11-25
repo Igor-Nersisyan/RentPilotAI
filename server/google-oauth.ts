@@ -278,10 +278,20 @@ export async function readPropertiesWithMapping(
 
     const sheets = await getSheetsClient(accessToken);
 
+    // Convert column index to letter (A, B, C, ..., Z, AA, AB, etc.)
+    const indexToColumnLetter = (index: number): string => {
+      let letter = '';
+      while (index >= 0) {
+        letter = String.fromCharCode(65 + (index % 26)) + letter;
+        index = Math.floor(index / 26) - 1;
+      }
+      return letter;
+    };
+
     // Read headers from first row
     const headersResponse = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: "A1:Z1",
+      range: "A1:ZZ1",
     });
 
     const headers: string[] = headersResponse.data.values?.[0] || [];
@@ -292,16 +302,25 @@ export async function readPropertiesWithMapping(
     const canonicalToIndex = buildCanonicalToIndex(headers, fieldMapping);
     console.log(`[Read Properties] Canonical to index mapping:`, canonicalToIndex);
 
+    // Determine the maximum column index we need to read
+    const maxColumnIndex = Math.max(
+      ...Object.values(canonicalToIndex).map(v => typeof v === 'number' ? v : 0),
+      headers.length - 1
+    );
+    const lastColumnLetter = indexToColumnLetter(maxColumnIndex);
+    const dataRange = `A2:${lastColumnLetter}`;
+    console.log(`[Read Properties] Data range:`, dataRange, `(columns A-${lastColumnLetter})`);
+
     // Read data rows (from row 2 onwards)
     const dataResponse = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: "A2:Z",
+      range: dataRange,
     });
 
     const rows = dataResponse.data.values || [];
     console.log(`[Read Properties] Number of rows:`, rows.length);
     if (rows.length > 0) {
-      console.log(`[Read Properties] First row data:`, rows[0]);
+      console.log(`[Read Properties] First row data:`, rows[0], `(${rows[0].length} values)`);
     }
 
     const result = rows.map((row, index) => {
