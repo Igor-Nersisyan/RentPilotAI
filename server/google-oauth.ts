@@ -303,8 +303,11 @@ export async function readPropertiesWithMapping(
     console.log(`[Read Properties] Canonical to index mapping:`, canonicalToIndex);
 
     // Determine the maximum column index we need to read
+    // canonicalToIndex now contains arrays of indices (for duplicate columns)
     const maxColumnIndex = Math.max(
-      ...Object.values(canonicalToIndex).map(v => typeof v === 'number' ? v : 0),
+      ...Object.values(canonicalToIndex)
+        .flat()
+        .filter((v): v is number => typeof v === 'number'),
       headers.length - 1
     );
     const lastColumnLetter = indexToColumnLetter(maxColumnIndex);
@@ -325,9 +328,23 @@ export async function readPropertiesWithMapping(
 
     const result = rows.map((row, index) => {
       // Helper function to get value by canonical field name
+      // If multiple columns map to same field (duplicates), merge them:
+      // - Join non-empty values with space separator
+      // - Prefer earlier columns (more important)
       const getValue = (field: string, defaultValue: any = "") => {
-        const colIndex = canonicalToIndex[field];
-        return colIndex !== undefined ? (row[colIndex] || defaultValue) : defaultValue;
+        const colIndices = canonicalToIndex[field];
+        if (!colIndices || colIndices.length === 0) return defaultValue;
+        
+        // Collect all non-empty values from duplicate columns
+        const values = colIndices
+          .map(idx => row[idx])
+          .filter(v => v && String(v).trim());
+        
+        // If multiple columns have data, combine them
+        if (values.length > 0) {
+          return values.join(" ") || defaultValue;
+        }
+        return defaultValue;
       };
 
       // Standard fields to exclude from custom fields
@@ -335,9 +352,13 @@ export async function readPropertiesWithMapping(
 
       // Collect custom fields (all fields that are NOT standard fields)
       const customFields: Record<string, any> = {};
-      Object.entries(canonicalToIndex).forEach(([canonicalField, colIndex]) => {
+      Object.entries(canonicalToIndex).forEach(([canonicalField, colIndices]) => {
         if (!STANDARD_FIELDS.has(canonicalField)) {
-          customFields[canonicalField] = row[colIndex] || "";
+          // For custom fields with duplicates, also merge them
+          const values = colIndices
+            .map(idx => row[idx])
+            .filter(v => v && String(v).trim());
+          customFields[canonicalField] = values.length > 0 ? values.join(" ") : "";
         }
       });
 
@@ -391,10 +412,14 @@ export async function batchWritePropertiesWithMapping(
     const row: any[] = new Array(headers.length).fill("");
 
     // Set values based on mapping
+    // If multiple columns map to same field (duplicates), write to ALL of them
     const setValueAt = (field: string, value: any) => {
-      const colIndex = canonicalToIndex[field];
-      if (colIndex !== undefined) {
-        row[colIndex] = value;
+      const colIndices = canonicalToIndex[field];
+      if (colIndices && colIndices.length > 0) {
+        // Write value to all duplicate columns
+        colIndices.forEach(idx => {
+          row[idx] = value;
+        });
       }
     };
 
@@ -461,10 +486,14 @@ export async function writePropertyDirectWithMapping(
   const row: any[] = new Array(headers.length).fill("");
 
   // Set values based on mapping
+  // If multiple columns map to same field (duplicates), write to ALL of them
   const setValueAt = (field: string, value: any) => {
-    const colIndex = canonicalToIndex[field];
-    if (colIndex !== undefined) {
-      row[colIndex] = value;
+    const colIndices = canonicalToIndex[field];
+    if (colIndices && colIndices.length > 0) {
+      // Write value to all duplicate columns
+      colIndices.forEach(idx => {
+        row[idx] = value;
+      });
     }
   };
 
@@ -525,10 +554,14 @@ export async function writePropertyWithMapping(
   const row: any[] = new Array(headers.length).fill("");
 
   // Set values based on mapping
+  // If multiple columns map to same field (duplicates), write to ALL of them
   const setValueAt = (field: string, value: any) => {
-    const colIndex = canonicalToIndex[field];
-    if (colIndex !== undefined) {
-      row[colIndex] = value;
+    const colIndices = canonicalToIndex[field];
+    if (colIndices && colIndices.length > 0) {
+      // Write value to all duplicate columns
+      colIndices.forEach(idx => {
+        row[idx] = value;
+      });
     }
   };
 
@@ -597,10 +630,14 @@ export async function updatePropertyWithMapping(
   const updatedRow = [...currentRow];
 
   // Update values based on mapping
+  // If multiple columns map to same field (duplicates), update ALL of them
   const updateValueAt = (field: string, value: any) => {
-    const colIndex = canonicalToIndex[field];
-    if (colIndex !== undefined && value !== undefined) {
-      updatedRow[colIndex] = value;
+    const colIndices = canonicalToIndex[field];
+    if (colIndices && colIndices.length > 0 && value !== undefined) {
+      // Update all duplicate columns with the same value
+      colIndices.forEach(idx => {
+        updatedRow[idx] = value;
+      });
     }
   };
 

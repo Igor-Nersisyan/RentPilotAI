@@ -94,16 +94,17 @@ export function findCanonicalField(columnName: string): CanonicalField | null {
  * 3. Synonyms (e.g., "Примечания" -> "notes", "Адрес" -> "address")
  * 
  * IMPORTANT: When multiple columns map to the same canonical field,
- * uses the LAST occurrence (highest index) to prioritize newer columns
+ * returns ALL indices so they can be merged during data reading
+ * Returns: { "canonical": [index1, index2] } or { "canonical": [index] }
  */
 export function buildCanonicalToIndex(
   headers: string[],
   fieldMapping: FieldMapping
-): Record<string, number> {
-  const canonicalToIndex: Record<string, number> = {};
+): Record<string, number[]> {
+  const canonicalToIndices: Record<string, number[]> = {};
 
   // Process each entry in field mapping
-  // When multiple columns map to same canonical field, keep the ONE WITH HIGHEST INDEX
+  // Collect ALL indices for each canonical field (to handle duplicates)
   const candidateIndices: Record<string, number[]> = {};
   
   Object.entries(fieldMapping).forEach(([sheetHeader, canonicalField]) => {
@@ -124,15 +125,18 @@ export function buildCanonicalToIndex(
     }
   });
 
-  // For each canonical field, use the HIGHEST index (newest/rightmost column)
+  // For each canonical field, keep ALL indices (to merge duplicates)
   Object.entries(candidateIndices).forEach(([canonicalField, indices]) => {
-    canonicalToIndex[canonicalField] = Math.max(...indices);
+    canonicalToIndices[canonicalField] = indices;
+    if (indices.length > 1) {
+      console.log(`[Column Resolver] Found ${indices.length} columns for "${canonicalField}": indices ${indices.join(", ")} - WILL MERGE`);
+    }
   });
 
   // For each canonical field in the registry, try to find it by synonyms
   CANONICAL_FIELDS.forEach((field) => {
     // Skip if already mapped
-    if (canonicalToIndex[field.canonical] !== undefined) {
+    if (canonicalToIndices[field.canonical] !== undefined) {
       return;
     }
 
@@ -146,7 +150,7 @@ export function buildCanonicalToIndex(
       // Check if this header matches any synonym of this canonical field
       for (const synonym of field.synonyms) {
         if (normalizeColumnName(synonym) === normalized) {
-          canonicalToIndex[field.canonical] = i;
+          canonicalToIndices[field.canonical] = [i];
           console.log(`[Column Resolver] Matched "${header}" → ${field.canonical} (via synonym)`);
           return;
         }
@@ -154,7 +158,7 @@ export function buildCanonicalToIndex(
     }
   });
 
-  return canonicalToIndex;
+  return canonicalToIndices;
 }
 
 
