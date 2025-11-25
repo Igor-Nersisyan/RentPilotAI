@@ -327,7 +327,10 @@ ${fieldTypesInfo}
 }
 
 // Process image document with OCR
-export async function processDocumentWithAI(imageBuffer: Buffer): Promise<any> {
+export async function processDocumentWithAI(
+  imageBuffer: Buffer,
+  fieldMapping?: Record<string, string>
+): Promise<any> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY не настроен");
   }
@@ -339,6 +342,16 @@ export async function processDocumentWithAI(imageBuffer: Buffer): Promise<any> {
       try {
         const base64Image = imageBuffer.toString("base64");
         console.log(`[AI Document] Converted to base64, sending to OpenAI...`);
+
+        // Build custom fields info if fieldMapping is provided
+        const customFieldsInfo = fieldMapping ? 
+          `\n\nДОПОЛНИТЕЛЬНЫЕ КАСТОМНЫЕ ПОЛЯ В ТАБЛИЦЕ:\n${
+            Object.entries(fieldMapping)
+              .filter(([key]) => !['address', 'tenant', 'contractDate', 'rentAmount', 'paymentDueDate', 'paymentStatus', 'lastPaymentDate', 'notes', 'id'].includes(key))
+              .map(([key]) => `- "${key}"`)
+              .join('\n')
+          }\n\nЕСЛИ В ДОКУМЕНТЕ НАЙДЕНА ИНФОРМАЦИЯ ДЛЯ ЭТИХ ПОЛЕЙ, ДОБАВЬ ЕЁ В customFields ОБЪЕКТ.` 
+          : '';
 
         const response = await openai.chat.completions.create({
           model: "gpt-4.1", // Changed from gpt-5 to gpt-4.1 as requested
@@ -366,11 +379,21 @@ For rental contracts:
     "tenant": "string",
     "contractDate": "YYYY-MM-DD",
     "rentAmount": number,
-    "paymentDueDate": "YYYY-MM-DD or null if not visible in document"
+    "paymentDueDate": "YYYY-MM-DD or null if not visible in document",
+    "customFields": {
+      "Площадь (м²)": "number if found in document, or null",
+      "Тариф ЖКУ": "number if found in document, or null",
+      "Кол-во жильцов": "number if found in document, or null",
+      "Дата проверки": "YYYY-MM-DD if found in document, or null",
+      "Телефон": "string if found in document, or null",
+      "Задолженность": "number if found in document, or null"
+    }
   }
-}
+}${customFieldsInfo}
 
-Return in Russian if the document is in Russian.`,
+Return in Russian if the document is in Russian.
+ВАЖНО: Если информация не найдена для кастомного поля, верни null вместо пропуска поля.
+Если информация найдена, верни её под соответствующим ключом в customFields.`,
             },
             {
               role: "user",

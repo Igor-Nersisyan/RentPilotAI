@@ -1924,7 +1924,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Process with AI vision (for images only)
       console.log(`[Document Processing] Processing ${req.file.mimetype} file (${(req.file.buffer.length / 1024).toFixed(2)} KB)`);
-      const aiResult = await processDocumentWithAI(req.file.buffer);
+      const aiResult = await processDocumentWithAI(req.file.buffer, validatedMapping);
       console.log(`[Document Processing] AI result:`, aiResult);
 
       // Check for errors before accessing properties
@@ -1977,18 +1977,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } else if (aiResult.documentType === "contract" && aiResult.data) {
         // Add new property from contract
+        const propertyData: any = {
+          address: aiResult.data.address || "",
+          tenant: aiResult.data.tenant || "",
+          contractDate: aiResult.data.contractDate || new Date().toISOString().split('T')[0],
+          rentAmount: aiResult.data.rentAmount || 0,
+          paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
+          paymentStatus: "ожидается",
+        };
+
+        // Add custom fields if present in the extracted data
+        if (aiResult.data.customFields && Object.keys(aiResult.data.customFields).length > 0) {
+          const cleanedCustomFields: Record<string, any> = {};
+          Object.entries(aiResult.data.customFields).forEach(([key, value]) => {
+            if (value !== null && value !== undefined && value !== "") {
+              cleanedCustomFields[key] = value;
+            }
+          });
+          if (Object.keys(cleanedCustomFields).length > 0) {
+            propertyData.customFields = cleanedCustomFields;
+            console.log(`[Document Processing] Adding custom fields from contract:`, cleanedCustomFields);
+          }
+        }
+
         await writePropertyWithMapping(
           accessToken,
           settings.spreadsheetId,
           validatedMapping,
-          {
-            address: aiResult.data.address || "",
-            tenant: aiResult.data.tenant || "",
-            contractDate: aiResult.data.contractDate || new Date().toISOString().split('T')[0],
-            rentAmount: aiResult.data.rentAmount || 0,
-            paymentDueDate: aiResult.data.paymentDueDate || new Date().toISOString().split('T')[0],
-            paymentStatus: "ожидается",
-          }
+          propertyData
         );
 
         const result: DocumentProcessingResult = {

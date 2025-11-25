@@ -6,19 +6,31 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 
 ## Recent Changes
 
-**Date: 2025-11-25 (Final Fix)**
-- **Fixed Custom Column Updates Bug - CRITICAL**: The system was reporting success when updating custom fields, but the values weren't actually being written to Google Sheets. Root cause identified and fixed:
+**Date: 2025-11-25 (Final Fix - COMPLETE SOLUTION)**
+- **Issue Identified**: When loading rental contracts from images/scans, the AI agent only extracted basic fields (address, tenant, contractDate, rentAmount, paymentDueDate) and ignored custom fields. For example, if the contract contained area information, it would be recorded in notes instead of the "Площадь (м²)" custom field.
 
-  **Root Cause**: In `routes.ts` line 1273, the `update_field` action handler was creating `updateData[fieldName] = newValue` as a direct property, but `updatePropertyWithMapping()` expects custom fields to be nested in a `customFields` object. This data structure mismatch caused silent failures.
+- **Root Cause**: The `processDocumentWithAI()` function was hardcoded to extract only 5 standard fields and had no context about custom fields in the spreadsheet.
 
-  **Solution**: Modified `update_field` handler in `routes.ts` (lines 1265-1301) to:
-  1. Check if the field is a standard field (address, tenant, contractDate, etc.) or a custom field
-  2. For custom fields: wrap in `customFields` object → `{ customFields: { "Тариф ЖКУ": 12000 } }`
-  3. For standard fields: add directly to updateData as before
-  4. Pass correctly structured data to `updatePropertyWithMapping()`
+- **Solution Implemented**:
+  1. **Modified `processDocumentWithAI()` in `openai-client.ts`**:
+     - Now accepts optional `fieldMapping` parameter
+     - Dynamically builds a list of all custom fields from fieldMapping
+     - Updated AI prompt to include custom field examples and instructions
+     - AI now returns extracted custom field data in `customFields` object
+  
+  2. **Modified document processing in `routes.ts` (line 1930)**:
+     - Passes `validatedMapping` to `processDocumentWithAI()` so it knows about custom fields
+     - When contract data is received (lines 1982-2011):
+       - Extracts customFields from AI result
+       - Cleans out null/undefined/empty values
+       - Includes customFields in `writePropertyWithMapping()` call
+  
+  3. **Previously fixed `update_field` handler** (lines 1275-1289):
+     - Correctly differentiates between standard and custom fields
+     - Wraps custom fields in `customFields` object before sending to update function
 
-- **Files Modified**: `server/routes.ts` (update_field action handler), `server/google-oauth.ts` (fallback logic added previously)
-- **Impact**: Custom fields now update correctly in Google Sheets through all update methods (single update, batch updates, direct writes)
+- **Files Modified**: `server/openai-client.ts`, `server/routes.ts`
+- **Impact**: AI can now extract ANY custom field data from rental contracts, including area, utilities tariff, number of residents, phone, inspection dates, etc.
 
 ## User Preferences
 
