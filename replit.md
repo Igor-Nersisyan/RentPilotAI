@@ -41,7 +41,7 @@ The AI-powered Property Rental Management system is a comprehensive solution des
   - Log detected custom fields for debugging
 - Same fix applied to `batch_add_property` handler (lines 1097-1138)
 
-### Issue 5: Notes Field Not Being Extracted from Documents (JUST FIXED)
+### Issue 5: Notes Field Not Being Extracted from Documents (FIXED)
 **Problem**: AI prompts didn't include `notes` field in add_property examples, so AI never extracted notes from documents.
 
 **Solution**:
@@ -49,16 +49,26 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 - Added instructions explaining that `notes` is for any additional info from document
 - AI now knows to extract and include notes when adding new properties
 
+### Issue 6: pdfjs-dist DOMMatrix Error Breaking Deployment (FIXED)
+**Problem**: Deployment failed with "ReferenceError: DOMMatrix is not defined" - pdfjs-dist was using browser build instead of Node.js legacy build.
+
+**Solution**:
+- Changed import in `server/pdf-helper.ts` from `pdfjs-dist/build/pdf.mjs` to `pdfjs-dist/legacy/build/pdf.mjs`
+- Legacy build is Node.js compatible and doesn't require browser APIs (DOMMatrix, canvas, etc.)
+
 **Files Modified**: 
 - `server/openai-client.ts` (processDocumentWithAI, processTextWithAI prompts)
 - `server/routes.ts` (add_property, batch_add_property, update_field handlers)
+- `server/pdf-helper.ts` (switched to legacy pdfjs build)
 - `server/google-oauth.ts` (fallback column lookup logic - previously fixed)
 
 **Impact**: 
 ✅ AI can extract custom fields from contracts (all document types: PDF, Word, docx)
 ✅ Custom fields are properly saved to Google Sheets
 ✅ Custom fields can be updated through commands
-✅ Both direct and fallback field lookup work
+✅ Notes are extracted from documents
+✅ Deployment no longer crashes with DOMMatrix error
+✅ PDF processing works in Node.js environment
 
 ## User Preferences
 

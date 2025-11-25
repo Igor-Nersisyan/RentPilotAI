@@ -1,4 +1,4 @@
-import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
   try {
