@@ -6,31 +6,51 @@ The AI-powered Property Rental Management system is a comprehensive solution des
 
 ## Recent Changes
 
-**Date: 2025-11-25 (Final Fix - COMPLETE SOLUTION)**
-- **Issue Identified**: When loading rental contracts from images/scans, the AI agent only extracted basic fields (address, tenant, contractDate, rentAmount, paymentDueDate) and ignored custom fields. For example, if the contract contained area information, it would be recorded in notes instead of the "Площадь (м²)" custom field.
+**Date: 2025-11-25 (COMPLETE CUSTOM FIELDS SOLUTION - 3 Issues Fixed)**
 
-- **Root Cause**: The `processDocumentWithAI()` function was hardcoded to extract only 5 standard fields and had no context about custom fields in the spreadsheet.
+### Issue 1: Document Processing Ignoring Custom Fields (FIXED)
+**Problem**: When loading contracts from images/scans, AI only extracted 5 basic fields, ignoring custom fields. Area would be put in notes instead of "Площадь (м²)".
 
-- **Solution Implemented**:
-  1. **Modified `processDocumentWithAI()` in `openai-client.ts`**:
-     - Now accepts optional `fieldMapping` parameter
-     - Dynamically builds a list of all custom fields from fieldMapping
-     - Updated AI prompt to include custom field examples and instructions
-     - AI now returns extracted custom field data in `customFields` object
-  
-  2. **Modified document processing in `routes.ts` (line 1930)**:
-     - Passes `validatedMapping` to `processDocumentWithAI()` so it knows about custom fields
-     - When contract data is received (lines 1982-2011):
-       - Extracts customFields from AI result
-       - Cleans out null/undefined/empty values
-       - Includes customFields in `writePropertyWithMapping()` call
-  
-  3. **Previously fixed `update_field` handler** (lines 1275-1289):
-     - Correctly differentiates between standard and custom fields
-     - Wraps custom fields in `customFields` object before sending to update function
+**Solution**:
+- Modified `processDocumentWithAI()` in `openai-client.ts` to accept `fieldMapping` parameter
+- AI now knows all custom fields and extracts them into `customFields` object
+- Updated document handler in `routes.ts` to pass fieldMapping and extract customFields
 
-- **Files Modified**: `server/openai-client.ts`, `server/routes.ts`
-- **Impact**: AI can now extract ANY custom field data from rental contracts, including area, utilities tariff, number of residents, phone, inspection dates, etc.
+### Issue 2: Word Documents Not Extracting Custom Fields or Notes (FIXED)  
+**Problem**: Word documents were processed through `processTextWithAI()` which lacked custom field support.
+
+**Solution**:
+- Enhanced `processTextWithAI()` AI prompt to include explicit instructions for custom fields
+- Added formatting examples showing WRONG (top-level) vs CORRECT (in customFields) approaches
+- Handlers now auto-detect and migrate top-level custom fields to customFields object
+
+### Issue 3: Custom Field Updates Breaking with Data Structure Mismatch (PREVIOUSLY FIXED)
+**Problem**: The `update_field` action created top-level properties instead of wrapping custom fields in `customFields` object.
+
+**Solution**:
+- Added logic to `update_field` handler (lines 1275-1289) to differentiate standard vs custom fields
+- Custom fields are wrapped in `customFields` object before sending to update function
+
+### Issue 4: Batch and Single Add Operations Ignoring Custom Fields (JUST FIXED)
+**Problem**: `add_property` and `batch_add_property` handlers didn't extract/process custom fields.
+
+**Solution**:
+- Modified `add_property` handler (lines 1140-1177) to:
+  - Extract any top-level custom fields (fallback handling for AI formatting issues)
+  - Merge them into `customFields` object
+  - Log detected custom fields for debugging
+- Same fix applied to `batch_add_property` handler (lines 1097-1138)
+
+**Files Modified**: 
+- `server/openai-client.ts` (processDocumentWithAI, processTextWithAI prompts)
+- `server/routes.ts` (add_property, batch_add_property, update_field handlers)
+- `server/google-oauth.ts` (fallback column lookup logic - previously fixed)
+
+**Impact**: 
+✅ AI can extract custom fields from contracts (all document types: PDF, Word, docx)
+✅ Custom fields are properly saved to Google Sheets
+✅ Custom fields can be updated through commands
+✅ Both direct and fallback field lookup work
 
 ## User Preferences
 

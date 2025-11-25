@@ -1094,20 +1094,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (action.action === "batch_add_property" && action.entries && Array.isArray(action.entries)) {
         let addedCount = 0;
           for (const entry of action.entries) {
+            // Extract custom fields (any top-level fields that are not standard)
+            const standardFields = ['address', 'tenant', 'contractDate', 'rentAmount', 'paymentDueDate', 'paymentStatus', 'lastPaymentDate', 'notes', 'customFields'];
+            const customFieldsObj: Record<string, any> = {};
+            
+            Object.entries(entry).forEach(([key, value]) => {
+              if (!standardFields.includes(key) && value !== null && value !== undefined && value !== "") {
+                customFieldsObj[key] = value;
+              }
+            });
+
+            const propertyData: any = {
+              address: entry.address || "",
+              tenant: entry.tenant || "",
+              contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
+              rentAmount: entry.rentAmount || 0,
+              paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
+              paymentStatus: entry.paymentStatus || "ожидается",
+              lastPaymentDate: entry.lastPaymentDate,
+              notes: entry.notes,
+            };
+
+            // Add custom fields if any found, or if explicitly provided
+            if (entry.customFields && Object.keys(entry.customFields).length > 0) {
+              propertyData.customFields = entry.customFields;
+            } else if (Object.keys(customFieldsObj).length > 0) {
+              propertyData.customFields = customFieldsObj;
+              console.log(`[Batch Add] Detected custom fields in entry:`, customFieldsObj);
+            }
+
             await writePropertyWithMapping(
               accessToken,
               settings.spreadsheetId!,
               validatedMapping,
-              {
-                address: entry.address || "",
-                tenant: entry.tenant || "",
-                contractDate: entry.contractDate || new Date().toISOString().split('T')[0],
-                rentAmount: entry.rentAmount || 0,
-                paymentDueDate: entry.paymentDueDate || new Date().toISOString().split('T')[0],
-                paymentStatus: entry.paymentStatus || "ожидается",
-                lastPaymentDate: entry.lastPaymentDate,
-                notes: entry.notes,
-              }
+              propertyData
             );
             addedCount++;
           }
@@ -1115,20 +1135,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         if (action.action === "add_property" && action.data) {
+          // Extract custom fields (any top-level fields that are not standard)
+          const standardFields = ['address', 'tenant', 'contractDate', 'rentAmount', 'paymentDueDate', 'paymentStatus', 'lastPaymentDate', 'notes', 'customFields'];
+          const customFieldsObj: Record<string, any> = {};
+          
+          Object.entries(action.data).forEach(([key, value]) => {
+            if (!standardFields.includes(key) && value !== null && value !== undefined && value !== "") {
+              customFieldsObj[key] = value;
+            }
+          });
+
+          const propertyData: any = {
+            address: action.data.address || "",
+            tenant: action.data.tenant || "",
+            contractDate: action.data.contractDate || new Date().toISOString().split('T')[0],
+            rentAmount: action.data.rentAmount || 0,
+            paymentDueDate: action.data.paymentDueDate || new Date().toISOString().split('T')[0],
+            paymentStatus: action.data.paymentStatus || "ожидается",
+            lastPaymentDate: action.data.lastPaymentDate,
+            notes: action.data.notes,
+          };
+
+          // Add custom fields if any found, or if explicitly provided
+          if (action.data.customFields && Object.keys(action.data.customFields).length > 0) {
+            propertyData.customFields = action.data.customFields;
+          } else if (Object.keys(customFieldsObj).length > 0) {
+            propertyData.customFields = customFieldsObj;
+            console.log(`[Add Property] Detected custom fields:`, customFieldsObj);
+          }
+
           await writePropertyWithMapping(
             accessToken,
             settings.spreadsheetId!,
             validatedMapping,
-            {
-              address: action.data.address || "",
-              tenant: action.data.tenant || "",
-              contractDate: action.data.contractDate || new Date().toISOString().split('T')[0],
-              rentAmount: action.data.rentAmount || 0,
-              paymentDueDate: action.data.paymentDueDate || new Date().toISOString().split('T')[0],
-              paymentStatus: action.data.paymentStatus || "ожидается",
-              lastPaymentDate: action.data.lastPaymentDate,
-              notes: action.data.notes,
-            }
+            propertyData
           );
           return `Добавлен новый объект: ${action.data.address}`;
         }
