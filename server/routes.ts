@@ -1699,8 +1699,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
         
-        // Convert to JSON
-        const data = XLSX.utils.sheet_to_json(worksheet);
+        // Read header row first to ensure all columns are detected
+        const headers = XLSX.utils.sheet_to_json(worksheet, { header: 1 })[0] as string[];
+        const headerRow = headers.filter(h => h && h.trim().length > 0);
+        
+        // Convert to JSON with proper header handling
+        const data = XLSX.utils.sheet_to_json(worksheet, { 
+          defval: "",  // Fill missing cells with empty string
+          blankrows: false
+        });
         
         if (data.length === 0) {
           const result: DocumentProcessingResult = {
@@ -1714,9 +1721,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return res.json(result);
         }
 
-        // Get Excel headers
-        const excelHeaders = Object.keys(data[0] as any).filter(h => h && h.trim().length > 0);
-        console.log(`[Excel Import] Found ${excelHeaders.length} columns in uploaded file`);
+        // Get Excel headers - use the actual header row if available, fallback to first data row
+        const excelHeaders = headerRow.length > 0 ? headerRow : Object.keys(data[0] as any).filter(h => h && h.trim().length > 0);
+        console.log(`[Excel Import] Found ${excelHeaders.length} columns in uploaded file`, excelHeaders);
 
         // Get current table state for AI context
         const currentHeaders = await getSheetHeaders(accessToken, settings.spreadsheetId);
