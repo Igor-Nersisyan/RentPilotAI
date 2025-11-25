@@ -698,7 +698,27 @@ ${smartMapping.columnsToCreate.map(col => `"${col}"`).join(', ')}
           )
         );
         
+        // Build reverse mapping: canonical field → existing column name in the table
+        // This tells us which EXISTING column already handles each canonical field
+        const existingColumnForCanonical: Record<string, string> = {};
+        for (const [columnName, canonicalField] of Object.entries(currentFieldMapping)) {
+          if (typeof canonicalField === 'string' && STANDARD_FIELDS.has(canonicalField)) {
+            existingColumnForCanonical[canonicalField] = columnName;
+            console.log(`[AI Excel Import] Reverse mapping: "${canonicalField}" → existing column "${columnName}"`);
+          }
+        }
+        
         for (const canonicalField of usedCanonicalFields) {
+          // CRITICAL: First check if this canonical field already has an EXISTING column
+          const existingColumn = existingColumnForCanonical[canonicalField as string];
+          
+          if (existingColumn) {
+            // Already exists in the sheet - don't create a new one
+            console.log(`[AI Excel Import] ✅ Standard field "${canonicalField}" already exists as "${existingColumn}" - skipping creation`);
+            continue;
+          }
+          
+          // No existing column for this canonical field - create with standard label
           const label = standardFieldLabels[canonicalField as string];
           if (label && !currentHeaders.includes(label)) {
             try {
