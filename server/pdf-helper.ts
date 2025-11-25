@@ -1,8 +1,8 @@
-import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.js";
+import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
+import * as pdfWorker from "pdfjs-dist/build/pdf.worker.mjs";
 
 // Set up the worker
-const pdfjsWorker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
-pdfjsLib.GlobalWorkerOptions.workerPort = pdfjsWorker.default;
+pdfjsLib.GlobalWorkerOptions.workerPort = new (pdfWorker as any).WorkerMessageHandler();
 
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
   try {
