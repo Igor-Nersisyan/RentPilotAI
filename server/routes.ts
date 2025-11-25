@@ -153,19 +153,18 @@ function getValidatedFieldMapping(
 /**
  * AUTO-DETECT field mapping from sheet headers
  * Tries to match sheet headers to standard fields (address, tenant, rentAmount, etc.)
+ * Includes ALL non-standard fields as custom fields
  * Uses findCanonicalField from columnResolver for consistency
  */
 function detectFieldMapping(headers: string[]): Record<string, string> {
   const mapping: Record<string, string> = {};
   const usedCanonicalFields = new Set<string>();
+  const STANDARD_FIELDS = new Set(["id", "address", "tenant", "contractDate", "rentAmount", "paymentDueDate", "paymentStatus", "lastPaymentDate", "notes"]);
   
   // First pass: try to match each header to a canonical field
   for (const header of headers) {
     // Skip ID columns
     if (header.toLowerCase() === 'id' || header.toLowerCase() === 'айди') continue;
-    
-    // Skip custom fields - they'll be added below
-    if (header.startsWith('custom_')) continue;
     
     // Try to find a canonical field match using the canonical field resolver
     const canonicalField = findCanonicalField(header);
@@ -178,10 +177,19 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
     }
   }
   
-  // Add all custom fields from headers to mapping
+  // Second pass: add ALL non-standard fields as custom fields
+  // This includes both old custom_ prefixed fields AND new additional columns
   for (const header of headers) {
-    if (header.startsWith('custom_')) {
-      mapping[header] = header; // Map to itself (it's already the canonical name)
+    // Skip if already mapped or if it's ID
+    if (mapping[header] || header.toLowerCase() === 'id' || header.toLowerCase() === 'айди') continue;
+    
+    // Check if this is a standard field name
+    const isStandardFieldName = STANDARD_FIELDS.has(header);
+    
+    // If it's not already a standard mapping and not a standard name, treat as custom
+    if (!isStandardFieldName) {
+      mapping[header] = header; // Map to itself (custom field)
+      console.log(`[FieldMapping] Added custom field "${header}" → ${header}`);
     }
   }
   
@@ -189,7 +197,7 @@ function detectFieldMapping(headers: string[]): Record<string, string> {
   if (!Object.values(mapping).includes('address')) {
     // Try to map first non-ID column to address as fallback
     for (const header of headers) {
-      if (header.toLowerCase() !== 'id' && header.toLowerCase() !== 'айди' && !header.startsWith('custom_')) {
+      if (header.toLowerCase() !== 'id' && header.toLowerCase() !== 'айди' && !mapping[header]) {
         mapping[header] = 'address';
         console.log(`[FieldMapping] Mapped "${header}" → address (fallback for required field)`);
         break;
