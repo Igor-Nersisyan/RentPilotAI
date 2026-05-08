@@ -1,16 +1,16 @@
-// OpenAI integration using direct API key
+// OpenRouter integration (compatible with OpenAI SDK)
 import OpenAI from "openai";
 import pRetry from "p-retry";
 
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY_UII;
 
-if (!OPENAI_API_KEY) {
-  console.warn("⚠️  OPENAI_API_KEY не установлен. AI функции не будут работать.");
+if (!OPENROUTER_API_KEY) {
+  console.warn("⚠️  OPENROUTER_API_KEY_UII не установлен. AI функции не будут работать.");
 }
 
-// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({
-  apiKey: OPENAI_API_KEY,
+  apiKey: OPENROUTER_API_KEY,
+  baseURL: "https://openrouter.ai/api/v1",
 });
 
 // Helper function to check if error is rate limit or quota violation
@@ -32,8 +32,8 @@ export async function processTextWithAI(
   allProperties?: Array<any>, // Вся таблица для контекста
   fieldTypesMapping?: Record<string, string>, // Field type information
 ): Promise<any> {
-  if (!OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY не настроен");
+  if (!OPENROUTER_API_KEY) {
+    throw new Error("OPENROUTER_API_KEY_UII не настроен");
   }
 
   return await pRetry(
@@ -369,8 +369,8 @@ export async function processDocumentWithAI(
   imageBuffer: Buffer,
   fieldMapping?: Record<string, string>
 ): Promise<any> {
-  if (!OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY не настроен");
+  if (!OPENROUTER_API_KEY) {
+    throw new Error("OPENROUTER_API_KEY_UII не настроен");
   }
 
   console.log(`[AI Document] Starting document processing (${imageBuffer.length} bytes)`);
@@ -486,8 +486,8 @@ export async function processExcelImportWithAI(params: {
   columnsCreated?: string[];
   error?: string;
 }> {
-  if (!OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY не настроен");
+  if (!OPENROUTER_API_KEY) {
+    throw new Error("OPENROUTER_API_KEY_UII не настроен");
   }
 
   const { 
@@ -967,8 +967,8 @@ export async function processQueryWithAI(
   query: string,
   properties: Array<any>
 ): Promise<string> {
-  if (!OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY не настроен");
+  if (!OPENROUTER_API_KEY) {
+    throw new Error("OPENROUTER_API_KEY_UII не настроен");
   }
 
   try {
@@ -1006,8 +1006,8 @@ ${tableContext}`
 }
 
 export async function suggestFieldMapping(headers: string[]): Promise<Record<string, string>> {
-  if (!OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY не настроен");
+  if (!OPENROUTER_API_KEY) {
+    throw new Error("OPENROUTER_API_KEY_UII не настроен");
   }
 
   return await pRetry(
